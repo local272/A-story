@@ -91,6 +91,9 @@ export async function requireGuestOrOwnerSession(): Promise<{
 }
 
 export async function requireOwnerSession(): Promise<VerifiedOwner> {
+  // Owner auth reads the session clock (Supabase auth uses Date.now()).
+  // Mark the page as request-time so prerendering never runs that read.
+  await connection();
   const owner = await getVerifiedOwnerUser();
   if (!owner) {
     redirect(APP_ROUTES.ownerLogin);

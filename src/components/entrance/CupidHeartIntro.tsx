@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import ParticleHeart from "@/components/design-system/ParticleHeart";
 
 type IntroPhase = "aim" | "flight" | "impact" | "tree" | "done";
 
@@ -248,35 +249,9 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                   style={{ opacity: 0.3 + tension * 0.45 }}
                   className="pointer-events-none absolute inset-0 rounded-full bg-rose-400 blur-2xl transition-opacity"
                 />
-                <svg
-                  viewBox="0 0 120 110"
-                  className="relative h-24 w-24 drop-shadow-[0_14px_26px_rgba(196,84,120,0.4)] sm:h-28 sm:w-28"
-                >
-                  <defs>
-                    <radialGradient
-                      id="introHeartGrad"
-                      cx="38%"
-                      cy="32%"
-                      r="70%"
-                    >
-                      <stop offset="0%" stopColor="#ffc4d6" />
-                      <stop offset="48%" stopColor="#f06292" />
-                      <stop offset="100%" stopColor="#ad2e58" />
-                    </radialGradient>
-                  </defs>
-                  <path
-                    d="M60 100 C60 100 12 68 12 34 C12 16 26 4 42 4 C51 4 57 9 60 15 C63 9 69 4 78 4 C94 4 108 16 108 34 C108 68 60 100 60 100 Z"
-                    fill="url(#introHeartGrad)"
-                  />
-                  <ellipse
-                    cx="38"
-                    cy="26"
-                    rx="9"
-                    ry="5"
-                    transform="rotate(-25 38 26)"
-                    fill="rgba(255,255,255,0.45)"
-                  />
-                </svg>
+                <div className="relative h-24 w-24 drop-shadow-[0_14px_26px_rgba(196,84,120,0.4)] sm:h-28 sm:w-28">
+                  <ParticleHeart />
+                </div>
               </motion.button>
             </div>
 

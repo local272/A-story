@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
+import BirthdayTreeExperience from "@/components/story/BirthdayTreeExperience";
 import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExperience";
 import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
 import { TenReasonsExperience } from "@/components/story/TenReasonsExperience";
@@ -36,7 +37,8 @@ export function GardenChapterShell({
   const isPhase4Chapter =
     chapter.slug === "relationship-timeline" ||
     chapter.slug === "memories-gallery" ||
-    chapter.slug === "ten-reasons";
+    chapter.slug === "ten-reasons" ||
+    chapter.slug === "birthday-cake";
 
   return (
     <motion.section
@@ -101,6 +103,8 @@ export function GardenChapterShell({
           <MemoriesGalleryExperience items={storyContent.memories} />
         ) : chapter.slug === "ten-reasons" ? (
           <TenReasonsExperience items={storyContent.reasons} />
+        ) : chapter.slug === "birthday-cake" ? (
+          <BirthdayTreeExperience />
         ) : !isPhase4Chapter ? (
           <div className="glass-panel-rose w-full max-w-xl rounded-3xl p-7 text-center">
             <p className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">

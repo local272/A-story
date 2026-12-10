@@ -141,6 +141,14 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
   const [reasonPublished, setReasonPublished] = useState(
     initialReason1?.isPublished ?? false,
   );
+  const [reasonErrors, setReasonErrors] = useState<{
+    title?: string;
+    message?: string;
+  }>({});
+  const [reasonAction, setReasonAction] = useState<
+    "save" | "delete" | "swap" | null
+  >(null);
+  const [confirmDeleteReason, setConfirmDeleteReason] = useState(false);
 
   // Preview state
   const [previewSection, setPreviewSection] =
@@ -623,11 +631,46 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
     setReasonTitle(found?.title ?? "");
     setReasonMessage(found?.message ?? "");
     setReasonPublished(found?.isPublished ?? false);
+    setReasonErrors({});
+    setConfirmDeleteReason(false);
+  };
+
+  const handleNewReason = () => {
+    const emptySlot = Array.from({ length: 10 }, (_, idx) => idx + 1).find(
+      (num) => !reasons.some((r) => r.reasonNumber === num),
+    );
+    if (!emptySlot) {
+      notify("All ten slots are filled. Edit a slot or delete one first.");
+      return;
+    }
+    setStatusMessage(null);
+    selectReasonSlot(emptySlot);
   };
 
   const handleSaveReason = async (publishOverride?: boolean) => {
     if (busy) return;
+
+    const title = reasonTitle.trim();
+    const message = reasonMessage.trim();
+    const errors: { title?: string; message?: string } = {};
+    if (!title) {
+      errors.title = "Add a short heading.";
+    } else if (title.length > 120) {
+      errors.title = "Keep the heading to 120 characters or fewer.";
+    }
+    if (!message) {
+      errors.message = "Write the love note message.";
+    } else if (message.length > 2000) {
+      errors.message = "Keep the message to 2000 characters or fewer.";
+    }
+    setReasonErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      notify("Please fix the highlighted fields.");
+      return;
+    }
+
     setBusy(true);
+    setReasonAction("save");
     setStatusMessage(null);
     const isPublished =
       typeof publishOverride === "boolean" ? publishOverride : reasonPublished;
@@ -638,8 +681,8 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reasonNumber: selectedReasonNum,
-          title: reasonTitle,
-          message: reasonMessage,
+          title,
+          message,
           isPublished,
         }),
       });
@@ -663,7 +706,10 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
           (a, b) => a.reasonNumber - b.reasonNumber,
         );
       });
+      setReasonTitle(saved.title);
+      setReasonMessage(saved.message);
       setReasonPublished(saved.isPublished);
+      setReasonErrors({});
       notify(
         saved.isPublished
           ? `Reason ${saved.reasonNumber} published.`
@@ -675,38 +721,44 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       );
     } finally {
       setBusy(false);
+      setReasonAction(null);
     }
   };
 
   const handleSwapReason = async (fromNum: number, toNum: number) => {
     if (busy || toNum < 1 || toNum > 10) return;
     setBusy(true);
+    setReasonAction("swap");
+    setStatusMessage(null);
     try {
       const res = await fetch("/api/owner/reasons", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fromNumber: fromNum, toNumber: toNum }),
       });
-      if (!res.ok) {
-        notify("Could not reorder reason.");
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        notify(data?.error ?? "Could not reorder reason.");
         return;
       }
 
-      setReasons((prev) => {
-        const a = prev.find((r) => r.reasonNumber === fromNum);
-        const b = prev.find((r) => r.reasonNumber === toNum);
-        if (!a) return prev;
-        const others = prev.filter(
-          (r) => r.reasonNumber !== fromNum && r.reasonNumber !== toNum,
-        );
-        const updated: LoveReasonItem[] = [
-          ...others,
-          { ...a, reasonNumber: toNum },
-          ...(b ? [{ ...b, reasonNumber: fromNum }] : []),
-        ].sort((x, y) => x.reasonNumber - y.reasonNumber);
-        selectReasonSlot(toNum, updated);
-        return updated;
-      });
+      const a = reasons.find((r) => r.reasonNumber === fromNum);
+      const b = reasons.find((r) => r.reasonNumber === toNum);
+      if (!a) return;
+      const others = reasons.filter(
+        (r) => r.reasonNumber !== fromNum && r.reasonNumber !== toNum,
+      );
+      const updated: LoveReasonItem[] = [
+        ...others,
+        { ...a, reasonNumber: toNum },
+        ...(b ? [{ ...b, reasonNumber: fromNum }] : []),
+      ].sort((x, y) => x.reasonNumber - y.reasonNumber);
+
+      setReasons(updated);
+      selectReasonSlot(toNum, updated);
       notify(`Moved reason to slot ${toNum}.`);
     } catch {
       notify(
@@ -714,15 +766,15 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       );
     } finally {
       setBusy(false);
+      setReasonAction(null);
     }
   };
 
   const handleDeleteReason = async (reasonNumber: number) => {
     if (busy) return;
-    if (!window.confirm(`Delete reason ${reasonNumber}? This cannot be undone.`)) {
-      return;
-    }
+    setConfirmDeleteReason(false);
     setBusy(true);
+    setReasonAction("delete");
     setStatusMessage(null);
     try {
       const res = await fetch("/api/owner/reasons", {
@@ -750,6 +802,7 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       );
     } finally {
       setBusy(false);
+      setReasonAction(null);
     }
   };
 
@@ -1323,6 +1376,20 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       {activeTab === "reasons" ? (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="space-y-2 lg:col-span-2">
+            <div className="flex items-center justify-between pb-1">
+              <p className="text-xs font-medium text-ink-700">
+                {reasons.length} of 10 love notes filled
+              </p>
+              <button
+                type="button"
+                disabled={busy || reasons.length >= 10}
+                onClick={handleNewReason}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-400/35 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Reason
+              </button>
+            </div>
             {Array.from({ length: 10 }, (_, idx) => idx + 1).map((num) => {
               const existing = reasons.find((r) => r.reasonNumber === num);
               const selected = selectedReasonNum === num;
@@ -1398,7 +1465,7 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                     type="button"
                     disabled={busy}
                     aria-label={`Delete reason ${selectedReasonNum}`}
-                    onClick={() => handleDeleteReason(selectedReasonNum)}
+                    onClick={() => setConfirmDeleteReason(true)}
                     className="cursor-pointer rounded-full border border-rose-400/20 bg-white/80 p-2 text-ink-500 transition hover:text-rose-600 disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1406,6 +1473,37 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                 ) : null}
               </div>
             </div>
+
+            {confirmDeleteReason ? (
+              <div
+                role="alertdialog"
+                aria-label={`Confirm delete reason ${selectedReasonNum}`}
+                className="mt-4 rounded-2xl border border-rose-400/35 bg-white/90 p-4 text-sm text-ink-700"
+              >
+                <p>
+                  Delete reason {selectedReasonNum}? This cannot be undone.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDeleteReason(selectedReasonNum)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2 text-xs font-semibold text-cream-50 transition hover:brightness-105 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {reasonAction === "delete" ? "Deleting…" : "Yes, delete"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmDeleteReason(false)}
+                    className="inline-flex cursor-pointer items-center rounded-full border border-rose-400/25 bg-white px-4 py-2 text-xs font-semibold text-ink-700 transition hover:bg-cream-100 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-4 space-y-4">
               <div>
@@ -1415,10 +1513,25 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                 <input
                   type="text"
                   value={reasonTitle}
-                  onChange={(e) => setReasonTitle(e.target.value)}
+                  disabled={busy}
+                  aria-invalid={Boolean(reasonErrors.title)}
+                  onChange={(e) => {
+                    setReasonTitle(e.target.value);
+                    if (reasonErrors.title) {
+                      setReasonErrors((prev) => ({ ...prev, title: undefined }));
+                    }
+                  }}
                   placeholder="e.g. Your gentle laugh"
-                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none disabled:opacity-60"
                 />
+                <p className="mt-1 text-right text-[10px] text-ink-500">
+                  {reasonTitle.trim().length} / 120
+                </p>
+                {reasonErrors.title ? (
+                  <p role="alert" className="text-xs font-medium text-rose-600">
+                    {reasonErrors.title}
+                  </p>
+                ) : null}
               </div>
 
               <div>
@@ -1428,10 +1541,28 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                 <textarea
                   rows={5}
                   value={reasonMessage}
-                  onChange={(e) => setReasonMessage(e.target.value)}
+                  disabled={busy}
+                  aria-invalid={Boolean(reasonErrors.message)}
+                  onChange={(e) => {
+                    setReasonMessage(e.target.value);
+                    if (reasonErrors.message) {
+                      setReasonErrors((prev) => ({
+                        ...prev,
+                        message: undefined,
+                      }));
+                    }
+                  }}
                   placeholder="Write what unfolds when she touches this petal..."
-                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none disabled:opacity-60"
                 />
+                <p className="mt-1 text-right text-[10px] text-ink-500">
+                  {reasonMessage.trim().length} / 2000
+                </p>
+                {reasonErrors.message ? (
+                  <p role="alert" className="text-xs font-medium text-rose-600">
+                    {reasonErrors.message}
+                  </p>
+                ) : null}
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
@@ -1442,7 +1573,7 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/35 bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Save Draft
+                  {reasonAction === "save" ? "Saving…" : "Save Draft"}
                 </button>
                 <button
                   type="button"
@@ -1451,7 +1582,7 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-400 px-5 py-2.5 text-xs font-semibold text-cream-50 shadow-sm transition hover:brightness-105 disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Publish Reason
+                  {reasonAction === "save" ? "Saving…" : "Publish Reason"}
                 </button>
               </div>
             </div>
