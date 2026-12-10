@@ -105,23 +105,30 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
     formData.append("file", file);
     formData.append("folder", folder);
 
-    const res = await fetch("/api/owner/media", {
-      method: "POST",
-      body: formData,
-    });
-    const data = (await res.json().catch(() => null)) as {
-      ok?: boolean;
-      path?: string;
-      signedUrl?: string | null;
-      error?: string;
-    } | null;
+    try {
+      const res = await fetch("/api/owner/media", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        path?: string;
+        signedUrl?: string | null;
+        error?: string;
+      } | null;
 
-    if (!res.ok || !data?.ok || !data.path) {
-      notify(data?.error ?? "Upload failed.");
+      if (!res.ok || !data?.ok || !data.path) {
+        notify(data?.error ?? "Upload failed.");
+        return null;
+      }
+
+      return { path: data.path, signedUrl: data.signedUrl ?? null };
+    } catch {
+      notify(
+        "Unable to upload the photo right now. Check your connection and try again.",
+      );
       return null;
     }
-
-    return { path: data.path, signedUrl: data.signedUrl ?? null };
   }
 
   // --- Timeline handlers ---
@@ -183,6 +190,10 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
           ? "Timeline milestone published."
           : "Timeline draft saved.",
       );
+    } catch {
+      notify(
+        "Unable to save the milestone right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -190,6 +201,13 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
 
   const handleDeleteTimeline = async (id: string) => {
     if (busy) return;
+    if (
+      !window.confirm(
+        "Delete this milestone? Its photo will also be removed. This cannot be undone.",
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/owner/timeline", {
@@ -197,11 +215,23 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      if (res.ok) {
-        setTimeline((prev) => prev.filter((i) => i.id !== id));
-        if (editingTimelineId === id) resetTimelineForm();
-        notify("Timeline milestone deleted.");
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        notify(data?.error ?? "Could not delete this milestone.");
+        return;
       }
+
+      setTimeline((prev) => prev.filter((i) => i.id !== id));
+      if (editingTimelineId === id) resetTimelineForm();
+      notify("Timeline milestone deleted.");
+    } catch {
+      notify(
+        "Unable to delete the milestone right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -264,6 +294,10 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       });
       resetMemoryForm();
       notify(saved.isPublished ? "Memory published." : "Memory draft saved.");
+    } catch {
+      notify(
+        "Unable to save the memory right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -271,6 +305,13 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
 
   const handleDeleteMemory = async (id: string) => {
     if (busy) return;
+    if (
+      !window.confirm(
+        "Delete this memory? Its photograph will also be removed. This cannot be undone.",
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/owner/memories", {
@@ -278,11 +319,23 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      if (res.ok) {
-        setMemories((prev) => prev.filter((i) => i.id !== id));
-        if (editingMemoryId === id) resetMemoryForm();
-        notify("Memory removed.");
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        notify(data?.error ?? "Could not delete this memory.");
+        return;
       }
+
+      setMemories((prev) => prev.filter((i) => i.id !== id));
+      if (editingMemoryId === id) resetMemoryForm();
+      notify("Memory removed.");
+    } catch {
+      notify(
+        "Unable to delete the memory right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -341,6 +394,10 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
           ? `Reason ${saved.reasonNumber} published.`
           : `Reason ${saved.reasonNumber} saved as draft.`,
       );
+    } catch {
+      notify(
+        "Unable to save the reason right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -376,6 +433,46 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         return updated;
       });
       notify(`Moved reason to slot ${toNum}.`);
+    } catch {
+      notify(
+        "Unable to reorder the reason right now. Check your connection and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteReason = async (reasonNumber: number) => {
+    if (busy) return;
+    if (!window.confirm(`Delete reason ${reasonNumber}? This cannot be undone.`)) {
+      return;
+    }
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/owner/reasons", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reasonNumber }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        notify(data?.error ?? "Could not delete this reason.");
+        return;
+      }
+
+      const remaining = reasons.filter((r) => r.reasonNumber !== reasonNumber);
+      setReasons(remaining);
+      selectReasonSlot(reasonNumber, remaining);
+      notify(`Reason ${reasonNumber} deleted.`);
+    } catch {
+      notify(
+        "Unable to delete the reason right now. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -390,6 +487,9 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
   const previewReasons = previewIncludeDrafts
     ? reasons
     : reasons.filter((r) => r.isPublished);
+  const existingReason = reasons.find(
+    (r) => r.reasonNumber === selectedReasonNum,
+  );
 
   return (
     <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-6 sm:px-8 sm:py-8">
@@ -982,9 +1082,22 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
               <h2 className="font-display text-2xl font-medium text-ink-900">
                 Reason {String(selectedReasonNum).padStart(2, "0")}
               </h2>
-              <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-rose-500">
-                {reasonPublished ? "Published" : "Draft"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-rose-500">
+                  {reasonPublished ? "Published" : "Draft"}
+                </span>
+                {existingReason ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Delete reason ${selectedReasonNum}`}
+                    onClick={() => handleDeleteReason(selectedReasonNum)}
+                    className="cursor-pointer rounded-full border border-rose-400/20 bg-white/80 p-2 text-ink-500 transition hover:text-rose-600 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             <div className="mt-4 space-y-4">
