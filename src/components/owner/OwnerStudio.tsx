@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -23,6 +23,11 @@ import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExp
 import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
 import { TenReasonsExperience } from "@/components/story/TenReasonsExperience";
 import { APP_ROUTES } from "@/lib/auth/constants";
+import {
+  PHOTO_ACCEPT_ATTRIBUTE,
+  PHOTO_SIGNATURE_BYTES,
+  validatePhotoBytes,
+} from "@/lib/media/validate";
 import type {
   LoveReasonItem,
   MemoryItem,
@@ -51,6 +56,9 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
   );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Synchronous lock. React state updates are not visible to a second
+  // change event that starts in the same tick, so a ref guards the upload.
+  const uploadLockRef = useRef(false);
 
   // Timeline form state
   const [editingTimelineId, setEditingTimelineId] = useState<string | null>(
@@ -96,6 +104,38 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
   const notify = (msg: string) => {
     setStatusMessage(msg);
   };
+
+  async function pickPhoto(
+    file: File,
+    folder: "timeline" | "memories",
+  ): Promise<{ path: string; signedUrl: string | null } | null> {
+    // Take the lock before any await, so two quick picks cannot overlap.
+    if (uploadLockRef.current) return null;
+    uploadLockRef.current = true;
+    setBusy(true);
+    setStatusMessage(null);
+
+    try {
+      const head = new Uint8Array(
+        await file.slice(0, PHOTO_SIGNATURE_BYTES).arrayBuffer(),
+      );
+      const check = validatePhotoBytes({
+        bytes: head,
+        size: file.size,
+        declaredType: file.type,
+      });
+
+      if (!check.ok) {
+        notify(check.message);
+        return null;
+      }
+
+      return await uploadPhoto(file, folder);
+    } finally {
+      uploadLockRef.current = false;
+      setBusy(false);
+    }
+  }
 
   async function uploadPhoto(
     file: File,
@@ -670,18 +710,19 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                   {tlImagePath ? "Replace Photo" : "Upload Photo"}
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept={PHOTO_ACCEPT_ATTRIBUTE}
                     className="hidden"
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
+                      const input = e.currentTarget;
+                      const file = input.files?.[0];
+                      // Reset so the same file can be picked again after a failure.
+                      input.value = "";
                       if (!file) return;
-                      setBusy(true);
-                      const uploaded = await uploadPhoto(file, "timeline");
+                      const uploaded = await pickPhoto(file, "timeline");
                       if (uploaded) {
                         setTlImagePath(uploaded.path);
                         setTlImageUrl(uploaded.signedUrl);
                       }
-                      setBusy(false);
                     }}
                   />
                 </label>
@@ -824,18 +865,19 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                   {memImagePath ? "Replace Photo" : "Choose Photo"}
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept={PHOTO_ACCEPT_ATTRIBUTE}
                     className="hidden"
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
+                      const input = e.currentTarget;
+                      const file = input.files?.[0];
+                      // Reset so the same file can be picked again after a failure.
+                      input.value = "";
                       if (!file) return;
-                      setBusy(true);
-                      const uploaded = await uploadPhoto(file, "memories");
+                      const uploaded = await pickPhoto(file, "memories");
                       if (uploaded) {
                         setMemImagePath(uploaded.path);
                         setMemImageUrl(uploaded.signedUrl);
                       }
-                      setBusy(false);
                     }}
                   />
                 </label>

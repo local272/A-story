@@ -1,17 +1,17 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import {
+  MAX_PHOTO_BYTES,
+  PHOTO_SIZE_ERROR,
+  PHOTO_SIGNATURE_BYTES,
+  validatePhotoBytes,
+} from "@/lib/media/validate";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-const ALLOWED_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
-
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB
+/** Room for multipart boundaries and headers in the request body. */
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
 export async function POST(request: Request) {
   const owner = await requireOwnerApiUser();
@@ -24,6 +24,23 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: "Supabase storage is not configured." },
       { status: 503 },
+    );
+  }
+
+  // Early size guard only. Content-Length can be missing (chunked body) or
+  // wrong, and request.formData() still buffers the body. The file.size check
+  // below is the hard limit.
+  // Host limit: Vercel rejects function request bodies over 4.5 MB by default.
+  // A full 10 MB photo needs the 20 MiB beta option or a direct upload.
+  // A self-hosted Node server has no fixed cap on this route.
+  const contentLength = Number(request.headers.get("content-length") ?? "");
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_PHOTO_BYTES + MULTIPART_OVERHEAD_BYTES
+  ) {
+    return NextResponse.json(
+      { ok: false, error: PHOTO_SIZE_ERROR },
+      { status: 413 },
     );
   }
 
@@ -42,28 +59,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "No image file provided." }, { status: 400 });
   }
 
-  const ext = ALLOWED_TYPES[file.type];
-  if (!ext) {
+  if (file.size > MAX_PHOTO_BYTES) {
     return NextResponse.json(
-      { ok: false, error: "Only JPG, PNG, WebP, or GIF images are allowed." },
+      { ok: false, error: PHOTO_SIZE_ERROR },
       { status: 400 },
     );
   }
 
-  if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-    return NextResponse.json(
-      { ok: false, error: "Image must be under 10 MB." },
-      { status: 400 },
-    );
-  }
-
-  const objectPath = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
+  const check = validatePhotoBytes({
+    bytes: new Uint8Array(buffer.subarray(0, PHOTO_SIGNATURE_BYTES)),
+    size: file.size,
+    declaredType: file.type,
+  });
+
+  if (!check.ok) {
+    return NextResponse.json({ ok: false, error: check.message }, { status: 400 });
+  }
+
+  const objectPath = `${folder}/${Date.now()}-${crypto.randomUUID()}.${check.extension}`;
 
   const { error: uploadError } = await admin.storage
     .from(STORY_MEDIA_BUCKET)
     .upload(objectPath, buffer, {
-      contentType: file.type,
+      contentType: check.mimeType,
       upsert: false,
     });
 
