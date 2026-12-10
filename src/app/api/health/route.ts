@@ -5,7 +5,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     app: "a-story-called-us",
-    phase: 1,
+    phase: 4,
     supabaseConfigured: isSupabaseConfigured(),
   });
 }

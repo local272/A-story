@@ -7,10 +7,10 @@ import type { GardenManifest } from "@/lib/garden/types";
  */
 export async function getGardenManifest(): Promise<GardenManifest> {
   return {
-    greetingEyebrow: "[Placeholder Greeting — Welcome to Our Garden]",
+    greetingEyebrow: "welcome, my love",
     title: "The Enchanted Garden",
     subtitle:
-      "[Placeholder Subtitle — Follow the glowing path or touch the hidden blooms to wander through all fifteen moments.]",
+      "Follow the glowing path to every moment we have kept. The hidden blooms are yours to find.",
     groupMarkers: [
       { group: "Our Story", desktopPos: { xPct: 50, yPct: 2 } },
       { group: "Playful Adventures", desktopPos: { xPct: 50, yPct: 21 } },
