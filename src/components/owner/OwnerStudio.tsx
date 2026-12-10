@@ -27,6 +27,7 @@ import {
   PHOTO_ACCEPT_ATTRIBUTE,
   PHOTO_SIGNATURE_BYTES,
   validatePhotoBytes,
+  type PhotoMimeType,
 } from "@/lib/media/validate";
 import type {
   LoveReasonItem,
@@ -37,10 +38,46 @@ import type {
 
 type StudioTab = "timeline" | "memories" | "reasons" | "preview";
 type PreviewSection = "timeline" | "memories" | "reasons";
+type MediaFolder = "timeline" | "memories";
+
+type ConfirmUploadResult =
+  | { ok: true; path: string; signedUrl: string | null }
+  | { ok: false; retryable: boolean; message: string };
 
 interface OwnerStudioProps {
   initialContent: StoryContentBundle;
   ownerEmail: string | null;
+}
+
+function PhotoUploadProgress({
+  value,
+  onCancel,
+}: {
+  value: number;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="mt-2 flex items-center gap-3">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-blush-100">
+        <div
+          className="h-full rounded-full bg-rose-400 transition-[width] duration-200"
+          style={{ width: `${value}%` }}
+        />
+      </div>
+      <span className="text-[10px] font-medium tabular-nums text-ink-500">
+        {value}%
+      </span>
+      {value < 100 ? (
+        <button
+          type="button"
+          onClick={onCancel}
+          className="cursor-pointer text-[10px] font-medium text-rose-600 hover:underline"
+        >
+          Cancel
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
@@ -59,6 +96,15 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
   // Synchronous lock. React state updates are not visible to a second
   // change event that starts in the same tick, so a ref guards the upload.
   const uploadLockRef = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const uploadXhrRef = useRef<XMLHttpRequest | null>(null);
+  const uploadCancelledRef = useRef(false);
+  // Kept after a temporary confirm failure so the same token can be retried
+  // without uploading the photo again.
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    token: string;
+    folder: MediaFolder;
+  } | null>(null);
 
   // Timeline form state
   const [editingTimelineId, setEditingTimelineId] = useState<string | null>(
@@ -114,6 +160,8 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
     uploadLockRef.current = true;
     setBusy(true);
     setStatusMessage(null);
+    setPendingConfirm(null);
+    setUploadProgress(0);
 
     try {
       const head = new Uint8Array(
@@ -130,25 +178,159 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         return null;
       }
 
-      return await uploadPhoto(file, folder);
+      // Use the type detected from the bytes, not the browser label, so the
+      // server path and stored type always match the real image.
+      return await uploadPhoto(file, folder, check.mimeType);
     } finally {
       uploadLockRef.current = false;
+      setUploadProgress(null);
+      uploadXhrRef.current = null;
       setBusy(false);
     }
   }
 
+  /**
+   * Direct upload: ask for a signed URL and token, send bytes to storage with
+   * XHR (so progress works), then confirm the stored bytes on the server.
+   * The old photo and its saved path stay until this returns a new path.
+   * The multipart route stays as an unused fallback; we do not retry through it.
+   */
   async function uploadPhoto(
     file: File,
     folder: "timeline" | "memories",
+    contentType: PhotoMimeType,
   ): Promise<{ path: string; signedUrl: string | null } | null> {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("folder", folder);
+    uploadCancelledRef.current = false;
+
+    const target = await requestUploadUrl(file, folder, contentType);
+    if (!target) return null;
+
+    // Cancel can arrive while the upload URL request is still running.
+    if (uploadCancelledRef.current) {
+      await discardUpload(target.token);
+      notify("Photo upload cancelled.");
+      return null;
+    }
 
     try {
-      const res = await fetch("/api/owner/media", {
+      await putFileToSignedUrl(target.signedUrl, file, contentType);
+    } catch {
+      await discardUpload(target.token);
+      notify(
+        uploadCancelledRef.current
+          ? "Photo upload cancelled."
+          : "Unable to upload the photo right now. Check your connection and try again.",
+      );
+      return null;
+    }
+
+    const confirmed = await confirmUpload(target.token);
+    if (confirmed.ok) {
+      return { path: confirmed.path, signedUrl: confirmed.signedUrl };
+    }
+
+    if (confirmed.retryable) {
+      // Keep the token. The user can retry the check without a new upload.
+      setPendingConfirm({ token: target.token, folder });
+      notify(
+        "The photo uploaded but could not be checked. Use Retry to check it again.",
+      );
+    } else {
+      // A definite rejection. The confirm route already removed bad content.
+      notify(confirmed.message);
+    }
+    return null;
+  }
+
+  const cancelUpload = () => {
+    uploadCancelledRef.current = true;
+    uploadXhrRef.current?.abort();
+  };
+
+  async function requestUploadUrl(
+    file: File,
+    folder: "timeline" | "memories",
+    contentType: PhotoMimeType,
+  ): Promise<{ signedUrl: string; token: string } | null> {
+    try {
+      const res = await fetch("/api/owner/media/upload-url", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          folder,
+          contentType,
+          size: file.size,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        signedUrl?: string;
+        token?: string;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.signedUrl || !data.token) {
+        notify(data?.error ?? "Could not start the photo upload.");
+        return null;
+      }
+
+      return { signedUrl: data.signedUrl, token: data.token };
+    } catch {
+      notify(
+        "Unable to upload the photo right now. Check your connection and try again.",
+      );
+      return null;
+    }
+  }
+
+  function putFileToSignedUrl(
+    signedUrl: string,
+    file: File,
+    contentType: PhotoMimeType,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      uploadXhrRef.current = xhr;
+      xhr.open("PUT", signedUrl);
+      xhr.setRequestHeader("Content-Type", contentType);
+      // Never overwrite an existing object.
+      xhr.setRequestHeader("x-upsert", "false");
+
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable || event.total <= 0) return;
+        setUploadProgress(
+          Math.min(99, Math.round((event.loaded / event.total) * 100)),
+        );
+      };
+
+      xhr.onload = () => {
+        uploadXhrRef.current = null;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          setUploadProgress(100);
+          resolve();
+          return;
+        }
+        reject(new Error("The storage upload failed."));
+      };
+      xhr.onerror = () => {
+        uploadXhrRef.current = null;
+        reject(new Error("The storage upload failed."));
+      };
+      xhr.onabort = () => {
+        uploadXhrRef.current = null;
+        reject(new Error("cancelled"));
+      };
+
+      xhr.send(file);
+    });
+  }
+
+  async function confirmUpload(token: string): Promise<ConfirmUploadResult> {
+    try {
+      const res = await fetch("/api/owner/media/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -157,17 +339,70 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         error?: string;
       } | null;
 
-      if (!res.ok || !data?.ok || !data.path) {
-        notify(data?.error ?? "Upload failed.");
-        return null;
+      if (res.ok && data?.ok && data.path) {
+        return {
+          ok: true,
+          path: data.path,
+          signedUrl: data.signedUrl ?? null,
+        };
       }
 
-      return { path: data.path, signedUrl: data.signedUrl ?? null };
+      return {
+        ok: false,
+        retryable:
+          res.status === 429 || res.status === 503 || res.status >= 500,
+        message: data?.error ?? "Could not confirm the uploaded photo.",
+      };
     } catch {
-      notify(
-        "Unable to upload the photo right now. Check your connection and try again.",
-      );
-      return null;
+      return {
+        ok: false,
+        retryable: true,
+        message:
+          "Unable to confirm the photo right now. Check your connection and try again.",
+      };
+    }
+  }
+
+  const handleRetryConfirmation = async () => {
+    if (!pendingConfirm || busy || uploadLockRef.current) return;
+    uploadLockRef.current = true;
+    setBusy(true);
+    setStatusMessage(null);
+
+    try {
+      const confirmed = await confirmUpload(pendingConfirm.token);
+      if (confirmed.ok) {
+        if (pendingConfirm.folder === "timeline") {
+          setTlImagePath(confirmed.path);
+          setTlImageUrl(confirmed.signedUrl);
+        } else {
+          setMemImagePath(confirmed.path);
+          setMemImageUrl(confirmed.signedUrl);
+        }
+        setPendingConfirm(null);
+        notify("Photo checked. Save the entry to keep it.");
+        return;
+      }
+
+      notify(confirmed.message);
+      if (!confirmed.retryable) {
+        setPendingConfirm(null);
+      }
+    } finally {
+      uploadLockRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  async function discardUpload(token: string): Promise<void> {
+    try {
+      await fetch("/api/owner/media/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+    } catch {
+      // Best effort. An unused object stays until a later cleanup task.
     }
   }
 
@@ -610,6 +845,24 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         </div>
       ) : null}
 
+      {pendingConfirm ? (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-3 text-xs font-medium text-ink-700 shadow-sm"
+        >
+          <span>One photo is uploaded but not checked yet.</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleRetryConfirmation}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/35 bg-white px-4 py-2 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" />
+            Retry photo check
+          </button>
+        </div>
+      ) : null}
+
       {/* TAB 1: TIMELINE */}
       {activeTab === "timeline" ? (
         <div className="grid gap-6 lg:grid-cols-5">
@@ -726,6 +979,12 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                     }}
                   />
                 </label>
+                {uploadProgress !== null ? (
+                  <PhotoUploadProgress
+                    value={uploadProgress}
+                    onCancel={cancelUpload}
+                  />
+                ) : null}
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
@@ -881,6 +1140,12 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
                     }}
                   />
                 </label>
+                {uploadProgress !== null ? (
+                  <PhotoUploadProgress
+                    value={uploadProgress}
+                    onCancel={cancelUpload}
+                  />
+                ) : null}
               </div>
 
               <div>
