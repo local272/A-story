@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Heart, Sparkles } from "lucide-react";
+import {
+  HeartBurst,
+  type BurstInstance,
+} from "@/components/design-system/HeartBurst";
+import type { LoveReasonItem } from "@/lib/story/types";
+
+const PETAL_FLOWERS = [
+  "/flowers/flower-01.png",
+  "/flowers/flower-02.png",
+  "/flowers/flower-03.png",
+  "/flowers/flower-04.png",
+  "/flowers/flower-05.png",
+  "/flowers/flower-06.png",
+  "/flowers/flower-07.png",
+  "/flowers/flower-08.png",
+  "/flowers/flower-09.png",
+  "/flowers/flower-10.png",
+] as const;
+
+interface TenReasonsExperienceProps {
+  items: LoveReasonItem[];
+}
+
+export function TenReasonsExperience({ items }: TenReasonsExperienceProps) {
+  const prefersReduced = useReducedMotion();
+  const [openedNumbers, setOpenedNumbers] = useState<number[]>([]);
+  const [bursts, setBursts] = useState<BurstInstance[]>([]);
+  const burstCounter = useRef(0);
+
+  // Always present all 10 interactive love-note slots (1..10)
+  const slots = useMemo(() => {
+    const byNumber = new Map(items.map((r) => [r.reasonNumber, r]));
+    return Array.from({ length: 10 }, (_, idx) => {
+      const num = idx + 1;
+      const existing = byNumber.get(num);
+      if (existing) return existing;
+
+      return {
+        id: `ph-reason-${num}`,
+        reasonNumber: num,
+        title: `[Placeholder Reason ${num}]`,
+        message:
+          "[Placeholder — Edit and publish this love note from the Owner Studio.]",
+        isPublished: false,
+        isPlaceholder: true,
+      } satisfies LoveReasonItem;
+    });
+  }, [items]);
+
+  const handleToggle = useCallback((num: number) => {
+    setOpenedNumbers((prev) =>
+      prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num],
+    );
+
+    const id = ++burstCounter.current;
+    setBursts((prev) => [...prev.slice(-4), { id, x: 50, y: 20 }]);
+    window.setTimeout(() => {
+      setBursts((prev) => prev.filter((b) => b.id !== id));
+    }, 900);
+  }, []);
+
+  return (
+    <div className="relative mx-auto w-full max-w-4xl space-y-6">
+      <div className="flex justify-center">
+        <span
+          aria-live="polite"
+          className="inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-white/85 px-4 py-1.5 text-xs font-medium text-rose-600 shadow-sm"
+        >
+          <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+          {openedNumbers.length} / 10 love notes unfolded
+        </span>
+      </div>
+
+      <div className="relative grid gap-4 sm:grid-cols-2">
+        <HeartBurst bursts={bursts} />
+
+        {slots.map((reason, idx) => {
+          const isOpen = openedNumbers.includes(reason.reasonNumber);
+          const flowerSrc = PETAL_FLOWERS[idx % PETAL_FLOWERS.length];
+
+          return (
+            <motion.button
+              key={reason.id}
+              type="button"
+              onClick={() => handleToggle(reason.reasonNumber)}
+              aria-expanded={isOpen}
+              aria-label={`Reason ${reason.reasonNumber}: ${isOpen ? reason.title : "Touch to unfold love note"}`}
+              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{
+                duration: prefersReduced ? 0.2 : 0.45,
+                delay: prefersReduced ? 0 : Math.min(idx * 0.04, 0.2),
+              }}
+              whileHover={prefersReduced ? undefined : { y: -2 }}
+              whileTap={{ scale: 0.98 }}
+              className={`min-h-[88px] cursor-pointer rounded-3xl border p-5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
+                isOpen
+                  ? "glass-panel-rose border-rose-400/40"
+                  : "glass-panel border-rose-400/20 hover:border-rose-400/40"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <motion.div
+                    animate={
+                      prefersReduced
+                        ? undefined
+                        : isOpen
+                          ? { rotate: 14, scale: 1.08 }
+                          : { rotate: 0, scale: 1 }
+                    }
+                    transition={{ type: "spring", stiffness: 240, damping: 16 }}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-rose-400/20 bg-cream-50/90"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={flowerSrc}
+                      alt=""
+                      width={34}
+                      height={34}
+                      decoding="async"
+                      draggable={false}
+                      className="h-8 w-8 select-none object-contain"
+                    />
+                  </motion.div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
+                      Reason {String(reason.reasonNumber).padStart(2, "0")}
+                    </p>
+                    <h2 className="font-display text-xl font-medium text-ink-900">
+                      {isOpen ? reason.title : "Touch to unfold"}
+                    </h2>
+                  </div>
+                </div>
+
+                <Sparkles
+                  className={`h-4 w-4 shrink-0 transition-colors ${
+                    isOpen ? "text-rose-500" : "text-rose-300"
+                  }`}
+                />
+              </div>
+
+              <AnimatePresence initial={false}>
+                {isOpen ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: prefersReduced ? 0.15 : 0.3 }}
+                    className="overflow-hidden"
+                  >
+                    <p className="mt-3.5 border-t border-rose-400/15 pt-3 text-sm leading-relaxed text-ink-700">
+                      {reason.message}
+                    </p>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

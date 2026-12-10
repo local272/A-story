@@ -1,0 +1,1093 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarHeart,
+  Check,
+  Compass,
+  Eye,
+  Heart,
+  Image as ImageIcon,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { GlassCard } from "@/components/design-system/GlassCard";
+import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExperience";
+import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
+import { TenReasonsExperience } from "@/components/story/TenReasonsExperience";
+import { APP_ROUTES } from "@/lib/auth/constants";
+import type {
+  LoveReasonItem,
+  MemoryItem,
+  StoryContentBundle,
+  TimelineEventItem,
+} from "@/lib/story/types";
+
+type StudioTab = "timeline" | "memories" | "reasons" | "preview";
+type PreviewSection = "timeline" | "memories" | "reasons";
+
+interface OwnerStudioProps {
+  initialContent: StoryContentBundle;
+  ownerEmail: string | null;
+}
+
+export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
+  const [activeTab, setActiveTab] = useState<StudioTab>("timeline");
+  const [timeline, setTimeline] = useState<TimelineEventItem[]>(
+    initialContent.timeline,
+  );
+  const [memories, setMemories] = useState<MemoryItem[]>(
+    initialContent.memories,
+  );
+  const [reasons, setReasons] = useState<LoveReasonItem[]>(
+    initialContent.reasons,
+  );
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Timeline form state
+  const [editingTimelineId, setEditingTimelineId] = useState<string | null>(
+    null,
+  );
+  const [tlTitle, setTlTitle] = useState("");
+  const [tlDate, setTlDate] = useState("");
+  const [tlDesc, setTlDesc] = useState("");
+  const [tlImagePath, setTlImagePath] = useState<string | null>(null);
+  const [tlImageUrl, setTlImageUrl] = useState<string | null>(null);
+  const [tlOrder, setTlOrder] = useState(0);
+  const [tlPublished, setTlPublished] = useState(false);
+
+  // Memory form state
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  const [memTitle, setMemTitle] = useState("");
+  const [memDate, setMemDate] = useState("");
+  const [memCaption, setMemCaption] = useState("");
+  const [memDesc, setMemDesc] = useState("");
+  const [memImagePath, setMemImagePath] = useState("");
+  const [memImageUrl, setMemImageUrl] = useState<string | null>(null);
+  const [memOrder, setMemOrder] = useState(0);
+  const [memPublished, setMemPublished] = useState(false);
+
+  // Reason editor state (slot 1..10)
+  const [selectedReasonNum, setSelectedReasonNum] = useState(1);
+  const initialReason1 = initialContent.reasons.find(
+    (r) => r.reasonNumber === 1,
+  );
+  const [reasonTitle, setReasonTitle] = useState(initialReason1?.title ?? "");
+  const [reasonMessage, setReasonMessage] = useState(
+    initialReason1?.message ?? "",
+  );
+  const [reasonPublished, setReasonPublished] = useState(
+    initialReason1?.isPublished ?? false,
+  );
+
+  // Preview state
+  const [previewSection, setPreviewSection] =
+    useState<PreviewSection>("timeline");
+  const [previewIncludeDrafts, setPreviewIncludeDrafts] = useState(false);
+
+  const notify = (msg: string) => {
+    setStatusMessage(msg);
+  };
+
+  async function uploadPhoto(
+    file: File,
+    folder: "timeline" | "memories",
+  ): Promise<{ path: string; signedUrl: string | null } | null> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("folder", folder);
+
+    const res = await fetch("/api/owner/media", {
+      method: "POST",
+      body: formData,
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      path?: string;
+      signedUrl?: string | null;
+      error?: string;
+    } | null;
+
+    if (!res.ok || !data?.ok || !data.path) {
+      notify(data?.error ?? "Upload failed.");
+      return null;
+    }
+
+    return { path: data.path, signedUrl: data.signedUrl ?? null };
+  }
+
+  // --- Timeline handlers ---
+  const resetTimelineForm = () => {
+    setEditingTimelineId(null);
+    setTlTitle("");
+    setTlDate("");
+    setTlDesc("");
+    setTlImagePath(null);
+    setTlImageUrl(null);
+    setTlOrder(timeline.length);
+    setTlPublished(false);
+  };
+
+  const handleSaveTimeline = async (publishOverride?: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMessage(null);
+    const isPublished =
+      typeof publishOverride === "boolean" ? publishOverride : tlPublished;
+
+    try {
+      const method = editingTimelineId ? "PATCH" : "POST";
+      const res = await fetch("/api/owner/timeline", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingTimelineId,
+          title: tlTitle,
+          eventDate: tlDate,
+          description: tlDesc,
+          imagePath: tlImagePath,
+          sortOrder: tlOrder,
+          isPublished,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        item?: TimelineEventItem;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.item) {
+        notify(data?.error ?? "Could not save timeline event.");
+        return;
+      }
+
+      const saved = data.item;
+      setTimeline((prev) => {
+        const exists = prev.some((i) => i.id === saved.id);
+        const next = exists
+          ? prev.map((i) => (i.id === saved.id ? saved : i))
+          : [...prev, saved];
+        return [...next].sort((a, b) => a.sortOrder - b.sortOrder);
+      });
+      resetTimelineForm();
+      notify(
+        saved.isPublished
+          ? "Timeline milestone published."
+          : "Timeline draft saved.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteTimeline = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/owner/timeline", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        setTimeline((prev) => prev.filter((i) => i.id !== id));
+        if (editingTimelineId === id) resetTimelineForm();
+        notify("Timeline milestone deleted.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // --- Memory handlers ---
+  const resetMemoryForm = () => {
+    setEditingMemoryId(null);
+    setMemTitle("");
+    setMemDate("");
+    setMemCaption("");
+    setMemDesc("");
+    setMemImagePath("");
+    setMemImageUrl(null);
+    setMemOrder(memories.length);
+    setMemPublished(false);
+  };
+
+  const handleSaveMemory = async (publishOverride?: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMessage(null);
+    const isPublished =
+      typeof publishOverride === "boolean" ? publishOverride : memPublished;
+
+    try {
+      const method = editingMemoryId ? "PATCH" : "POST";
+      const res = await fetch("/api/owner/memories", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingMemoryId,
+          title: memTitle,
+          memoryDate: memDate,
+          caption: memCaption,
+          description: memDesc,
+          imagePath: memImagePath,
+          sortOrder: memOrder,
+          isPublished,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        item?: MemoryItem;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.item) {
+        notify(data?.error ?? "Could not save memory.");
+        return;
+      }
+
+      const saved = data.item;
+      setMemories((prev) => {
+        const exists = prev.some((i) => i.id === saved.id);
+        const next = exists
+          ? prev.map((i) => (i.id === saved.id ? saved : i))
+          : [...prev, saved];
+        return [...next].sort((a, b) => a.sortOrder - b.sortOrder);
+      });
+      resetMemoryForm();
+      notify(saved.isPublished ? "Memory published." : "Memory draft saved.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteMemory = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/owner/memories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        setMemories((prev) => prev.filter((i) => i.id !== id));
+        if (editingMemoryId === id) resetMemoryForm();
+        notify("Memory removed.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // --- Ten Reasons handlers ---
+  const selectReasonSlot = (num: number, list: LoveReasonItem[] = reasons) => {
+    setSelectedReasonNum(num);
+    const found = list.find((r) => r.reasonNumber === num);
+    setReasonTitle(found?.title ?? "");
+    setReasonMessage(found?.message ?? "");
+    setReasonPublished(found?.isPublished ?? false);
+  };
+
+  const handleSaveReason = async (publishOverride?: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMessage(null);
+    const isPublished =
+      typeof publishOverride === "boolean" ? publishOverride : reasonPublished;
+
+    try {
+      const res = await fetch("/api/owner/reasons", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reasonNumber: selectedReasonNum,
+          title: reasonTitle,
+          message: reasonMessage,
+          isPublished,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        item?: LoveReasonItem;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.item) {
+        notify(data?.error ?? "Could not save reason.");
+        return;
+      }
+
+      const saved = data.item;
+      setReasons((prev) => {
+        const filtered = prev.filter(
+          (r) => r.reasonNumber !== saved.reasonNumber,
+        );
+        return [...filtered, saved].sort(
+          (a, b) => a.reasonNumber - b.reasonNumber,
+        );
+      });
+      setReasonPublished(saved.isPublished);
+      notify(
+        saved.isPublished
+          ? `Reason ${saved.reasonNumber} published.`
+          : `Reason ${saved.reasonNumber} saved as draft.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSwapReason = async (fromNum: number, toNum: number) => {
+    if (busy || toNum < 1 || toNum > 10) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/owner/reasons", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromNumber: fromNum, toNumber: toNum }),
+      });
+      if (!res.ok) {
+        notify("Could not reorder reason.");
+        return;
+      }
+
+      setReasons((prev) => {
+        const a = prev.find((r) => r.reasonNumber === fromNum);
+        const b = prev.find((r) => r.reasonNumber === toNum);
+        if (!a) return prev;
+        const others = prev.filter(
+          (r) => r.reasonNumber !== fromNum && r.reasonNumber !== toNum,
+        );
+        const updated: LoveReasonItem[] = [
+          ...others,
+          { ...a, reasonNumber: toNum },
+          ...(b ? [{ ...b, reasonNumber: fromNum }] : []),
+        ].sort((x, y) => x.reasonNumber - y.reasonNumber);
+        selectReasonSlot(toNum, updated);
+        return updated;
+      });
+      notify(`Moved reason to slot ${toNum}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewTimeline = previewIncludeDrafts
+    ? timeline
+    : timeline.filter((t) => t.isPublished);
+  const previewMemories = previewIncludeDrafts
+    ? memories
+    : memories.filter((m) => m.isPublished);
+  const previewReasons = previewIncludeDrafts
+    ? reasons
+    : reasons.filter((r) => r.isPublished);
+
+  return (
+    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-6 sm:px-8 sm:py-8">
+      {/* Studio Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-rose-400/30 bg-white/85 text-rose-500 shadow-sm">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500/85">
+              Owner Content Studio
+            </p>
+            <h1 className="font-display text-2xl font-medium text-ink-900 sm:text-3xl">
+              {ownerEmail ?? "Verified Owner"}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={APP_ROUTES.garden}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-5 py-2 text-sm font-medium text-cream-50 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.45)] transition hover:brightness-105"
+          >
+            <Compass className="h-4 w-4" />
+            Open Garden
+          </Link>
+          <LogoutButton
+            scope="owner"
+            label="Sign Out"
+            redirectTo={APP_ROUTES.ownerLogin}
+          />
+        </div>
+      </header>
+
+      {/* Studio Tabs */}
+      <nav
+        aria-label="Owner Studio Sections"
+        className="flex flex-wrap gap-2 pb-6"
+      >
+        {(
+          [
+            { id: "timeline", label: "Timeline", icon: CalendarHeart },
+            { id: "memories", label: "Memories Gallery", icon: ImageIcon },
+            { id: "reasons", label: "Ten Reasons", icon: Heart },
+            { id: "preview", label: "Guest Preview", icon: Eye },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(tab.id);
+                setStatusMessage(null);
+              }}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition ${
+                active
+                  ? "border border-rose-400/50 bg-white text-rose-600 shadow-sm"
+                  : "border border-rose-400/20 bg-white/55 text-ink-700 hover:bg-white/85"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {statusMessage ? (
+        <div
+          role="status"
+          className="mb-5 rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-3 text-xs font-medium text-rose-600 shadow-sm"
+        >
+          {statusMessage}
+        </div>
+      ) : null}
+
+      {/* TAB 1: TIMELINE */}
+      {activeTab === "timeline" ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <GlassCard variant="rose" className="p-6 lg:col-span-2">
+            <h2 className="font-display text-2xl font-medium text-ink-900">
+              {editingTimelineId ? "Edit Milestone" : "New Milestone"}
+            </h2>
+            <div className="mt-4 space-y-3.5 text-sm">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Date Label
+                </label>
+                <input
+                  type="text"
+                  value={tlDate}
+                  onChange={(e) => setTlDate(e.target.value)}
+                  placeholder="e.g. October 14, 2025"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Milestone Title
+                </label>
+                <input
+                  type="text"
+                  value={tlTitle}
+                  onChange={(e) => setTlTitle(e.target.value)}
+                  placeholder="Title of this moment"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={tlDesc}
+                  onChange={(e) => setTlDesc(e.target.value)}
+                  placeholder="Write the memory..."
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <label className="mb-1 block text-xs font-medium text-ink-700">
+                    Sort Order
+                  </label>
+                  <input
+                    type="number"
+                    value={tlOrder}
+                    onChange={(e) => setTlOrder(Number(e.target.value))}
+                    className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2 text-sm focus:border-rose-400/60 focus:outline-none"
+                  />
+                </div>
+                <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={tlPublished}
+                    onChange={(e) => setTlPublished(e.target.checked)}
+                    className="h-4 w-4 accent-rose-500"
+                  />
+                  Published
+                </label>
+              </div>
+
+              {/* Optional Milestone Photo */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Milestone Photograph (Optional)
+                </label>
+                {tlImageUrl ? (
+                  <div className="mb-2 flex items-center gap-3 rounded-2xl border border-rose-400/20 bg-white/80 p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={tlImageUrl}
+                      alt="Milestone preview"
+                      className="h-14 w-14 rounded-xl object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTlImagePath(null);
+                        setTlImageUrl(null);
+                      }}
+                      className="cursor-pointer text-xs font-medium text-rose-600 hover:underline"
+                    >
+                      Remove photo
+                    </button>
+                  </div>
+                ) : null}
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white px-4 py-2 text-xs font-medium text-rose-600 transition hover:border-rose-400/60">
+                  <Upload className="h-3.5 w-3.5" />
+                  {tlImagePath ? "Replace Photo" : "Upload Photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setBusy(true);
+                      const uploaded = await uploadPhoto(file, "timeline");
+                      if (uploaded) {
+                        setTlImagePath(uploaded.path);
+                        setTlImageUrl(uploaded.signedUrl);
+                      }
+                      setBusy(false);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveTimeline(false)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/35 bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveTimeline(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-400 px-5 py-2.5 text-xs font-semibold text-cream-50 shadow-sm transition hover:brightness-105 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Publish
+                </button>
+                {editingTimelineId ? (
+                  <button
+                    type="button"
+                    onClick={resetTimelineForm}
+                    className="cursor-pointer px-3 py-2 text-xs text-ink-500 hover:text-rose-600"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </GlassCard>
+
+          <div className="space-y-3 lg:col-span-3">
+            {timeline.length === 0 ? (
+              <GlassCard className="p-6 text-center text-sm text-ink-500">
+                No timeline events yet. Create your first milestone on the left.
+              </GlassCard>
+            ) : (
+              timeline.map((item) => (
+                <GlassCard
+                  key={item.id}
+                  className="flex items-start justify-between gap-4 p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    {item.imageUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : null}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-500">
+                          {item.eventDate}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                            item.isPublished
+                              ? "bg-rose-400/15 text-rose-600"
+                              : "bg-ink-500/10 text-ink-500"
+                          }`}
+                        >
+                          {item.isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-xl font-medium text-ink-900">
+                        {item.title}
+                      </h3>
+                      {item.description ? (
+                        <p className="mt-1 line-clamp-2 text-xs text-ink-700">
+                          {item.description}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTimelineId(item.id);
+                        setTlTitle(item.title);
+                        setTlDate(item.eventDate);
+                        setTlDesc(item.description);
+                        setTlImagePath(item.imagePath);
+                        setTlImageUrl(item.imageUrl);
+                        setTlOrder(item.sortOrder);
+                        setTlPublished(item.isPublished);
+                      }}
+                      className="cursor-pointer rounded-full border border-rose-400/25 bg-white px-3 py-1.5 text-xs font-medium text-ink-700 hover:text-rose-600"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.title}`}
+                      onClick={() => handleDeleteTimeline(item.id)}
+                      className="cursor-pointer rounded-full border border-rose-400/20 bg-white p-1.5 text-ink-500 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </GlassCard>
+              ))
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 2: MEMORIES GALLERY */}
+      {activeTab === "memories" ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <GlassCard variant="rose" className="p-6 lg:col-span-2">
+            <h2 className="font-display text-2xl font-medium text-ink-900">
+              {editingMemoryId ? "Edit Photograph" : "Upload Photograph"}
+            </h2>
+            <div className="mt-4 space-y-3.5 text-sm">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Photograph
+                </label>
+                {memImageUrl ? (
+                  <div className="mb-2 overflow-hidden rounded-2xl border border-rose-400/20 bg-white/80 p-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={memImageUrl}
+                      alt="Memory preview"
+                      className="aspect-[4/3] w-full rounded-xl object-cover"
+                    />
+                  </div>
+                ) : null}
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white px-4 py-2 text-xs font-medium text-rose-600 transition hover:border-rose-400/60">
+                  <Upload className="h-3.5 w-3.5" />
+                  {memImagePath ? "Replace Photo" : "Choose Photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setBusy(true);
+                      const uploaded = await uploadPhoto(file, "memories");
+                      if (uploaded) {
+                        setMemImagePath(uploaded.path);
+                        setMemImageUrl(uploaded.signedUrl);
+                      }
+                      setBusy(false);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  value={memTitle}
+                  onChange={(e) => setMemTitle(e.target.value)}
+                  placeholder="Short title"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Polaroid Caption
+                </label>
+                <input
+                  type="text"
+                  value={memCaption}
+                  onChange={(e) => setMemCaption(e.target.value)}
+                  placeholder="Handwritten-style caption"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Date Label (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={memDate}
+                  onChange={(e) => setMemDate(e.target.value)}
+                  placeholder="e.g. Summer 2025"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Description (Shown in Lightbox)
+                </label>
+                <textarea
+                  rows={2}
+                  value={memDesc}
+                  onChange={(e) => setMemDesc(e.target.value)}
+                  placeholder="Story behind this photo..."
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <label className="mb-1 block text-xs font-medium text-ink-700">
+                    Sort Order
+                  </label>
+                  <input
+                    type="number"
+                    value={memOrder}
+                    onChange={(e) => setMemOrder(Number(e.target.value))}
+                    className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2 text-sm focus:border-rose-400/60 focus:outline-none"
+                  />
+                </div>
+                <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={memPublished}
+                    onChange={(e) => setMemPublished(e.target.checked)}
+                    className="h-4 w-4 accent-rose-500"
+                  />
+                  Published
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveMemory(false)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/35 bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveMemory(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-400 px-5 py-2.5 text-xs font-semibold text-cream-50 shadow-sm transition hover:brightness-105 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Publish
+                </button>
+                {editingMemoryId ? (
+                  <button
+                    type="button"
+                    onClick={resetMemoryForm}
+                    className="cursor-pointer px-3 py-2 text-xs text-ink-500 hover:text-rose-600"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </GlassCard>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-3">
+            {memories.length === 0 ? (
+              <GlassCard className="p-6 text-center text-sm text-ink-500 sm:col-span-2">
+                No photographs uploaded yet. Upload your first photo on the left.
+              </GlassCard>
+            ) : (
+              memories.map((item) => (
+                <GlassCard key={item.id} className="flex flex-col p-3.5">
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-cream-100">
+                    {item.imageUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={item.imageUrl}
+                        alt={item.caption || item.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                    <span
+                      className={`absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                        item.isPublished
+                          ? "bg-white/90 text-rose-600"
+                          : "bg-ink-900/70 text-white"
+                      }`}
+                    >
+                      {item.isPublished ? "Published" : "Draft"}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 font-display text-lg font-medium text-ink-900">
+                    {item.caption || item.title || "Untitled"}
+                  </p>
+                  <div className="mt-auto flex items-center justify-between pt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMemoryId(item.id);
+                        setMemTitle(item.title);
+                        setMemDate(item.memoryDate);
+                        setMemCaption(item.caption);
+                        setMemDesc(item.description);
+                        setMemImagePath(item.imagePath);
+                        setMemImageUrl(item.imageUrl);
+                        setMemOrder(item.sortOrder);
+                        setMemPublished(item.isPublished);
+                      }}
+                      className="cursor-pointer rounded-full border border-rose-400/25 bg-white px-3 py-1 text-xs font-medium text-ink-700 hover:text-rose-600"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.title || "memory"}`}
+                      onClick={() => handleDeleteMemory(item.id)}
+                      className="cursor-pointer rounded-full border border-rose-400/20 bg-white p-1.5 text-ink-500 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </GlassCard>
+              ))
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 3: TEN REASONS */}
+      {activeTab === "reasons" ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="space-y-2 lg:col-span-2">
+            {Array.from({ length: 10 }, (_, idx) => idx + 1).map((num) => {
+              const existing = reasons.find((r) => r.reasonNumber === num);
+              const selected = selectedReasonNum === num;
+              return (
+                <div
+                  key={num}
+                  className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 transition ${
+                    selected
+                      ? "border-rose-400/60 bg-white shadow-sm"
+                      : "border-rose-400/15 bg-white/65"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectReasonSlot(num)}
+                    className="flex flex-1 cursor-pointer items-center gap-2.5 text-left"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blush-100 text-xs font-semibold text-rose-600">
+                      {num}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink-900">
+                        {existing?.title || `Empty Reason Slot ${num}`}
+                      </p>
+                      <p className="text-[10px] uppercase tracking-wider text-ink-500">
+                        {existing
+                          ? existing.isPublished
+                            ? "Published"
+                            : "Draft"
+                          : "Unfilled"}
+                      </p>
+                    </div>
+                  </button>
+
+                  {existing ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={num === 1 || busy}
+                        aria-label={`Move reason ${num} up`}
+                        onClick={() => handleSwapReason(num, num - 1)}
+                        className="cursor-pointer rounded-full p-1 text-ink-500 hover:text-rose-600 disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={num === 10 || busy}
+                        aria-label={`Move reason ${num} down`}
+                        onClick={() => handleSwapReason(num, num + 1)}
+                        className="cursor-pointer rounded-full p-1 text-ink-500 hover:text-rose-600 disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          <GlassCard variant="rose" className="p-6 lg:col-span-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-2xl font-medium text-ink-900">
+                Reason {String(selectedReasonNum).padStart(2, "0")}
+              </h2>
+              <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-rose-500">
+                {reasonPublished ? "Published" : "Draft"}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Short Heading
+                </label>
+                <input
+                  type="text"
+                  value={reasonTitle}
+                  onChange={(e) => setReasonTitle(e.target.value)}
+                  placeholder="e.g. Your gentle laugh"
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-ink-700">
+                  Love Note Message
+                </label>
+                <textarea
+                  rows={5}
+                  value={reasonMessage}
+                  onChange={(e) => setReasonMessage(e.target.value)}
+                  placeholder="Write what unfolds when she touches this petal..."
+                  className="w-full rounded-2xl border border-rose-400/25 bg-white/90 px-4 py-2.5 text-sm focus:border-rose-400/60 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveReason(false)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/35 bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-cream-100 disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleSaveReason(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-rose-400 px-5 py-2.5 text-xs font-semibold text-cream-50 shadow-sm transition hover:brightness-105 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Publish Reason
+                </button>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      ) : null}
+
+      {/* TAB 4: PREVIEW */}
+      {activeTab === "preview" ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-400/20 bg-white/75 p-4">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "timeline", label: "Timeline" },
+                  { id: "memories", label: "Memories Gallery" },
+                  { id: "reasons", label: "Ten Reasons" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPreviewSection(item.id)}
+                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                    previewSection === item.id
+                      ? "bg-rose-500 text-cream-50"
+                      : "bg-cream-50 text-ink-700 hover:bg-blush-100"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+              <input
+                type="checkbox"
+                checked={previewIncludeDrafts}
+                onChange={(e) => setPreviewIncludeDrafts(e.target.checked)}
+                className="h-4 w-4 accent-rose-500"
+              />
+              Include Drafts in Preview
+            </label>
+          </div>
+
+          {previewSection === "timeline" ? (
+            <RelationshipTimelineExperience items={previewTimeline} />
+          ) : null}
+          {previewSection === "memories" ? (
+            <MemoriesGalleryExperience items={previewMemories} />
+          ) : null}
+          {previewSection === "reasons" ? (
+            <TenReasonsExperience items={previewReasons} />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

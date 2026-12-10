@@ -1,0 +1,143 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
+import { CalendarHeart, Image as ImageIcon } from "lucide-react";
+import type { TimelineEventItem } from "@/lib/story/types";
+
+const PLACEHOLDER_TIMELINE: TimelineEventItem[] = [
+  {
+    id: "ph-timeline-1",
+    title: "[Placeholder Milestone 1]",
+    eventDate: "[Placeholder Date]",
+    description:
+      "[Placeholder — Add your first relationship milestone and story in the Owner Studio.]",
+    imagePath: null,
+    imageUrl: null,
+    sortOrder: 1,
+    isPublished: false,
+    isPlaceholder: true,
+  },
+  {
+    id: "ph-timeline-2",
+    title: "[Placeholder Milestone 2]",
+    eventDate: "[Placeholder Date]",
+    description:
+      "[Placeholder — Another meaningful moment and optional photograph will appear here.]",
+    imagePath: null,
+    imageUrl: null,
+    sortOrder: 2,
+    isPublished: false,
+    isPlaceholder: true,
+  },
+  {
+    id: "ph-timeline-3",
+    title: "[Placeholder Milestone 3]",
+    eventDate: "[Placeholder Date]",
+    description:
+      "[Placeholder — Published timeline entries from Supabase will appear chronologically.]",
+    imagePath: null,
+    imageUrl: null,
+    sortOrder: 3,
+    isPublished: false,
+    isPlaceholder: true,
+  },
+];
+
+interface RelationshipTimelineExperienceProps {
+  items: TimelineEventItem[];
+}
+
+export function RelationshipTimelineExperience({
+  items,
+}: RelationshipTimelineExperienceProps) {
+  const prefersReduced = useReducedMotion();
+  const displayItems = items.length > 0 ? items : PLACEHOLDER_TIMELINE;
+
+  return (
+    <div className="relative mx-auto w-full max-w-3xl py-4">
+      {/* Organic central connecting stem */}
+      <div
+        aria-hidden="true"
+        className="absolute bottom-6 left-5 top-6 w-0.5 rounded-full bg-gradient-to-b from-blush-200 via-rose-400/55 to-warm-200 md:left-1/2 md:-translate-x-1/2"
+      />
+
+      <div className="space-y-10">
+        {displayItems.map((item, idx) => {
+          const isEven = idx % 2 === 0;
+
+          return (
+            <motion.article
+              key={item.id}
+              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{
+                duration: prefersReduced ? 0.2 : 0.55,
+                delay: prefersReduced ? 0 : Math.min(idx * 0.08, 0.25),
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className={`relative flex flex-col pl-12 md:w-1/2 md:pl-0 ${
+                isEven
+                  ? "md:pr-10 md:text-right"
+                  : "md:ml-auto md:pl-10 md:text-left"
+              }`}
+            >
+              {/* Glowing botanical node on the stem */}
+              <span
+                aria-hidden="true"
+                className={`absolute left-3 top-6 flex h-5 w-5 items-center justify-center rounded-full border-2 border-rose-400 bg-cream-50 shadow-[0_0_16px_rgba(224,122,154,0.45)] md:top-6 ${
+                  isEven
+                    ? "md:left-auto md:-right-2.5"
+                    : "md:-left-2.5"
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full bg-rose-400" />
+              </span>
+
+              <div className="glass-panel-rose rounded-3xl p-5 sm:p-6">
+                <div
+                  className={`flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-rose-500 ${
+                    isEven ? "md:justify-end" : "md:justify-start"
+                  }`}
+                >
+                  <CalendarHeart className="h-3.5 w-3.5" />
+                  <span>{item.eventDate}</span>
+                </div>
+
+                <h2 className="mt-2 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
+                  {item.title}
+                </h2>
+
+                {item.imageUrl ? (
+                  <div className="mt-4 overflow-hidden rounded-2xl border border-rose-400/20 bg-white/80 p-1.5 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-[4/3] w-full rounded-xl object-cover"
+                    />
+                  </div>
+                ) : item.isPlaceholder ? (
+                  <div className="mt-4 flex aspect-[16/9] flex-col items-center justify-center rounded-2xl border border-dashed border-rose-400/30 bg-cream-50/75 text-ink-500">
+                    <ImageIcon className="mb-1.5 h-5 w-5 text-rose-400/70" />
+                    <span className="text-[11px] uppercase tracking-[0.16em]">
+                      [Placeholder Milestone Photo]
+                    </span>
+                  </div>
+                ) : null}
+
+                {item.description ? (
+                  <p className="mt-3.5 text-sm leading-relaxed text-ink-700">
+                    {item.description}
+                  </p>
+                ) : null}
+              </div>
+            </motion.article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

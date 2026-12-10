@@ -1,0 +1,264 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
+import { Delete, RotateCcw } from "lucide-react";
+import {
+  FLOWER_PALETTES,
+  FlowerGraphic,
+} from "@/components/entrance/BotanicalFlowers";
+import { CupidHeartIntro } from "@/components/entrance/CupidHeartIntro";
+import { APP_ROUTES } from "@/lib/auth/constants";
+
+type EntranceStage = "intro" | "keypad";
+
+const PASSCODE_LENGTH = 6;
+const KEYPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
+
+export function EntranceExperience() {
+  const router = useRouter();
+  const prefersReduced = useReducedMotion();
+  const [stage, setStage] = useState<EntranceStage>("intro");
+  const [enteredDigits, setEnteredDigits] = useState<string[]>([]);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [shakeDots, setShakeDots] = useState(false);
+
+  const handleIntroComplete = useCallback(() => {
+    setStage("keypad");
+  }, []);
+
+  const submitPasscode = useCallback(
+    async (passcode: string) => {
+      setIsVerifying(true);
+      setErrorMessage(null);
+
+      try {
+        const res = await fetch("/api/auth/guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ passcode }),
+        });
+
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          redirectTo?: string;
+          error?: string;
+        } | null;
+
+        if (res.ok && data?.ok) {
+          router.push(data.redirectTo ?? APP_ROUTES.garden);
+          router.refresh();
+          return;
+        }
+
+        setErrorMessage(
+          data?.error ?? "That didn't quite open the gate. Please try again.",
+        );
+        setShakeDots(true);
+        window.setTimeout(() => {
+          setShakeDots(false);
+          setEnteredDigits([]);
+        }, 550);
+      } catch {
+        setErrorMessage("Unable to connect right now. Please try again.");
+        setShakeDots(true);
+        window.setTimeout(() => {
+          setShakeDots(false);
+          setEnteredDigits([]);
+        }, 550);
+      } finally {
+        setIsVerifying(false);
+      }
+    },
+    [router],
+  );
+
+  const handleDigitPress = useCallback(
+    (digit: string) => {
+      if (isVerifying || enteredDigits.length >= PASSCODE_LENGTH) return;
+      setErrorMessage(null);
+
+      const next = [...enteredDigits, digit];
+      setEnteredDigits(next);
+
+      if (next.length === PASSCODE_LENGTH) {
+        void submitPasscode(next.join(""));
+      }
+    },
+    [enteredDigits, isVerifying, submitPasscode],
+  );
+
+  const handleBackspace = useCallback(() => {
+    if (isVerifying) return;
+    setErrorMessage(null);
+    setEnteredDigits((prev) => prev.slice(0, -1));
+  }, [isVerifying]);
+
+  // Support desktop keyboard digits (0-9) and Backspace on the keypad stage
+  useEffect(() => {
+    if (stage !== "keypad") return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (/^\d$/.test(event.key)) {
+        handleDigitPress(event.key);
+      } else if (event.key === "Backspace") {
+        handleBackspace();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [stage, handleDigitPress, handleBackspace]);
+
+  const handleReplay = () => {
+    setEnteredDigits([]);
+    setErrorMessage(null);
+    setShakeDots(false);
+    setIsVerifying(false);
+    setStage("intro");
+  };
+
+  if (stage === "intro") {
+    return <CupidHeartIntro onComplete={handleIntroComplete} />;
+  }
+
+  return (
+    <div className="relative flex min-h-dvh flex-col justify-between overflow-hidden bg-[#fbf4ec] text-ink-900">
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5 sm:px-10">
+        <span className="text-xs font-medium tracking-[0.2em] uppercase text-ink-500/80">
+          A Story Called Us
+        </span>
+        <Link
+          href={APP_ROUTES.ownerDashboard}
+          className="text-xs font-medium tracking-[0.16em] uppercase text-ink-500 transition hover:text-rose-500"
+        >
+          Owner
+        </Link>
+      </header>
+
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-6 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, ease: "easeOut" }}
+          className="flex w-full max-w-xs flex-col items-center"
+        >
+          <div className="mb-3 h-14 w-14 drop-shadow-[0_6px_14px_rgba(196,84,120,0.18)]">
+            <FlowerGraphic
+              species="sakura"
+              palette={FLOWER_PALETTES.blush}
+              isActivated={false}
+            />
+          </div>
+
+          {/* 6-dot passcode indicator */}
+          <motion.div
+            aria-label={`${enteredDigits.length} of ${PASSCODE_LENGTH} digits entered`}
+            animate={
+              shakeDots && !prefersReduced
+                ? { x: [-6, 6, -5, 5, -2, 2, 0] }
+                : { x: 0 }
+            }
+            transition={{ duration: 0.4 }}
+            className="mt-6 flex items-center justify-center gap-3"
+          >
+            {[0, 1, 2, 3, 4, 5].map((slot) => {
+              const filled = slot < enteredDigits.length;
+              return (
+                <motion.span
+                  key={slot}
+                  animate={{ scale: filled ? 1.15 : 1 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                  className={`h-3 w-3 rounded-full border transition-colors ${
+                    filled
+                      ? "border-rose-400 bg-rose-400 shadow-[0_0_10px_rgba(224,122,154,0.45)]"
+                      : "border-rose-400/35 bg-white/75"
+                  }`}
+                />
+              );
+            })}
+          </motion.div>
+
+          {/* Tactile 0-9 Keypad */}
+          <div className="mt-7 grid grid-cols-3 gap-3.5 sm:gap-4">
+            {KEYPAD_KEYS.slice(0, 9).map((digit) => (
+              <motion.button
+                key={digit}
+                type="button"
+                disabled={isVerifying}
+                onClick={() => handleDigitPress(digit)}
+                whileHover={
+                  prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+                }
+                whileTap={isVerifying ? undefined : { scale: 0.92 }}
+                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/85 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+              >
+                {digit}
+              </motion.button>
+            ))}
+
+            {/* Bottom row: empty spacer, 0, backspace */}
+            <span aria-hidden="true" />
+            <motion.button
+              type="button"
+              disabled={isVerifying}
+              onClick={() => handleDigitPress("0")}
+              whileHover={
+                prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+              }
+              whileTap={isVerifying ? undefined : { scale: 0.92 }}
+              className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/85 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+            >
+              0
+            </motion.button>
+            <motion.button
+              type="button"
+              disabled={isVerifying}
+              onClick={handleBackspace}
+              aria-label="Delete last digit"
+              whileHover={
+                prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+              }
+              whileTap={isVerifying ? undefined : { scale: 0.92 }}
+              className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/75 text-ink-700 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.12)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+            >
+              <Delete className="h-4 w-4" />
+            </motion.button>
+          </div>
+
+          {errorMessage ? (
+            <motion.p
+              role="alert"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-5 rounded-2xl border border-rose-400/25 bg-white/85 px-4 py-2.5 text-xs leading-relaxed text-rose-600"
+            >
+              {errorMessage}
+            </motion.p>
+          ) : null}
+
+          <div className="mt-7 flex items-center justify-center gap-4 text-xs text-ink-500">
+            <button
+              type="button"
+              onClick={handleReplay}
+              className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-rose-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Replay opening
+            </button>
+          </div>
+        </motion.div>
+      </main>
+
+      <footer className="relative z-10 px-6 py-4 text-center text-xs text-ink-500/70">
+        <p className="font-display text-sm italic text-rose-500/75">
+          A Story Called Us
+        </p>
+      </footer>
+    </div>
+  );
+}

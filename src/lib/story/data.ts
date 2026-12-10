@@ -1,0 +1,131 @@
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type {
+  LoveReasonItem,
+  MemoryItem,
+  StoryContentBundle,
+  TimelineEventItem,
+} from "@/lib/story/types";
+
+export const STORY_MEDIA_BUCKET = "story-media";
+
+async function signMediaPaths(
+  paths: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  const uniquePaths = Array.from(
+    new Set(paths.filter((p): p is string => Boolean(p && p.trim()))),
+  );
+  if (uniquePaths.length === 0) return map;
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return map;
+
+  const { data, error } = await admin.storage
+    .from(STORY_MEDIA_BUCKET)
+    .createSignedUrls(uniquePaths, 3600);
+
+  if (error || !data) return map;
+
+  for (const entry of data) {
+    if (entry.path && entry.signedUrl) {
+      map.set(entry.path, entry.signedUrl);
+    }
+  }
+  return map;
+}
+
+async function fetchStoryBundle(
+  publishedOnly: boolean,
+): Promise<StoryContentBundle> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return { timeline: [], memories: [], reasons: [] };
+  }
+
+  let timelineQuery = admin
+    .from("timeline_events")
+    .select(
+      "id, title, event_date, description, image_path, sort_order, is_published",
+    )
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  let memoriesQuery = admin
+    .from("memories")
+    .select(
+      "id, title, caption, description, memory_date, image_path, sort_order, is_published",
+    )
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  let reasonsQuery = admin
+    .from("love_reasons")
+    .select("id, reason_number, title, message, is_published")
+    .order("reason_number", { ascending: true });
+
+  if (publishedOnly) {
+    timelineQuery = timelineQuery.eq("is_published", true);
+    memoriesQuery = memoriesQuery.eq("is_published", true);
+    reasonsQuery = reasonsQuery.eq("is_published", true);
+  }
+
+  const [timelineRes, memoriesRes, reasonsRes] = await Promise.all([
+    timelineQuery,
+    memoriesQuery,
+    reasonsQuery,
+  ]);
+
+  const timelineRows = timelineRes.error ? [] : (timelineRes.data ?? []);
+  const memoryRows = memoriesRes.error ? [] : (memoriesRes.data ?? []);
+  const reasonRows = reasonsRes.error ? [] : (reasonsRes.data ?? []);
+
+  const signedUrls = await signMediaPaths([
+    ...timelineRows.map((r) => r.image_path as string | null),
+    ...memoryRows.map((r) => r.image_path as string | null),
+  ]);
+
+  const timeline: TimelineEventItem[] = timelineRows.map((row) => ({
+    id: String(row.id),
+    title: String(row.title ?? ""),
+    eventDate: String(row.event_date ?? ""),
+    description: String(row.description ?? ""),
+    imagePath: row.image_path ? String(row.image_path) : null,
+    imageUrl: row.image_path
+      ? (signedUrls.get(String(row.image_path)) ?? null)
+      : null,
+    sortOrder: Number(row.sort_order ?? 0),
+    isPublished: Boolean(row.is_published),
+  }));
+
+  const memories: MemoryItem[] = memoryRows.map((row) => ({
+    id: String(row.id),
+    title: String(row.title ?? ""),
+    caption: String(row.caption ?? ""),
+    description: String(row.description ?? ""),
+    memoryDate: String(row.memory_date ?? ""),
+    imagePath: String(row.image_path ?? ""),
+    imageUrl: row.image_path
+      ? (signedUrls.get(String(row.image_path)) ?? null)
+      : null,
+    sortOrder: Number(row.sort_order ?? 0),
+    isPublished: Boolean(row.is_published),
+  }));
+
+  const reasons: LoveReasonItem[] = reasonRows.map((row) => ({
+    id: String(row.id),
+    reasonNumber: Number(row.reason_number),
+    title: String(row.title ?? ""),
+    message: String(row.message ?? ""),
+    isPublished: Boolean(row.is_published),
+  }));
+
+  return { timeline, memories, reasons };
+}
+
+export async function getPublishedStoryContent(): Promise<StoryContentBundle> {
+  return fetchStoryBundle(true);
+}
+
+export async function getOwnerStoryContent(): Promise<StoryContentBundle> {
+  return fetchStoryBundle(false);
+}

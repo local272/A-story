@@ -1,0 +1,106 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { APP_ROUTES, AUTH_COOKIES } from "@/lib/auth/constants";
+import { verifySignedGuestToken } from "@/lib/auth/session";
+import type { AuthSession } from "@/lib/auth/types";
+import { getServerEnv } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export interface VerifiedOwner {
+  id: string;
+  email: string | null;
+}
+
+/**
+ * Mandatory fail-closed owner authorization check.
+ * At least one of OWNER_EMAIL or OWNER_USER_ID must be configured;
+ * any configured identifier must match the authenticated Supabase user.
+ */
+export function isAuthorizedOwnerUser(user: {
+  id: string;
+  email?: string | null;
+}): boolean {
+  const { ownerEmail, ownerUserId } = getServerEnv();
+  const expectedEmail = ownerEmail.trim().toLowerCase();
+  const expectedUserId = ownerUserId.trim();
+
+  if (!expectedEmail && !expectedUserId) {
+    return false;
+  }
+
+  if (expectedUserId && user.id !== expectedUserId) {
+    return false;
+  }
+
+  if (expectedEmail) {
+    const actualEmail = (user.email ?? "").trim().toLowerCase();
+    if (!actualEmail || actualEmail !== expectedEmail) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export async function getVerifiedOwnerUser(): Promise<VerifiedOwner | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return null;
+  }
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user || !isAuthorizedOwnerUser(user)) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email ?? null,
+  };
+}
+
+export async function getGuestSession(): Promise<AuthSession | null> {
+  await connection();
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_COOKIES.guestSession)?.value;
+  if (!token) {
+    return null;
+  }
+  return verifySignedGuestToken(token);
+}
+
+export async function requireGuestOrOwnerSession(): Promise<{
+  role: "guest" | "owner";
+}> {
+  const guestSession = await getGuestSession();
+  if (guestSession) {
+    return { role: "guest" };
+  }
+
+  const owner = await getVerifiedOwnerUser();
+  if (owner) {
+    return { role: "owner" };
+  }
+
+  redirect(APP_ROUTES.entrance);
+}
+
+export async function requireOwnerSession(): Promise<VerifiedOwner> {
+  const owner = await getVerifiedOwnerUser();
+  if (!owner) {
+    redirect(APP_ROUTES.ownerLogin);
+  }
+  return owner;
+}
+
+/**
+ * API-safe owner guard that returns null instead of redirecting.
+ */
+export async function requireOwnerApiUser(): Promise<VerifiedOwner | null> {
+  return getVerifiedOwnerUser();
+}
