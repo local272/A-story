@@ -4,7 +4,44 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ParticleHeart from "@/components/design-system/ParticleHeart";
 
-type IntroPhase = "aim" | "flight" | "impact" | "tree" | "done";
+type IntroPhase = "aim" | "flight" | "miss" | "impact" | "tree" | "done";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface HeartTarget {
+  center: Point;
+  radius: number;
+}
+
+interface Shot {
+  from: Point;
+  to: Point;
+  angleDeg: number;
+  hit: boolean;
+  missPoint: Point | null;
+}
+
+const MAX_PULL = 72;
+const MIN_PULL = 26;
+const HIT_RADIUS_RATIO = 0.8;
+const ARROW_LENGTH = 84;
+
+function normalize(vector: Point): Point {
+  const length = Math.hypot(vector.x, vector.y) || 1;
+  return { x: vector.x / length, y: vector.y / length };
+}
+
+/**
+ * Keep a new angle within half a turn of the last one. This stops the bow
+ * from spinning the long way when the aim crosses the -180/180 seam.
+ */
+function unwrapNear(reference: number, angle: number): number {
+  const delta = (((angle - reference + 540) % 360) + 360) % 360 - 180;
+  return reference + delta;
+}
 
 interface CanopyHeart {
   id: number;
@@ -71,26 +108,153 @@ interface CupidHeartIntroProps {
 export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
   const prefersReduced = useReducedMotion();
   const [phase, setPhase] = useState<IntroPhase>("aim");
-  const [pull, setPull] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [pull, setPull] = useState<Point>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [shot, setShot] = useState<Shot | null>(null);
+  const [baseAimDeg, setBaseAimDeg] = useState(-42);
+  const [aimDeg, setAimDeg] = useState<number | null>(null);
 
-  const launchSequence = useCallback(() => {
+  const bowSvgRef = useRef<SVGSVGElement>(null);
+  const heartRef = useRef<HTMLDivElement>(null);
+  const dragStartRef = useRef<Point | null>(null);
+  const pullRef = useRef<Point>({ x: 0, y: 0 });
+  const draggingRef = useRef(false);
+
+  /**
+   * Read the arrow muzzle and the bow's pointing direction in screen pixels.
+   * getScreenCTM() includes the CSS rotation and the SVG viewBox scaling, so
+   * the aim and the heart rect share one coordinate space.
+   */
+  const readAim = useCallback((tension: number) => {
+    const svg = bowSvgRef.current;
+    if (!svg) return null;
+
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+
+    const toScreen = (x: number, y: number): Point => {
+      const point = new DOMPoint(x, y).matrixTransform(ctm);
+      return { x: point.x, y: point.y };
+    };
+
+    const muzzle = toScreen(110 - tension * 26, 60);
+    const base = toScreen(96 - tension * 26, 60);
+
+    return {
+      muzzle,
+      direction: normalize({ x: muzzle.x - base.x, y: muzzle.y - base.y }),
+    };
+  }, []);
+
+  const readHeartTarget = useCallback((): HeartTarget | null => {
+    const element = heartRef.current;
+    if (!element) return null;
+
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+
+    return {
+      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+      radius: (Math.min(rect.width, rect.height) / 2) * HIT_RADIUS_RATIO,
+    };
+  }, []);
+
+  /**
+   * Ray-versus-circle test in screen pixels. A shot hits only when the heart
+   * centre is in front of the muzzle and close to the arrow's path.
+   */
+  const buildShot = useCallback(
+    (muzzle: Point, direction: Point, target: HeartTarget): Shot => {
+      const relX = target.center.x - muzzle.x;
+      const relY = target.center.y - muzzle.y;
+      const along = relX * direction.x + relY * direction.y;
+      const across = Math.abs(relX * -direction.y + relY * direction.x);
+      const hit = along > 0 && across <= target.radius;
+      const travel = hit
+        ? Math.max(0, along - ARROW_LENGTH)
+        : Math.hypot(window.innerWidth, window.innerHeight) * 1.2;
+
+      return {
+        from: muzzle,
+        to: {
+          x: muzzle.x + direction.x * travel,
+          y: muzzle.y + direction.y * travel,
+        },
+        angleDeg: (Math.atan2(direction.y, direction.x) * 180) / Math.PI,
+        hit,
+        missPoint: hit
+          ? null
+          : {
+              x: muzzle.x + direction.x * Math.max(0, along),
+              y: muzzle.y + direction.y * Math.max(0, along),
+            },
+      };
+    },
+    [],
+  );
+
+  const endDrag = useCallback(() => {
+    draggingRef.current = false;
+    dragStartRef.current = null;
+    pullRef.current = { x: 0, y: 0 };
+    setPull({ x: 0, y: 0 });
+    setAimDeg(null);
+    setIsDragging(false);
+  }, []);
+
+  const cancelDrag = useCallback(() => {
+    if (!draggingRef.current) return;
+    endDrag();
+  }, [endDrag]);
+
+  const releaseBow = useCallback(() => {
+    if (!draggingRef.current) return;
+
+    const drag = pullRef.current;
+    const distance = Math.hypot(drag.x, drag.y);
+    const aim =
+      distance >= MIN_PULL ? readAim(Math.min(1, distance / MAX_PULL)) : null;
+    const target = aim ? readHeartTarget() : null;
+
+    endDrag();
+
+    // A tap, a tiny pull or a cancelled gesture is not a shot.
+    if (phase !== "aim" || !aim || !target) return;
+
+    const nextShot = buildShot(aim.muzzle, aim.direction, target);
+    setShot(nextShot);
+    setPhase(nextShot.hit ? (prefersReduced ? "tree" : "flight") : "miss");
+  }, [buildShot, endDrag, phase, prefersReduced, readAim, readHeartTarget]);
+
+  // Keyboard users aim straight at the heart; the same ray test still runs.
+  const shootAtHeart = useCallback(() => {
     if (phase !== "aim") return;
 
-    if (prefersReduced) {
-      setPhase("tree");
-      window.setTimeout(() => onComplete(), 1600);
-      return;
-    }
+    const aim = readAim(0.8);
+    const target = readHeartTarget();
+    if (!aim || !target) return;
 
-    setPhase("flight");
-  }, [onComplete, phase, prefersReduced]);
+    const direction = normalize({
+      x: target.center.x - aim.muzzle.x,
+      y: target.center.y - aim.muzzle.y,
+    });
+    const nextShot = buildShot(aim.muzzle, direction, target);
+
+    setShot(nextShot);
+    setPhase(nextShot.hit ? (prefersReduced ? "tree" : "flight") : "miss");
+  }, [buildShot, phase, prefersReduced, readAim, readHeartTarget]);
 
   useEffect(() => {
     if (phase === "flight") {
       const tImpact = window.setTimeout(() => setPhase("impact"), 460);
       return () => window.clearTimeout(tImpact);
+    }
+    if (phase === "miss") {
+      const tRetry = window.setTimeout(() => {
+        setShot(null);
+        setPhase("aim");
+      }, 1100);
+      return () => window.clearTimeout(tRetry);
     }
     if (phase === "impact") {
       const tTree = window.setTimeout(() => setPhase("tree"), 900);
@@ -105,36 +269,115 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
     }
   }, [phase, onComplete]);
 
+  // Point the idle bow at the heart, and keep it aimed after a resize.
+  useEffect(() => {
+    if (phase !== "aim") return;
+
+    const measure = () => {
+      const svg = bowSvgRef.current;
+      const heart = heartRef.current;
+      if (!svg || !heart) return;
+
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+
+      const svgCenter = new DOMPoint(60, 60).matrixTransform(ctm);
+      const rect = heart.getBoundingClientRect();
+      const dx = rect.left + rect.width / 2 - svgCenter.x;
+      const dy = rect.top + rect.height / 2 - svgCenter.y;
+
+      if (dx === 0 && dy === 0) return;
+      setBaseAimDeg((Math.atan2(dy, dx) * 180) / Math.PI);
+    };
+
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [phase]);
+
+  // Fallback for browsers that drop pointer capture: a release or cancel
+  // outside the bow still ends the drag exactly once.
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const finish = () => releaseBow();
+    const cancel = () => cancelDrag();
+
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, [cancelDrag, isDragging, releaseBow]);
+
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (phase !== "aim") return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (!event.isPrimary) return;
+
     event.currentTarget.setPointerCapture(event.pointerId);
     dragStartRef.current = { x: event.clientX, y: event.clientY };
+    pullRef.current = { x: 0, y: 0 };
+    draggingRef.current = true;
+    setPull({ x: 0, y: 0 });
     setIsDragging(true);
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!isDragging || !dragStartRef.current || phase !== "aim") return;
+    if (!draggingRef.current || !dragStartRef.current || phase !== "aim") {
+      return;
+    }
+
     const dx = event.clientX - dragStartRef.current.x;
     const dy = event.clientY - dragStartRef.current.y;
     const dist = Math.hypot(dx, dy);
-    const maxDist = 72;
-    const scale = dist > maxDist ? maxDist / dist : 1;
-    setPull({ x: dx * scale, y: dy * scale });
+    const scale = dist > MAX_PULL ? MAX_PULL / dist : 1;
+    const next = { x: dx * scale, y: dy * scale };
+
+    pullRef.current = next;
+    setPull(next);
+
+    if (dist >= 6) {
+      // The bow points against the drag. Widen the aim to a full turn and
+      // keep it continuous so it never flips at the seam.
+      const raw = (Math.atan2(-dy, -dx) * 180) / Math.PI;
+      setAimDeg((previous) =>
+        unwrapNear(previous ?? baseAimDeg, raw),
+      );
+    }
   };
 
   const handlePointerUp = () => {
-    if (!isDragging || phase !== "aim") return;
-    setIsDragging(false);
-    dragStartRef.current = null;
-    setPull({ x: 0, y: 0 });
-    launchSequence();
+    releaseBow();
   };
 
-  const pullDist = Math.hypot(pull.x, pull.y);
-  const tension = Math.min(1, pullDist / 72);
-  // Bow naturally points up-right (-42deg) toward center heart and tilts with drag
-  const bowAngleDeg = -42 + (pull.y - pull.x) * 0.16;
+  const handlePointerCancel = () => {
+    cancelDrag();
+  };
+
+  const handleBowKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    shootAtHeart();
+  };
+
+  const pullDist = Math.min(MAX_PULL, Math.hypot(pull.x, pull.y));
+  const tension = Math.min(1, pullDist / MAX_PULL);
+  // At rest the bow points at the heart; while dragging it points against
+  // the pull, across the full turn, with no artificial angle limit.
+  const bowAngleDeg = aimDeg ?? baseAimDeg;
   const bowBend = tension * 7;
+  const hint = isDragging
+    ? pullDist >= MIN_PULL
+      ? "Release to shoot"
+      : "Pull back a little more"
+    : "Drag the bow & release";
+  const showsAimingStage =
+    phase === "aim" ||
+    phase === "flight" ||
+    phase === "miss" ||
+    phase === "impact";
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[linear-gradient(155deg,#fffaf6_0%,#fde8e4_52%,#fad6db_100%)] text-ink-900 select-none">
@@ -168,7 +411,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
 
       <AnimatePresence mode="wait">
         {/* STAGE 1: Interactive Pull & Release Bow + Heart Target + Impact Burst */}
-        {(phase === "aim" || phase === "flight" || phase === "impact") && (
+        {showsAimingStage && (
           <motion.div
             key="intro-aim"
             initial={{ opacity: 0 }}
@@ -220,10 +463,8 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 </>
               ) : null}
 
-              <motion.button
-                type="button"
-                onClick={launchSequence}
-                aria-label="Send love arrow to the heart"
+              <motion.div
+                aria-hidden="true"
                 animate={
                   phase === "impact"
                     ? { scale: [1.35, 0], opacity: 0 }
@@ -242,17 +483,20 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                       ? { duration: 0.08 }
                       : { duration: 2.5, repeat: Infinity, ease: "easeInOut" }
                 }
-                className="relative cursor-pointer rounded-full p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60"
+                className="relative rounded-full p-3"
               >
                 <span
                   aria-hidden="true"
                   style={{ opacity: 0.3 + tension * 0.45 }}
                   className="pointer-events-none absolute inset-0 rounded-full bg-rose-400 blur-2xl transition-opacity"
                 />
-                <div className="relative h-24 w-24 drop-shadow-[0_14px_26px_rgba(196,84,120,0.4)] sm:h-28 sm:w-28">
+                <div
+                  ref={heartRef}
+                  className="relative h-24 w-24 drop-shadow-[0_14px_26px_rgba(196,84,120,0.4)] sm:h-28 sm:w-28"
+                >
                   <ParticleHeart />
                 </div>
-              </motion.button>
+              </motion.div>
             </div>
 
             {/* Interactive Bow & Arrow with Tension Ring & Dotted Aim Line */}
@@ -263,7 +507,9 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
+                onPointerCancel={handlePointerCancel}
+                onLostPointerCapture={handlePointerCancel}
+                onKeyDown={handleBowKeyDown}
                 className="relative flex h-32 w-32 cursor-grab touch-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 active:cursor-grabbing"
               >
                 {/* Elastic tension halo while dragging */}
@@ -276,6 +522,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 ) : null}
 
                 <svg
+                  ref={bowSvgRef}
                   viewBox="0 0 120 120"
                   style={{ transform: `rotate(${bowAngleDeg}deg)` }}
                   className="h-28 w-28 overflow-visible transition-transform duration-75"
@@ -313,16 +560,12 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
 
                   {/* Arrow */}
                   <motion.g
-                    animate={
-                      phase === "flight" || phase === "impact"
-                        ? { x: 440, y: 0, opacity: [1, 1, 0] }
-                        : { x: -tension * 26, y: 0, opacity: 1 }
-                    }
-                    transition={
-                      phase === "flight" || phase === "impact"
-                        ? { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
-                        : { duration: 0.04 }
-                    }
+                    animate={{
+                      x: -tension * 26,
+                      y: 0,
+                      opacity: phase === "aim" ? 1 : 0,
+                    }}
+                    transition={{ duration: 0.08 }}
                   >
                     <line
                       x1="34"
@@ -345,11 +588,81 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
               </button>
             </div>
 
+            {/* Flying arrow, drawn in screen pixels so it matches the aim ray */}
+            {shot && phase !== "aim" ? (
+              <motion.div
+                aria-hidden="true"
+                initial={{ x: shot.from.x, y: shot.from.y }}
+                animate={{ x: shot.to.x, y: shot.to.y }}
+                transition={{
+                  duration: shot.hit ? 0.42 : 0.6,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="pointer-events-none fixed left-0 top-0 z-40"
+              >
+                <div
+                  className="origin-left"
+                  style={{
+                    transform: `translateY(-50%) rotate(${shot.angleDeg}deg)`,
+                  }}
+                >
+                  <svg
+                    width={ARROW_LENGTH}
+                    height="14"
+                    viewBox="0 0 46 14"
+                    fill="none"
+                  >
+                    <line
+                      x1="2"
+                      y1="7"
+                      x2="34"
+                      y2="7"
+                      stroke="#5a2e3c"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <polygon points="34,2.5 44,7 34,11.5" fill="#d44d73" />
+                    <path
+                      d="M2 7 L8 2 M2 7 L8 12"
+                      stroke="#e07a9a"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+              </motion.div>
+            ) : null}
+
+            {/* Quiet puff at the arrow's closest point on a miss */}
+            {shot && shot.missPoint && phase === "miss" && !prefersReduced ? (
+              <motion.span
+                aria-hidden="true"
+                initial={{ opacity: 0.5, scale: 0.3 }}
+                animate={{ opacity: 0, scale: 2.4 }}
+                transition={{ duration: 0.75, ease: "easeOut" }}
+                style={{
+                  left: shot.missPoint.x,
+                  top: shot.missPoint.y,
+                  marginLeft: -20,
+                  marginTop: -20,
+                }}
+                className="pointer-events-none fixed z-30 h-10 w-10 rounded-full border border-rose-400/50"
+              />
+            ) : null}
+
+            <motion.p
+              aria-live="polite"
+              animate={{ opacity: phase === "miss" ? 0.9 : 0 }}
+              className="absolute bottom-20 text-xs tracking-[0.12em] text-rose-500"
+            >
+              So close. Aim a little closer and try again.
+            </motion.p>
+
             <motion.p
               animate={{ opacity: phase === "aim" ? 0.8 : 0 }}
               className="absolute bottom-7 text-[11px] font-medium tracking-[0.24em] uppercase text-ink-500"
             >
-              {isDragging ? "Release to shoot" : "Drag the bow & release"}
+              {phase === "miss" ? "Almost — aim again" : hint}
             </motion.p>
           </motion.div>
         )}
