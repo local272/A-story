@@ -77,14 +77,22 @@ export async function getGuestSession(): Promise<AuthSession | null> {
 export async function requireGuestOrOwnerSession(): Promise<{
   role: "guest" | "owner";
 }> {
-  const guestSession = await getGuestSession();
-  if (guestSession) {
-    return { role: "guest" };
-  }
+  // Mark the page as request-time before the Supabase auth read. The owner
+  // check reads the session clock (Date.now()), which must never run during
+  // prerendering.
+  await connection();
 
+  // The owner check must come first. A browser can hold a guest passcode
+  // cookie and an owner session at the same time, and the owner must get the
+  // full preview garden in that case.
   const owner = await getVerifiedOwnerUser();
   if (owner) {
     return { role: "owner" };
+  }
+
+  const guestSession = await getGuestSession();
+  if (guestSession) {
+    return { role: "guest" };
   }
 
   redirect(APP_ROUTES.entrance);

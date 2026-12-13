@@ -1,0 +1,483 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, Heart, RotateCcw, Sparkles } from "lucide-react";
+import {
+  HeartBurst,
+  type BurstInstance,
+} from "@/components/design-system/HeartBurst";
+import { GoldDivider } from "@/components/design-system/GoldDivider";
+import type { SurpriseWheelContent } from "@/lib/adventures/types";
+
+type WheelStage = "idle" | "spinning" | "revealed" | "complete";
+
+const VIEW_SIZE = 400;
+const CENTER = VIEW_SIZE / 2;
+const WHEEL_RADIUS = 186;
+const LABEL_RADIUS = 120;
+const HEART_RADIUS = 158;
+const SPIN_DURATION_MS = 4600;
+const REDUCED_REVEAL_MS = 240;
+const SEGMENT_FILLS = ["#fdf1f4", "#f8dde5", "#fbe9ef", "#f2cbd8"];
+const HEART_PATH =
+  "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
+
+function polarPoint(angleDeg: number, radius: number) {
+  const radians = (angleDeg * Math.PI) / 180;
+  return {
+    x: CENTER + radius * Math.sin(radians),
+    y: CENTER - radius * Math.cos(radians),
+  };
+}
+
+function segmentPath(startAngle: number, endAngle: number) {
+  const start = polarPoint(startAngle, WHEEL_RADIUS);
+  const end = polarPoint(endAngle, WHEEL_RADIUS);
+  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+
+  return [
+    `M ${CENTER} ${CENTER}`,
+    `L ${start.x.toFixed(2)} ${start.y.toFixed(2)}`,
+    `A ${WHEEL_RADIUS} ${WHEEL_RADIUS} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
+/**
+ * The wheel turns clockwise and the pointer sits at the top (0°).
+ * A segment that started at angle A now sits at A + rotation.
+ */
+function segmentIndexAtRotation(rotation: number, count: number) {
+  if (count <= 0) return 0;
+  const step = 360 / count;
+  const pointerAngle = (((360 - (rotation % 360)) % 360) + 360) % 360;
+  return Math.min(count - 1, Math.floor(pointerAngle / step));
+}
+
+/** Rotation that puts the centre of segment `index` under the top pointer. */
+function targetRotationFor(
+  from: number,
+  index: number,
+  count: number,
+  turns: number,
+) {
+  if (count <= 0) return from;
+  const step = 360 / count;
+  const base = from - (((from % 360) + 360) % 360);
+  const segmentCenter = index * step + step / 2;
+  const delta =
+    (((360 - ((segmentCenter + base) % 360)) % 360) + 360) % 360;
+  return base + turns * 360 + delta;
+}
+
+export function SurpriseWheelExperience({
+  content,
+}: {
+  content: SurpriseWheelContent;
+}) {
+  const prefersReduced = useReducedMotion();
+  const count = content.segments.length;
+  const step = count > 0 ? 360 / count : 360;
+
+  const [stage, setStage] = useState<WheelStage>("idle");
+  const [rotation, setRotation] = useState(0);
+  const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
+  const [bursts, setBursts] = useState<BurstInstance[]>([]);
+
+  const spinLockRef = useRef(false);
+  const lastIndexRef = useRef<number | null>(null);
+  const spinTimerRef = useRef<number | null>(null);
+  const burstCounterRef = useRef(0);
+  const burstTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const burstTimers = burstTimersRef;
+    return () => {
+      if (spinTimerRef.current !== null) {
+        window.clearTimeout(spinTimerRef.current);
+      }
+      burstTimers.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
+  const fireBurst = useCallback(() => {
+    const id = ++burstCounterRef.current;
+    setBursts((prev) => [...prev.slice(-2), { id, x: 50, y: 42 }]);
+    const timer = window.setTimeout(() => {
+      setBursts((prev) => prev.filter((burst) => burst.id !== id));
+    }, 950);
+    burstTimersRef.current.push(timer);
+  }, []);
+
+  const completeSpin = useCallback(
+    (finalRotation: number) => {
+      if (!spinLockRef.current) return;
+      spinLockRef.current = false;
+
+      // Read the prize from the real wheel angle, so the pointer and the
+      // revealed surprise can never disagree.
+      const index = segmentIndexAtRotation(finalRotation, count);
+      lastIndexRef.current = index;
+      setRevealedIndex(index);
+      setStage("revealed");
+      fireBurst();
+    },
+    [count, fireBurst],
+  );
+
+  const spin = useCallback(() => {
+    if (spinLockRef.current || count === 0) return;
+
+    let index = Math.floor(Math.random() * count);
+    if (count > 1 && index === lastIndexRef.current) {
+      index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+
+    const turns = 3 + Math.floor(Math.random() * 2);
+    const target = targetRotationFor(rotation, index, count, turns);
+
+    spinLockRef.current = true;
+    setRevealedIndex(null);
+    setStage("spinning");
+    setRotation(target);
+
+    if (spinTimerRef.current !== null) {
+      window.clearTimeout(spinTimerRef.current);
+    }
+    spinTimerRef.current = window.setTimeout(
+      () => completeSpin(target),
+      prefersReduced ? REDUCED_REVEAL_MS : SPIN_DURATION_MS + 80,
+    );
+  }, [completeSpin, count, prefersReduced, rotation]);
+
+  const result =
+    revealedIndex !== null ? content.segments[revealedIndex] ?? null : null;
+  const isSpinning = stage === "spinning";
+  const ease = [0.16, 1, 0.3, 1] as const;
+  const fadeDuration = prefersReduced ? 0.18 : 0.4;
+
+  const announcement = isSpinning
+    ? content.spinningLabel
+    : result
+      ? `The wheel chose: ${result.title}.`
+      : "";
+
+  return (
+    <div className="mx-auto w-full max-w-4xl">
+      {content.isSampleContent ? (
+        <p className="mx-auto mb-5 flex w-fit items-center gap-2 rounded-full border border-warm-300/45 bg-warm-200/45 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-rose-600">
+          <Sparkles className="h-3 w-3 text-warm-300" />
+          Temporary sample surprises
+        </p>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-8">
+        {/* Wheel */}
+        <div className="relative mx-auto w-full max-w-[330px] sm:max-w-[370px]">
+          <div className="pointer-events-none absolute left-1/2 top-[-13px] z-30 -translate-x-1/2">
+            <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true">
+              <defs>
+                <linearGradient
+                  id="surprise-wheel-pointer"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0" stopColor="#e8a3b8" />
+                  <stop offset="1" stopColor="#b8466d" />
+                </linearGradient>
+              </defs>
+              <polygon
+                points="15,34 1,2 29,2"
+                fill="url(#surprise-wheel-pointer)"
+                stroke="#fdf1f4"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div className="relative aspect-square w-full">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[-7%] rounded-full bg-blush-200/50 blur-2xl"
+            />
+
+            <div
+              role="img"
+              aria-label={`${content.title}: a wheel with ${count} surprises. The pointer at the top marks the prize.`}
+              className="relative h-full w-full"
+            >
+              <motion.div
+                className="absolute inset-0 will-change-transform"
+                initial={false}
+                animate={{ rotate: rotation }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: SPIN_DURATION_MS / 1000, ease }
+                }
+              >
+                <svg
+                  viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
+                  className="h-full w-full"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={WHEEL_RADIUS}
+                    fill="#fbe9ef"
+                  />
+                  {content.segments.map((segment, index) => {
+                    const startAngle = index * step;
+                    const endAngle = startAngle + step;
+                    const midAngle = startAngle + step / 2;
+                    const labelPoint = polarPoint(midAngle, LABEL_RADIUS);
+                    const heartPoint = polarPoint(midAngle, HEART_RADIUS);
+
+                    return (
+                      <g key={segment.id}>
+                        <path
+                          d={segmentPath(startAngle, endAngle)}
+                          fill={SEGMENT_FILLS[index % SEGMENT_FILLS.length]}
+                          stroke="rgba(255,255,255,0.85)"
+                          strokeWidth="1.5"
+                        />
+                        <text
+                          x={labelPoint.x}
+                          y={labelPoint.y}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fontSize="12.5"
+                          fontWeight={600}
+                          fill="#9f3b5c"
+                        >
+                          {segment.label}
+                        </text>
+                        <g
+                          transform={`translate(${heartPoint.x - 7} ${heartPoint.y - 6}) scale(0.58)`}
+                          fill="rgba(196,84,120,0.26)"
+                        >
+                          <path d={HEART_PATH} />
+                        </g>
+                      </g>
+                    );
+                  })}
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={WHEEL_RADIUS}
+                    fill="none"
+                    stroke="rgba(196,84,120,0.3)"
+                    strokeWidth="2.5"
+                  />
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={WHEEL_RADIUS + 7}
+                    fill="none"
+                    stroke="#e8c9a0"
+                    strokeWidth="2"
+                  />
+                  {content.segments.map((segment, index) => {
+                    const dot = polarPoint(index * step, WHEEL_RADIUS + 7);
+                    return (
+                      <circle
+                        key={`${segment.id}-rim`}
+                        cx={dot.x}
+                        cy={dot.y}
+                        r="2.6"
+                        fill="#e8c9a0"
+                      />
+                    );
+                  })}
+                </svg>
+              </motion.div>
+
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 grid place-items-center"
+              >
+                <div className="grid h-[29%] w-[29%] place-items-center rounded-full border border-rose-400/45 bg-cream-50 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.45)]">
+                  <Heart className="h-[44%] w-[44%] fill-rose-400 text-rose-400" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Panel */}
+        <div className="relative">
+          <AnimatePresence mode="wait" initial={false}>
+            {stage === "idle" || stage === "spinning" ? (
+              <motion.div
+                key="wheel-ready"
+                initial={{ opacity: 0, y: prefersReduced ? 0 : 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
+                transition={{ duration: fadeDuration, ease }}
+                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center sm:p-8"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-blush-200/45 blur-3xl"
+                />
+                <div className="relative">
+                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                    {content.eyebrow}
+                  </p>
+                  <h3 className="mt-1 font-display text-2xl font-medium text-ink-900 sm:text-3xl">
+                    {content.title}
+                  </h3>
+                  <GoldDivider className="my-4" />
+                  <p className="mx-auto max-w-sm text-sm leading-relaxed text-ink-700">
+                    {content.intro}
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] text-ink-500">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3 py-1">
+                      <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
+                      {count} surprises
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3 py-1">
+                      <Sparkles className="h-3 w-3 text-rose-400" />
+                      one spin
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={spin}
+                    disabled={isSpinning || count === 0}
+                    aria-busy={isSpinning}
+                    className="mt-6 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-8 py-3 text-sm font-semibold text-cream-50 shadow-[0_16px_36px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isSpinning ? (
+                      <RotateCcw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                    {isSpinning ? content.spinningLabel : content.spinLabel}
+                  </button>
+                </div>
+              </motion.div>
+            ) : null}
+
+            {stage === "revealed" && result ? (
+              <motion.div
+                key="wheel-revealed"
+                initial={{
+                  opacity: 0,
+                  scale: prefersReduced ? 1 : 0.97,
+                  y: prefersReduced ? 0 : 8,
+                }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: prefersReduced ? 0.2 : 0.42, ease }}
+                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center sm:p-8"
+              >
+                <HeartBurst bursts={bursts} />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-14 -top-14 h-44 w-44 rounded-full bg-blush-200/50 blur-3xl"
+                />
+                <div className="relative">
+                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                    {content.revealedEyebrow}
+                  </p>
+                  <div className="mx-auto mt-3 grid h-14 w-14 place-items-center rounded-full border border-rose-400/35 bg-white/85 shadow-[0_10px_24px_-12px_rgba(196,84,120,0.5)]">
+                    <Heart className="h-6 w-6 fill-rose-400 text-rose-400" />
+                  </div>
+                  <h3 className="mt-3 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
+                    {result.title}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-700">
+                    {result.note}
+                  </p>
+                  {result.isSample ? (
+                    <p className="mt-3 text-[11px] uppercase tracking-[0.16em] text-rose-500/80">
+                      Temporary sample surprise
+                    </p>
+                  ) : null}
+
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={spin}
+                      className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_32px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      {content.replayLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStage("complete")}
+                      className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white/85 px-6 py-3 text-sm font-medium text-rose-600 transition hover:border-rose-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                    >
+                      {content.keepLabel}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            ) : null}
+
+            {stage === "complete" ? (
+              <motion.div
+                key="wheel-complete"
+                initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: prefersReduced ? 0.2 : 0.4, ease }}
+                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center sm:p-8"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-0 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blush-200/55 blur-3xl"
+                />
+                <div className="relative">
+                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                    a wish, kept close
+                  </p>
+                  <div className="mx-auto mt-3 grid h-14 w-14 place-items-center rounded-full border border-rose-400/35 bg-white/85">
+                    <Heart className="h-6 w-6 fill-rose-400 text-rose-400" />
+                  </div>
+                  <h3 className="mt-3 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
+                    {content.completedTitle}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-700">
+                    {content.completedLine}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={spin}
+                    className="mt-6 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_32px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    {content.replayLabel}
+                  </button>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+
+      <ul className="sr-only">
+        <li>{content.title}</li>
+        {content.segments.map((segment) => (
+          <li key={`sr-${segment.id}`}>
+            {segment.label}: {segment.title}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

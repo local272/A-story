@@ -7,12 +7,15 @@ interface GardenChapterNodeProps {
   chapter: ChapterNodeData;
   onSelect: (chapter: ChapterNodeData) => void;
   delayIndex?: number;
+  /** Owner-only marker for a chapter that is not open to guests yet. */
+  isPreview?: boolean;
 }
 
 export function GardenChapterNode({
   chapter,
   onSelect,
   delayIndex = 0,
+  isPreview = false,
 }: GardenChapterNodeProps) {
   const prefersReduced = useReducedMotion();
 
@@ -55,6 +58,11 @@ export function GardenChapterNode({
 
       {/* Chapter title & subtitle pill */}
       <div className="mt-2.5 rounded-2xl border border-rose-400/20 bg-white/85 px-3.5 py-1.5 shadow-[0_8px_20px_-10px_rgba(159,59,92,0.22)] backdrop-blur-sm">
+        {isPreview ? (
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-warm-300">
+            {chapter.contentStatus === "preview" ? "Preview" : "Coming soon"}
+          </p>
+        ) : null}
         <p className="font-display text-base font-semibold leading-tight text-ink-900 sm:text-lg">
           {chapter.title}
         </p>

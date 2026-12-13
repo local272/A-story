@@ -13,7 +13,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
   const rateKey = `owner:${clientIp}`;
-  const rateStatus = await checkRateLimit(rateKey);
+  const rateStatus = await checkRateLimit(rateKey, {
+    allowLocalDevelopment: true,
+  });
 
   if (!rateStatus.allowed) {
     return NextResponse.json(

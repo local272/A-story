@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Sparkles } from "lucide-react";
@@ -25,11 +25,13 @@ interface GardenExperienceProps {
   role: "guest" | "owner";
 }
 
-const MOBILE_BLOOM_AFTER_INDEX: Record<number, number> = {
-  2: 0,
-  5: 1,
-  8: 2,
-  11: 3,
+// Keyed by chapter slug so guests who only see ready chapters still get the
+// hidden bloom in the right place.
+const MOBILE_BLOOM_AFTER_SLUG: Record<string, number> = {
+  "ten-reasons": 0,
+  "photo-puzzle": 1,
+  "our-constellation": 2,
+  "virtual-gifts": 3,
 };
 
 export function GardenExperience({
@@ -59,6 +61,23 @@ export function GardenExperience({
       prev.includes(discovery.id) ? prev : [...prev, discovery.id],
     );
   }, []);
+
+  // Guests only see chapters whose content is ready. The owner sees every
+  // chapter, marked as a preview or coming soon on the landmark.
+  const visibleChapters = useMemo(
+    () =>
+      role === "owner"
+        ? manifest.chapters
+        : manifest.chapters.filter(
+            (chapter) => chapter.contentStatus === "ready",
+          ),
+    [manifest.chapters, role],
+  );
+
+  const visibleGroupNames = useMemo(
+    () => new Set(visibleChapters.map((chapter) => chapter.group)),
+    [visibleChapters],
+  );
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-hidden bg-cream-50 text-ink-900">
@@ -167,7 +186,9 @@ export function GardenExperience({
                 style={{ height: "1850px" }}
               >
                 {/* 4 subtle visual grouping whispers along the path */}
-                {manifest.groupMarkers.map((marker) => (
+                {manifest.groupMarkers
+                  .filter((marker) => visibleGroupNames.has(marker.group))
+                  .map((marker) => (
                   <div
                     key={marker.group}
                     style={{
@@ -182,7 +203,7 @@ export function GardenExperience({
                   </div>
                 ))}
 
-                {manifest.chapters.map((chapter, idx) => (
+                {visibleChapters.map((chapter, idx) => (
                   <div
                     key={chapter.slug}
                     style={{
@@ -195,6 +216,9 @@ export function GardenExperience({
                       chapter={chapter}
                       onSelect={setActiveChapter}
                       delayIndex={idx}
+                      isPreview={
+                        role === "owner" && chapter.contentStatus !== "ready"
+                      }
                     />
                   </div>
                 ))}
@@ -222,9 +246,9 @@ export function GardenExperience({
                 aria-label="Enchanted Garden Path"
                 className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-8 md:hidden"
               >
-                {manifest.chapters.map((chapter, idx) => {
+                {visibleChapters.map((chapter, idx) => {
                   const prevGroup =
-                    idx > 0 ? manifest.chapters[idx - 1]?.group : null;
+                    idx > 0 ? visibleChapters[idx - 1]?.group : null;
                   const showGroupLabel = chapter.group !== prevGroup;
 
                   const alignClass =
@@ -234,7 +258,7 @@ export function GardenExperience({
                         ? "self-end"
                         : "self-center";
 
-                  const bloomIdx = MOBILE_BLOOM_AFTER_INDEX[idx];
+                  const bloomIdx = MOBILE_BLOOM_AFTER_SLUG[chapter.slug];
                   const hiddenBloom =
                     bloomIdx !== undefined
                       ? manifest.hiddenDiscoveries[bloomIdx]
@@ -255,6 +279,10 @@ export function GardenExperience({
                           chapter={chapter}
                           onSelect={setActiveChapter}
                           delayIndex={idx}
+                          isPreview={
+                            role === "owner" &&
+                            chapter.contentStatus !== "ready"
+                          }
                         />
                       </div>
 

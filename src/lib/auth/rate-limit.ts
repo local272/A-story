@@ -28,10 +28,25 @@ export function getClientIp(request: Request): string {
   return realIp || "unknown";
 }
 
-export async function checkRateLimit(key: string): Promise<{
+interface RateLimitOptions {
+  /**
+   * Local development only. Never relaxes production limits.
+   * Owner sign-in uses this so local testing is not blocked.
+   */
+  allowLocalDevelopment?: boolean;
+}
+
+export async function checkRateLimit(
+  key: string,
+  options: RateLimitOptions = {},
+): Promise<{
   allowed: boolean;
   retryAfterSeconds: number;
 }> {
+  if (options.allowLocalDevelopment && process.env.NODE_ENV === "development") {
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
   const admin = createSupabaseAdminClient();
 
   if (!admin) {

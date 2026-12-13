@@ -21,6 +21,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       // OUR STORY
       {
         slug: "relationship-timeline",
+        contentStatus: "ready",
         order: 1,
         group: "Our Story",
         title: "Our Relationship Timeline",
@@ -33,6 +34,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "memories-gallery",
+        contentStatus: "ready",
         order: 2,
         group: "Our Story",
         title: "Personal Memories & Photo Gallery",
@@ -45,6 +47,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "ten-reasons",
+        contentStatus: "ready",
         order: 3,
         group: "Our Story",
         title: "Ten Reasons I Love You",
@@ -59,6 +62,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       // PLAYFUL ADVENTURES
       {
         slug: "story-quiz",
+        contentStatus: "preview",
         order: 4,
         group: "Playful Adventures",
         title: "The Story of Us Quiz",
@@ -71,6 +75,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "treasure-hunt",
+        contentStatus: "preview",
         order: 5,
         group: "Playful Adventures",
         title: "Garden Treasure Hunt",
@@ -79,10 +84,11 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         desktopPos: { xPct: 22, yPct: 32 },
         mobileAlign: "left",
         placeholderNote:
-          "[Placeholder — Custom clues and treasure reveals will be wired here.]",
+          "[Preview — Your own clues, hiding places and treasure message will replace these samples.]",
       },
       {
         slug: "photo-puzzle",
+        contentStatus: "planned",
         order: 6,
         group: "Playful Adventures",
         title: "Keepsake Photo Puzzle",
@@ -95,6 +101,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "scratch-cards",
+        contentStatus: "planned",
         order: 7,
         group: "Playful Adventures",
         title: "Scratch Cards",
@@ -107,18 +114,20 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "wheel-of-wishes",
+        contentStatus: "preview",
         order: 8,
         group: "Playful Adventures",
-        title: "Wheel of Wishes",
-        subtitle: "Spin for a birthday treat",
+        title: "Surprise Wheel",
+        subtitle: "A little spin for something sweet",
         flowerSrc: "/flowers/flower-09.png",
         desktopPos: { xPct: 50, yPct: 53 },
         mobileAlign: "right",
         placeholderNote:
-          "[Placeholder — Your custom wish wheel prizes will live here.]",
+          "[Placeholder — Your custom surprise wheel prizes will live here.]",
       },
       {
         slug: "our-constellation",
+        contentStatus: "preview",
         order: 9,
         group: "Playful Adventures",
         title: "Our Constellation",
@@ -133,18 +142,20 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       // LOVE & SURPRISES
       {
         slug: "personal-letter",
+        contentStatus: "preview",
         order: 10,
         group: "Love & Surprises",
-        title: "Personal Birthday Letter",
-        subtitle: "Written from the heart",
+        title: "Love Puzzle",
+        subtitle: "A heart, in nine small pieces",
         flowerSrc: "/flowers/flower-10.png",
         desktopPos: { xPct: 52, yPct: 67 },
         mobileAlign: "right",
         placeholderNote:
-          "[Placeholder — Your wax-sealed personal birthday letter will unfold here.]",
+          "[Placeholder — Your puzzle illustration and closing love message will be personalized here.]",
       },
       {
         slug: "open-when-letters",
+        contentStatus: "preview",
         order: 11,
         group: "Love & Surprises",
         title: "Open-When Letters",
@@ -153,10 +164,11 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         desktopPos: { xPct: 76, yPct: 74 },
         mobileAlign: "left",
         placeholderNote:
-          "[Placeholder — Your open-when prompts and letters will live here.]",
+          "[Preview — Your own open-when prompts and letters will replace these samples.]",
       },
       {
         slug: "virtual-gifts",
+        contentStatus: "planned",
         order: 12,
         group: "Love & Surprises",
         title: "Virtual Gift Keepsakes",
@@ -171,6 +183,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       // THE GRAND CELEBRATION
       {
         slug: "birthday-cake",
+        contentStatus: "ready",
         order: 13,
         group: "The Grand Celebration",
         title: "Birthday Cake & Candles",
@@ -183,6 +196,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "confetti-fireworks",
+        contentStatus: "planned",
         order: 14,
         group: "The Grand Celebration",
         title: "Confetti & Fireworks",
@@ -195,6 +209,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
       },
       {
         slug: "final-birthday-message",
+        contentStatus: "planned",
         order: 15,
         group: "The Grand Celebration",
         title: "Final Birthday Message",

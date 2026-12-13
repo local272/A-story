@@ -27,9 +27,18 @@ export type HiddenBloomAnimation =
   | "sunbeam-bloom"
   | "sway-flutter";
 
+/**
+ * How far a chapter is ready for guests.
+ * ready   — finished experience, open to guests
+ * preview — built but still uses temporary content, owner preview only
+ * planned — not built yet, owner preview only
+ */
+export type ChapterContentStatus = "ready" | "preview" | "planned";
+
 export interface GardenChapterNode {
   slug: ChapterDestinationSlug;
   order: number;
+  contentStatus: ChapterContentStatus;
   group: ChapterGroupName;
   title: string;
   subtitle: string;
