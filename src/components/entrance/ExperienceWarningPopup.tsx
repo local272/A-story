@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Heart, TriangleAlert } from "lucide-react";
 
@@ -19,6 +20,7 @@ export function ExperienceWarningPopup({ onContinue }: ExperienceWarningPopupPro
   const timerStartedRef = useRef(false);
   const autoTimerRef = useRef<number | null>(null);
   const tickRef = useRef<HTMLButtonElement | null>(null);
+  const continuePointerDownRef = useRef(false);
 
   const clearAutoTimer = useCallback(() => {
     if (autoTimerRef.current !== null) {
@@ -53,14 +55,35 @@ export function ExperienceWarningPopup({ onContinue }: ExperienceWarningPopupPro
     tickRef.current?.focus({ preventScroll: true });
   }, [visible]);
 
-  const handleTickToggle = useCallback(() => {
+  const handleTickToggle = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    continuePointerDownRef.current = false;
     setAcknowledged((current) => !current);
   }, []);
 
-  const handleContinueClick = useCallback(() => {
-    if (!acknowledged) return;
-    continueOnce();
-  }, [acknowledged, continueOnce]);
+  const handleContinuePointerDown = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      continuePointerDownRef.current = true;
+    },
+    [],
+  );
+
+  const handleContinueClick = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const pointerStartedOnContinue = continuePointerDownRef.current;
+      continuePointerDownRef.current = false;
+      // Pointer taps must start on Continue itself. Keyboard activation has
+      // detail 0. This blocks stray/ghost click events from other controls.
+      if (!pointerStartedOnContinue && event.detail !== 0) return;
+      if (!acknowledged) return;
+      continueOnce();
+    },
+    [acknowledged, continueOnce],
+  );
 
   const entranceSeconds = prefersReduced ? 0.12 : 0.5;
 
@@ -210,14 +233,28 @@ export function ExperienceWarningPopup({ onContinue }: ExperienceWarningPopupPro
                 happy tears. 😉
               </p>
 
+              {/* Clear, responsive duration line for small Android screens */}
+              <div
+                data-warning-duration=""
+                className="mx-auto mt-4 flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-rose-400/20 bg-white/70 px-3.5 py-1.5 text-center font-sans text-[0.8125rem] font-medium leading-snug text-ink-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:mt-5 sm:text-sm"
+              >
+                <span>Estimated experience time:</span>{" "}
+                <span className="whitespace-nowrap font-semibold text-rose-600">
+                  10 minutes
+                </span>
+              </div>
+
               {/* 4. Tick option below the message: tick control on the left */}
               <button
                 ref={tickRef}
                 type="button"
                 role="checkbox"
                 aria-checked={acknowledged}
+                data-acknowledge=""
                 onClick={handleTickToggle}
-                className={`mt-6 flex w-full items-center gap-3.5 rounded-[1.15rem] border px-4 py-3.5 text-left transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff5f2] sm:mt-7 ${
+                onPointerDown={(event) => event.stopPropagation()}
+                onTouchStart={(event) => event.stopPropagation()}
+                className={`relative z-10 mt-6 flex min-h-[52px] w-full touch-manipulation select-none items-center gap-3.5 rounded-[1.15rem] border px-4 py-3.5 text-left transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff5f2] sm:mt-7 ${
                   acknowledged
                     ? "border-rose-400/55 bg-white/95 shadow-[0_14px_28px_-18px_rgba(196,84,120,0.6),inset_0_1px_0_rgba(255,255,255,0.95)]"
                     : "border-rose-400/25 bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:border-rose-400/45 hover:bg-white/85"
@@ -258,7 +295,12 @@ export function ExperienceWarningPopup({ onContinue }: ExperienceWarningPopupPro
                 data-continue=""
                 disabled={!acknowledged}
                 onClick={handleContinueClick}
-                className={`mt-4 inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-full px-8 transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff5f2] ${
+                onPointerDown={handleContinuePointerDown}
+                onPointerCancel={() => {
+                  continuePointerDownRef.current = false;
+                }}
+                onTouchStart={(event) => event.stopPropagation()}
+                className={`relative z-10 mt-4 inline-flex min-h-[56px] w-full touch-manipulation select-none items-center justify-center gap-3 rounded-full px-8 transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fff5f2] ${
                   acknowledged
                     ? "text-white hover:-translate-y-0.5 hover:brightness-[1.04] active:translate-y-0"
                     : "cursor-not-allowed text-rose-600/45"
