@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { GardenExperience } from "@/components/garden/GardenExperience";
 import { requireGuestOrOwnerSession } from "@/lib/auth/guards";
 import { getGardenManifest } from "@/lib/garden/data";
-import { getPublishedStoryContent } from "@/lib/story/data";
+import {
+  getOwnerStoryContent,
+  getPublishedStoryContent,
+} from "@/lib/story/data";
 import { AUTH_COOKIES } from "@/lib/auth/constants";
 import { verifySignedGuestToken } from "@/lib/auth/session";
 import {
@@ -46,7 +49,9 @@ async function ProtectedGardenContent() {
   const session = await requireGuestOrOwnerSession();
   const [manifest, storyContent] = await Promise.all([
     getGardenManifest(),
-    getPublishedStoryContent(),
+    session.role === "owner"
+      ? getOwnerStoryContent()
+      : getPublishedStoryContent(),
   ]);
 
   const chapter13CapabilityAvailable =

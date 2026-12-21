@@ -28,7 +28,20 @@ export function EntranceExperience() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeDots, setShakeDots] = useState(false);
-  const [redirectTarget, setRedirectTarget] = useState<string>(APP_ROUTES.garden);
+  const [redirectTarget, setRedirectTarget] = useState<string>(() => {
+    if (typeof window === "undefined") {
+      return APP_ROUTES.garden;
+    }
+    try {
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        return next;
+      }
+    } catch {
+      // Keep the default garden destination.
+    }
+    return APP_ROUTES.garden;
+  });
 
   const transitionStartedRef = useRef(false);
   const navigatedRef = useRef(false);
@@ -311,14 +324,14 @@ export function EntranceExperience() {
                 className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-rose-500"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Replay opening
+                Watch the opening again
               </button>
             </div>
           </motion.div>
         </main>
 
         <footer className="relative z-10 px-6 py-4 text-center text-xs text-ink-500/70">
-          <p className="font-display text-sm italic text-rose-500/75">
+          <p className="font-display text-base font-medium tracking-[0.02em] text-rose-500/80">
             A Story Called Us
           </p>
         </footer>

@@ -16,7 +16,7 @@ export function SectionHeading({
   return (
     <div className={`max-w-2xl space-y-2.5 ${alignment}`}>
       {eyebrow ? (
-        <p className="font-script text-2xl sm:text-3xl text-rose-500/90 tracking-wide">
+        <p className="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.24em] text-rose-500/90">
           {eyebrow}
         </p>
       ) : null}

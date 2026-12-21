@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Heart, RotateCcw, Sparkles, X } from "lucide-react";
 import {
@@ -14,7 +14,10 @@ type QuizStage = "intro" | "quiz" | "result";
 
 interface LoveQuizExperienceProps {
   content: QuizContent;
+  onCompleted?: (chapterSlug: string) => void;
 }
+
+const CHAPTER_SLUG = "story-quiz";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -27,7 +30,10 @@ function closingTone(score: number, total: number): string {
   return "A lovely excuse to ask each other everything again.";
 }
 
-export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
+export function LoveQuizExperience({
+  content,
+  onCompleted,
+}: LoveQuizExperienceProps) {
   const prefersReduced = useReducedMotion();
   const total = content.questions.length;
 
@@ -36,6 +42,7 @@ export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const burstCounter = useRef(0);
+  const completedRef = useRef(false);
 
   const question = content.questions[index] ?? null;
   const selectedId = question ? (answers[question.id] ?? null) : null;
@@ -94,6 +101,13 @@ export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
     setStage("quiz");
   }, []);
 
+  useEffect(() => {
+    if (stage === "result" && !completedRef.current && onCompleted) {
+      completedRef.current = true;
+      onCompleted(CHAPTER_SLUG);
+    }
+  }, [stage, onCompleted]);
+
   const ease = [0.22, 1, 0.36, 1] as const;
   const fadeDuration = prefersReduced ? 0.18 : 0.4;
 
@@ -122,7 +136,7 @@ export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
             />
 
             <div className="relative text-center">
-              <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                 {content.eyebrow}
               </p>
               <h2 className="mt-1 font-display text-3xl font-medium leading-tight text-ink-900 sm:text-4xl">
@@ -315,7 +329,7 @@ export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
               className="pointer-events-none absolute left-1/2 top-0 h-52 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blush-200/50 blur-3xl"
             />
 
-            <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-sm">
               the little test is finished
             </p>
 
@@ -370,7 +384,7 @@ export function LoveQuizExperience({ content }: LoveQuizExperienceProps) {
             <h3 className="mt-5 font-display text-2xl font-medium text-ink-900 sm:text-3xl">
               {closingTone(score, total)}
             </h3>
-            <p className="mx-auto mt-2 max-w-md font-display text-base italic leading-relaxed text-ink-700">
+            <p className="mx-auto mt-2 max-w-md font-sans text-sm leading-relaxed text-ink-700 sm:text-base">
               {content.closingLine}
             </p>
 

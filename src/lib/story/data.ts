@@ -5,6 +5,10 @@ import type {
   StoryContentBundle,
   TimelineEventItem,
 } from "@/lib/story/types";
+import {
+  getOwnerQuizContent,
+  getPublishedQuizContent,
+} from "@/lib/quiz/content";
 
 export const STORY_MEDIA_BUCKET = "story-media";
 
@@ -39,7 +43,13 @@ async function fetchStoryBundle(
 ): Promise<StoryContentBundle> {
   const admin = createSupabaseAdminClient();
   if (!admin) {
-    return { timeline: [], memories: [], reasons: [] };
+    return {
+      timeline: [],
+      memories: [],
+      reasons: [],
+      quiz: null,
+      quizError: "Database is not configured.",
+    };
   }
 
   let timelineQuery = admin
@@ -119,7 +129,21 @@ async function fetchStoryBundle(
     isPublished: Boolean(row.is_published),
   }));
 
-  return { timeline, memories, reasons };
+  const publishedQuiz = publishedOnly
+    ? await getPublishedQuizContent()
+    : null;
+  const ownerQuiz = publishedOnly ? null : await getOwnerQuizContent();
+
+  const quiz = publishedOnly ? publishedQuiz?.content ?? null : ownerQuiz?.draft ?? null;
+  const quizError = publishedOnly
+    ? (publishedQuiz?.error ?? null)
+    : (ownerQuiz?.error ?? null);
+
+  if (quizError) {
+    console.error("Failed to load quiz content:", quizError);
+  }
+
+  return { timeline, memories, reasons, quiz, quizError };
 }
 
 export async function getPublishedStoryContent(): Promise<StoryContentBundle> {

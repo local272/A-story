@@ -8,7 +8,13 @@ async function ProtectedOwnerContent() {
   const owner = await requireOwnerSession();
   const content = await getOwnerStoryContent();
 
-  return <OwnerStudio initialContent={content} ownerEmail={owner.email} />;
+  return (
+    <OwnerStudio
+      initialContent={content}
+      ownerEmail={owner.email}
+      ownerName={owner.name}
+    />
+  );
 }
 
 export default function OwnerPage() {

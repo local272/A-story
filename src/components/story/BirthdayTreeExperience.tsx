@@ -58,7 +58,7 @@ export default function BirthdayTreeExperience() {
       <motion.h2
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-4 font-serif text-3xl text-[#9f4265] sm:text-4xl"
+        className="mb-4 font-display text-3xl font-medium text-[#9f4265] sm:text-4xl"
       >
         A tree of love
       </motion.h2>
@@ -169,7 +169,7 @@ export default function BirthdayTreeExperience() {
         className="mt-3"
         aria-live="polite"
       >
-        <h3 className="font-serif text-3xl text-[#b64d76]">
+        <h3 className="font-display text-3xl font-medium text-[#b64d76]">
           Happy Birthday, My Love!
         </h3>
 

@@ -3,14 +3,20 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   CalendarHeart,
   Check,
   Compass,
+  FlaskConical,
   Eye,
+
   Heart,
+  History,
   Image as ImageIcon,
+  LayoutDashboard,
+  MonitorSmartphone,
   Plus,
   Save,
   ShieldCheck,
@@ -19,6 +25,8 @@ import {
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { GlassCard } from "@/components/design-system/GlassCard";
+
+import { OwnerDashboardSummary } from "@/components/owner/OwnerDashboardSummary";
 import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExperience";
 import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
 import { TenReasonsExperience } from "@/components/story/TenReasonsExperience";
@@ -36,7 +44,19 @@ import type {
   TimelineEventItem,
 } from "@/lib/story/types";
 
-type StudioTab = "timeline" | "memories" | "reasons" | "preview";
+type StudioTab =
+  | "dashboard"
+  | "timeline"
+  | "memories"
+  | "reasons"
+  | "preview"
+  | "progression-testing"
+  | "preview-tools"
+  | "media-library"
+  | "system-health"
+  | "activity-history"
+
+  | "birthday-readiness";
 type PreviewSection = "timeline" | "memories" | "reasons";
 type MediaFolder = "timeline" | "memories";
 
@@ -47,6 +67,7 @@ type ConfirmUploadResult =
 interface OwnerStudioProps {
   initialContent: StoryContentBundle;
   ownerEmail: string | null;
+  ownerName?: string | null;
 }
 
 function PhotoUploadProgress({
@@ -80,8 +101,13 @@ function PhotoUploadProgress({
   );
 }
 
-export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
-  const [activeTab, setActiveTab] = useState<StudioTab>("timeline");
+export function OwnerStudio({
+  initialContent,
+  ownerEmail,
+  ownerName,
+}: OwnerStudioProps) {
+  const [activeTab, setActiveTab] = useState<StudioTab>("dashboard");
+  const [navOpen, setNavOpen] = useState(false);
   const [timeline, setTimeline] = useState<TimelineEventItem[]>(
     initialContent.timeline,
   );
@@ -819,6 +845,101 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
     (r) => r.reasonNumber === selectedReasonNum,
   );
 
+  const navGroups = [
+    {
+      label: "Overview",
+      items: [{ id: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    },
+    {
+      label: "Content",
+      items: [
+        { id: "timeline", label: "Timeline", icon: CalendarHeart },
+        { id: "memories", label: "Memories Gallery", icon: ImageIcon },
+        { id: "reasons", label: "Ten Reasons", icon: Heart },
+      ],
+    },
+    {
+      label: "Testing",
+      items: [
+        { id: "preview", label: "Guest Preview", icon: Eye },
+        {
+          id: "progression-testing",
+          label: "Progression Testing",
+          icon: FlaskConical,
+          comingSoon: true,
+        },
+        {
+          id: "preview-tools",
+          label: "Preview Tools",
+          icon: MonitorSmartphone,
+          comingSoon: true,
+        },
+      ],
+    },
+    {
+      label: "Media & Operations",
+      items: [
+        { id: "media-library", label: "Media Library", icon: ImageIcon, comingSoon: true },
+        { id: "system-health", label: "System Health", icon: Activity, comingSoon: true },
+        { id: "activity-history", label: "Activity History", icon: History, comingSoon: true },
+      ],
+    },
+    {
+      label: "Birthday",
+      items: [
+
+        {
+          id: "birthday-readiness",
+          label: "Birthday Readiness",
+          icon: Check,
+          comingSoon: true,
+        },
+      ],
+    },
+  ];
+
+  const renderNavigation = () => (
+    <div className="space-y-5">
+      {navGroups.map((group) => (
+        <div key={group.label}>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500/80">
+            {group.label}
+          </p>
+          <div className="space-y-2">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id as StudioTab);
+                    setStatusMessage(null);
+                    setNavOpen(false);
+                  }}
+                  className={`flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${
+                    active
+                      ? "border border-rose-400/50 bg-white text-rose-600 shadow-sm"
+                      : "border border-transparent bg-white/45 text-ink-700 hover:bg-white/80"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1">{item.label}</span>
+                  {item.comingSoon ? (
+                    <span className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-ink-500">
+                      Soon
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-6 sm:px-8 sm:py-8">
       {/* Studio Header */}
@@ -832,7 +953,7 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
               Owner Content Studio
             </p>
             <h1 className="font-display text-2xl font-medium text-ink-900 sm:text-3xl">
-              {ownerEmail ?? "Verified Owner"}
+              {ownerName ?? ownerEmail ?? "Verified Owner"}
             </h1>
           </div>
         </div>
@@ -853,41 +974,47 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
         </div>
       </header>
 
-      {/* Studio Tabs */}
-      <nav
-        aria-label="Owner Studio Sections"
-        className="flex flex-wrap gap-2 pb-6"
-      >
-        {(
-          [
-            { id: "timeline", label: "Timeline", icon: CalendarHeart },
-            { id: "memories", label: "Memories Gallery", icon: ImageIcon },
-            { id: "reasons", label: "Ten Reasons", icon: Heart },
-            { id: "preview", label: "Guest Preview", icon: Eye },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                setStatusMessage(null);
-              }}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition ${
-                active
-                  ? "border border-rose-400/50 bg-white text-rose-600 shadow-sm"
-                  : "border border-rose-400/20 bg-white/55 text-ink-700 hover:bg-white/85"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Grouped navigation */}
+      <div className="mb-6 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setNavOpen((value) => !value)}
+          aria-expanded={navOpen}
+          className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-2xl border border-rose-400/25 bg-white/85 px-4 py-3 text-sm font-semibold text-ink-900 shadow-sm"
+        >
+          Workspaces
+          <span className="text-xs font-medium text-rose-500">
+            {navOpen ? "Hide" : "Show"}
+          </span>
+        </button>
+        {navOpen ? (
+          <nav
+            aria-label="Owner Studio Sections"
+            className="mt-3 space-y-5 rounded-3xl border border-rose-400/20 bg-white/80 p-4 shadow-sm"
+          >
+            {renderNavigation()}
+          </nav>
+        ) : null}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+        <aside className="hidden lg:block">
+          <div className="sticky top-8 rounded-3xl border border-rose-400/20 bg-white/75 p-4 shadow-sm">
+            <nav aria-label="Owner Studio Sections">{renderNavigation()}</nav>
+          </div>
+        </aside>
+        <main className="space-y-6">
+      {activeTab === "dashboard" ? (
+        <OwnerDashboardSummary
+          timeline={timeline}
+          memories={memories}
+          reasons={reasons}
+          onOpenWorkspace={(workspace) => {
+            setActiveTab(workspace as StudioTab);
+            setStatusMessage(null);
+          }}
+        />
+      ) : null}
 
       {statusMessage ? (
         <div
@@ -1393,7 +1520,8 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
             {Array.from({ length: 10 }, (_, idx) => idx + 1).map((num) => {
               const existing = reasons.find((r) => r.reasonNumber === num);
               const selected = selectedReasonNum === num;
-              return (
+            
+  return (
                 <div
                   key={num}
                   className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 transition ${
@@ -1591,6 +1719,33 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
       ) : null}
 
       {/* TAB 4: PREVIEW */}
+
+
+      {[
+        "progression-testing",
+        "preview-tools",
+        "media-library",
+        "system-health",
+        "activity-history",
+        "birthday-readiness",
+      ].includes(activeTab) ? (
+        <GlassCard className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
+            Coming soon
+          </p>
+          <h2 className="mt-2 font-display text-2xl font-medium text-ink-900">
+            {activeTab
+              .split("-")
+              .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+              .join(" ")}
+          </h2>
+          <p className="mt-3 text-sm text-ink-700">
+            This workspace is planned but is not available yet. Existing Owner
+            Studio features remain unchanged.
+          </p>
+        </GlassCard>
+      ) : null}
+
       {activeTab === "preview" ? (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-400/20 bg-white/75 p-4">
@@ -1639,6 +1794,8 @@ export function OwnerStudio({ initialContent, ownerEmail }: OwnerStudioProps) {
           ) : null}
         </div>
       ) : null}
-    </div>
+    </main>
+  </div>
+</div>
   );
 }

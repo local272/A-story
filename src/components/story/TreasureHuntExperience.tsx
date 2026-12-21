@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
@@ -289,9 +289,12 @@ function TreasureChest({ reduced }: { reduced: boolean }) {
 
 export function TreasureHuntExperience({
   content,
+  onCompleted,
 }: {
   content: TreasureHuntContent;
+  onCompleted?: (chapterSlug: string) => void;
 }) {
+  const CHAPTER_SLUG = "treasure-hunt";
   const prefersReduced = useReducedMotion() ?? false;
   const total = content.clues.length;
 
@@ -305,6 +308,7 @@ export function TreasureHuntExperience({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const burstCounter = useRef(0);
+  const completedRef = useRef(false);
 
   const clue = content.clues[clueIndex] ?? null;
   const isSolved = clue ? solvedIds.includes(clue.id) : false;
@@ -382,6 +386,13 @@ export function TreasureHuntExperience({
     }
   }, [clueIndex, total]);
 
+  useEffect(() => {
+    if (stage === "treasure" && !completedRef.current && onCompleted) {
+      completedRef.current = true;
+      onCompleted(CHAPTER_SLUG);
+    }
+  }, [stage, onCompleted]);
+
   const announcement = !clue
     ? ""
     : stage === "treasure"
@@ -420,7 +431,7 @@ export function TreasureHuntExperience({
               <SealedMap label={content.mapLabel} reduced={prefersReduced} />
 
               <div className="text-center lg:text-left">
-                <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                   {content.eyebrow}
                 </p>
                 <h2 className="mt-1 font-display text-3xl font-medium leading-tight text-ink-900 sm:text-4xl">
@@ -430,7 +441,7 @@ export function TreasureHuntExperience({
                 <p className="text-sm leading-relaxed text-ink-700">
                   {content.intro}
                 </p>
-                <p className="mt-3 font-display text-base italic leading-relaxed text-ink-700/85">
+                <p className="mt-3 font-sans text-sm leading-relaxed text-ink-700/90 sm:text-base">
                   {content.invitation}
                 </p>
 
@@ -541,13 +552,13 @@ export function TreasureHuntExperience({
                     <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-500/80">
                       a clue from the map
                     </p>
-                    <p className="font-display text-lg italic text-ink-900">
+                    <p className="font-display text-xl font-semibold leading-snug text-ink-900">
                       {clue.label}
                     </p>
                   </div>
                 </div>
 
-                <p className="mt-4 font-display text-xl leading-relaxed text-ink-900 sm:text-2xl">
+                <p className="mt-4 font-sans text-base leading-relaxed text-ink-900 sm:text-lg">
                   {clue.riddle}
                 </p>
 
@@ -700,7 +711,7 @@ export function TreasureHuntExperience({
             />
 
             <div className="relative">
-              <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                 {content.treasureEyebrow}
               </p>
 

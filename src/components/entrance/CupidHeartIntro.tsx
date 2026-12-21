@@ -372,7 +372,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
     ? pullDist >= MIN_PULL
       ? "Release to shoot"
       : "Pull back a little more"
-    : "Drag the bow & release";
+    : "Pull the bow back and let go.";
   const showsAimingStage =
     phase === "aim" ||
     phase === "flight" ||
@@ -427,7 +427,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 y: phase === "aim" ? 0 : -6,
               }}
               transition={{ duration: 0.35 }}
-              className="mb-6 font-display text-lg italic tracking-wide text-ink-700 sm:text-xl"
+              className="mb-6 font-display text-xl font-medium tracking-[0.01em] text-ink-700 sm:text-2xl"
             >
               a little something, for you
             </motion.p>
@@ -503,7 +503,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
             <div className="absolute bottom-14 left-6 sm:bottom-16 sm:left-20">
               <button
                 type="button"
-                aria-label="Drag back and release bow to shoot arrow"
+                aria-label="Pull the bow back and let go to shoot the arrow"
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
@@ -655,14 +655,14 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
               animate={{ opacity: phase === "miss" ? 0.9 : 0 }}
               className="absolute bottom-20 text-xs tracking-[0.12em] text-rose-500"
             >
-              So close. Aim a little closer and try again.
+              So close — try again.
             </motion.p>
 
             <motion.p
               animate={{ opacity: phase === "aim" ? 0.8 : 0 }}
               className="absolute bottom-7 text-[11px] font-medium tracking-[0.24em] uppercase text-ink-500"
             >
-              {phase === "miss" ? "Almost — aim again" : hint}
+              {phase === "miss" ? "So close — try again." : hint}
             </motion.p>
           </motion.div>
         )}
@@ -740,7 +740,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 1.25 }}
-              className="mt-2 font-script text-3xl text-rose-500 sm:text-4xl"
+              className="mt-2 font-display text-[2rem] font-semibold leading-tight tracking-[0.04em] text-rose-500 sm:text-5xl"
             >
               A Story Called Us
             </motion.p>

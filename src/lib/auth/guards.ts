@@ -10,6 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export interface VerifiedOwner {
   id: string;
   email: string | null;
+  name: string | null;
 }
 
 /**
@@ -58,9 +59,21 @@ export async function getVerifiedOwnerUser(): Promise<VerifiedOwner | null> {
     return null;
   }
 
+  const metadata =
+    user.user_metadata && typeof user.user_metadata === "object"
+      ? (user.user_metadata as Record<string, unknown>)
+      : {};
+  const metadataName =
+    typeof metadata.full_name === "string"
+      ? metadata.full_name.trim()
+      : typeof metadata.name === "string"
+        ? metadata.name.trim()
+        : "";
+
   return {
     id: user.id,
     email: user.email ?? null,
+    name: metadataName || null,
   };
 }
 

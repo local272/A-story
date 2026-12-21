@@ -1,8 +1,8 @@
 export type ChapterGroupName =
   | "Our Story"
-  | "Playful Adventures"
+  | "Just for Fun"
   | "Love & Surprises"
-  | "The Grand Celebration";
+  | "Birthday Celebration";
 
 export type ChapterDestinationSlug =
   | "relationship-timeline"

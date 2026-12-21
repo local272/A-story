@@ -20,7 +20,7 @@ export const TREASURE_HUNT_CONTENT: TreasureHuntContent = {
     "Read the clue, then type your answer below. A wrong guess costs nothing, and a hint is always waiting.",
   clueCountLabel: "clues found",
   answerLabel: "Your answer",
-  answerPlaceholder: "Whisper your guess here…",
+  answerPlaceholder: "Type your guess here…",
   submitLabel: "Check my answer",
   hintRevealLabel: "Show a hint",
   hintHideLabel: "Hide the hint",

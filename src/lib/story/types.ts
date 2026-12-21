@@ -1,3 +1,5 @@
+import type { QuizContent } from "@/lib/adventures/types";
+
 export interface TimelineEventItem {
   id: string;
   title: string;
@@ -36,4 +38,6 @@ export interface StoryContentBundle {
   timeline: TimelineEventItem[];
   memories: MemoryItem[];
   reasons: LoveReasonItem[];
+  quiz: QuizContent | null;
+  quizError: string | null;
 }

@@ -86,6 +86,49 @@ export interface LovePuzzleContent {
   isSampleContent: boolean;
 }
 
+export interface PhotoPuzzleContent {
+  eyebrow: string;
+  title: string;
+  intro: string;
+  startLabel: string;
+  instruction: string;
+  trayLabel: string;
+  placedLabel: string;
+  hintLabel: string;
+  completedEyebrow: string;
+  completedTitle: string;
+  completedLine: string;
+  replayLabel: string;
+  /** Temporary placeholder photo until the owner supplies the final one. */
+  photoSrc: string;
+  photoAlt: string;
+  /** True when the puzzle still uses temporary development content. */
+  isSampleContent: boolean;
+}
+
+export interface ScratchCard {
+  id: string;
+  /** Temporary promise or note revealed by the card. */
+  message: string;
+  /** True while the card uses clearly temporary development content. */
+  isSample: boolean;
+}
+
+export interface ScratchCardsContent {
+  eyebrow: string;
+  title: string;
+  intro: string;
+  startLabel: string;
+  instruction: string;
+  completedEyebrow: string;
+  completedTitle: string;
+  completedLine: string;
+  replayLabel: string;
+  /** True when the cards still use temporary development content. */
+  isSampleContent: boolean;
+  cards: ScratchCard[];
+}
+
 export type TreasureHuntIllustration =
   | "flower"
   | "star"

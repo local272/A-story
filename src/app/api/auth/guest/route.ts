@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: "Too many gentle tries for now. Please pause a little while.",
+        error: "Too many tries for now. Please wait a little while and try again.",
       },
       {
         status: 429,
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { ok: false, error: "Invalid request." },
+      { ok: false, error: "Something went wrong. Please try again." },
       { status: 400 },
     );
   }
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: "The gate is not configured yet. Please try again later.",
+        error: "The gate isn't ready yet. Please try again later.",
       },
       { status: 503 },
     );
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: "Unable to open the session right now. Please try again later.",
+        error: "We couldn't open the garden right now. Please try again later.",
       },
       { status: 503 },
     );

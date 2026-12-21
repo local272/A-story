@@ -321,7 +321,7 @@ export function ExperienceWarningPopup({ onContinue }: ExperienceWarningPopupPro
                       }
                 }
               >
-                <span className="font-display text-[1.4rem] font-semibold leading-none tracking-[0.04em]">
+                <span className="font-sans text-base font-semibold leading-none tracking-[0.02em]">
                   Continue
                 </span>
                 <span

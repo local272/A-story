@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import {
   Cormorant_Garamond,
-  Pinyon_Script,
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { DesktopCursorAura } from "@/components/design-system/DesktopCursorAura";
@@ -14,19 +13,12 @@ const cormorant = Cormorant_Garamond({
   style: ["normal", "italic"],
   variable: "--font-cormorant",
   display: "swap",
-});
+ });
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   variable: "--font-jakarta",
-  display: "swap",
-});
-
-const pinyon = Pinyon_Script({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-pinyon",
   display: "swap",
 });
 
@@ -53,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${cormorant.variable} ${jakarta.variable} ${pinyon.variable} h-full antialiased`}
+      className={`${cormorant.variable} ${jakarta.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cream-50 text-ink-900 selection:bg-blush-300/35">
         <MotionProvider>

@@ -1,16 +1,18 @@
 "use client";
 
+import { useEffect, useMemo, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CalendarHeart, Image as ImageIcon } from "lucide-react";
 import type { TimelineEventItem } from "@/lib/story/types";
 
+const CHAPTER_SLUG = "relationship-timeline";
+
 const PLACEHOLDER_TIMELINE: TimelineEventItem[] = [
   {
     id: "ph-timeline-1",
-    title: "[Placeholder Milestone 1]",
-    eventDate: "[Placeholder Date]",
-    description:
-      "[Placeholder — Add your first relationship milestone and story in the Owner Studio.]",
+    title: "Our first milestone",
+    eventDate: "Date to come",
+    description: "Your milestones will appear here soon.",
     imagePath: null,
     imageUrl: null,
     sortOrder: 1,
@@ -19,10 +21,9 @@ const PLACEHOLDER_TIMELINE: TimelineEventItem[] = [
   },
   {
     id: "ph-timeline-2",
-    title: "[Placeholder Milestone 2]",
-    eventDate: "[Placeholder Date]",
-    description:
-      "[Placeholder — Another meaningful moment and optional photograph will appear here.]",
+    title: "Another milestone",
+    eventDate: "Date to come",
+    description: "Another milestone will appear here soon.",
     imagePath: null,
     imageUrl: null,
     sortOrder: 2,
@@ -31,10 +32,9 @@ const PLACEHOLDER_TIMELINE: TimelineEventItem[] = [
   },
   {
     id: "ph-timeline-3",
-    title: "[Placeholder Milestone 3]",
-    eventDate: "[Placeholder Date]",
-    description:
-      "[Placeholder — Published timeline entries from Supabase will appear chronologically.]",
+    title: "One more milestone",
+    eventDate: "Date to come",
+    description: "More milestones will appear here soon.",
     imagePath: null,
     imageUrl: null,
     sortOrder: 3,
@@ -45,13 +45,49 @@ const PLACEHOLDER_TIMELINE: TimelineEventItem[] = [
 
 interface RelationshipTimelineExperienceProps {
   items: TimelineEventItem[];
+  onCompleted?: (chapterSlug: string) => void;
 }
 
 export function RelationshipTimelineExperience({
   items,
+  onCompleted,
 }: RelationshipTimelineExperienceProps) {
   const prefersReduced = useReducedMotion();
   const displayItems = items.length > 0 ? items : PLACEHOLDER_TIMELINE;
+
+  const completedRef = useRef(false);
+
+  const lastPublishedIndex = useMemo(() => {
+    let index = -1;
+    displayItems.forEach((item, idx) => {
+      if (item.isPublished && !item.isPlaceholder) {
+        index = idx;
+      }
+    });
+    return index;
+  }, [displayItems]);
+
+  const lastPublishedRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (lastPublishedIndex < 0 || !onCompleted) return;
+    const node = lastPublishedRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && !completedRef.current) {
+            completedRef.current = true;
+            onCompleted(CHAPTER_SLUG);
+          }
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [lastPublishedIndex, onCompleted]);
 
   return (
     <div className="relative mx-auto w-full max-w-3xl py-4">
@@ -68,6 +104,7 @@ export function RelationshipTimelineExperience({
           return (
             <motion.article
               key={item.id}
+              ref={idx === lastPublishedIndex ? lastPublishedRef : undefined}
               initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
@@ -123,7 +160,7 @@ export function RelationshipTimelineExperience({
                   <div className="mt-4 flex aspect-[16/9] flex-col items-center justify-center rounded-2xl border border-dashed border-rose-400/30 bg-cream-50/75 text-ink-500">
                     <ImageIcon className="mb-1.5 h-5 w-5 text-rose-400/70" />
                     <span className="text-[11px] uppercase tracking-[0.16em]">
-                      [Placeholder Milestone Photo]
+                      A photo from this milestone will appear here soon.
                     </span>
                   </div>
                 ) : null}

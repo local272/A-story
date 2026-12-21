@@ -280,7 +280,7 @@ export function GardenExperience({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1.04 }}
               transition={{ duration: 0.5 }}
-              className="font-script text-3xl text-rose-500 sm:text-4xl"
+              className="font-display text-3xl font-medium text-rose-500 sm:text-4xl"
             >
               Welcome inside...
             </motion.p>
@@ -354,7 +354,7 @@ export function GardenExperience({
 
             {/* Garden Greeting */}
             <div className="mx-auto max-w-2xl px-6 pb-4 pt-2 text-center">
-              <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+              <p className="font-display text-2xl font-medium text-rose-500 sm:text-3xl">
                 {manifest.greetingEyebrow}
               </p>
               <h1 className="mt-1 font-display text-4xl font-medium tracking-tight text-ink-900 sm:text-5xl">
@@ -413,7 +413,7 @@ export function GardenExperience({
                     }}
                     className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 text-center"
                   >
-                    <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/75 px-4 py-1 font-script text-2xl text-rose-500/85 backdrop-blur-xs">
+                    <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/75 px-4 py-1 font-display text-2xl font-medium text-rose-500/85 backdrop-blur-xs">
                       {marker.group}
                     </span>
                   </div>
@@ -484,7 +484,7 @@ export function GardenExperience({
                     <div key={chapter.slug} className="flex flex-col gap-5">
                       {showGroupLabel ? (
                         <div className="pt-2 text-center">
-                          <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/80 px-4 py-1 font-script text-2xl text-rose-500/85">
+                          <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/80 px-4 py-1 font-display text-2xl font-medium text-rose-500/85">
                             {chapter.group}
                           </span>
                         </div>

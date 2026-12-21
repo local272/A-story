@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# review-only evidence
+/review-evidence/
+
+# local disposable credentials and temporary test artifacts
+/owner.jar
+/tmp/
+/src/entrance-error-state.png
+/src/entrance-keypad-desktop.png

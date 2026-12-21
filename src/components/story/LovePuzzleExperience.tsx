@@ -14,8 +14,10 @@ import type { LovePuzzleContent } from "@/lib/adventures/types";
 
 interface LovePuzzleExperienceProps {
   content: LovePuzzleContent;
+  onCompleted?: (chapterSlug: string) => void;
 }
 
+const CHAPTER_SLUG = "personal-letter";
 const SIZE = 3;
 const TILE = 100;
 const ART_SIZE = SIZE * TILE;
@@ -291,7 +293,10 @@ function SealedHeart({ reduced }: { reduced: boolean }) {
   );
 }
 
-export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
+export function LovePuzzleExperience({
+  content,
+  onCompleted,
+}: LovePuzzleExperienceProps) {
   const prefersReduced = useReducedMotion() ?? false;
 
   const [stage, setStage] = useState<"intro" | "puzzle">("intro");
@@ -307,6 +312,7 @@ export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
   const hintTimerRef = useRef<number | null>(null);
   const wrongTimerRef = useRef<number | null>(null);
   const completionTimerRef = useRef<number | null>(null);
+  const completedRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     if (hintTimerRef.current !== null) {
@@ -394,12 +400,16 @@ export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
           () => {
             setCompleted(true);
             completionTimerRef.current = null;
+            if (!completedRef.current && onCompleted) {
+              completedRef.current = true;
+              onCompleted(CHAPTER_SLUG);
+            }
           },
           prefersReduced ? 120 : COMPLETION_DELAY_MS,
         );
       }
     },
-    [prefersReduced, showWrong],
+    [onCompleted, prefersReduced, showWrong],
   );
 
   const place = useCallback(
@@ -476,7 +486,7 @@ export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
               className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-white/70 bg-white/70 px-5 py-8 text-center shadow-[0_28px_70px_-40px_rgba(159,59,92,0.55)] backdrop-blur-md sm:px-9 sm:py-10"
             >
               <SealedHeart reduced={prefersReduced} />
-              <p className="mt-5 font-script text-2xl text-rose-500 sm:text-3xl">
+              <p className="mt-5 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                 {content.eyebrow}
               </p>
               <h2 className="mt-1 font-display text-3xl font-medium leading-tight text-ink-900 sm:text-4xl">
@@ -516,7 +526,7 @@ export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
               className="mt-5 flex flex-col"
             >
               <div className="text-center">
-                <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                   {content.eyebrow}
                 </p>
                 <h2 className="font-display text-2xl font-medium text-ink-900 sm:text-3xl">
@@ -792,7 +802,7 @@ export function LovePuzzleExperience({ content }: LovePuzzleExperienceProps) {
                         <div className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-rose-400/35 bg-rose-50">
                           <Heart className="h-5 w-5 fill-rose-400 text-rose-400" />
                         </div>
-                        <p className="mt-2 font-script text-xl text-rose-500">
+                        <p className="mt-2 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                           {content.completedEyebrow}
                         </p>
                         <h3 className="font-display text-xl font-medium leading-snug text-ink-900">

@@ -10,11 +10,15 @@ import Image from "next/image";
 
 import { LovePuzzleExperience } from "@/components/story/LovePuzzleExperience";
 import { LoveQuizExperience } from "@/components/story/LoveQuizExperience";
+import { PhotoPuzzleExperience } from "@/components/story/PhotoPuzzleExperience";
+import { ScratchCardsExperience } from "@/components/story/ScratchCardsExperience";
 import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExperience";
 import { OurConstellationExperience } from "@/components/story/OurConstellationExperience";
 import { OUR_CONSTELLATION_CONTENT } from "@/lib/adventures/constellation-data";
 import { LOVE_PUZZLE_CONTENT } from "@/lib/adventures/love-puzzle-data";
 import { LOVE_QUIZ_CONTENT } from "@/lib/adventures/quiz-data";
+import { PHOTO_PUZZLE_CONTENT } from "@/lib/adventures/photo-puzzle-data";
+import { SCRATCH_CARDS_CONTENT } from "@/lib/adventures/scratch-cards-data";
 import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
 import { SURPRISE_WHEEL_CONTENT } from "@/lib/adventures/surprise-wheel-data";
 import { SurpriseWheelExperience } from "@/components/story/SurpriseWheelExperience";
@@ -51,6 +55,8 @@ export function GardenChapterShell({
   const isConstellation = chapter.slug === "our-constellation";
   const isLovePuzzle = chapter.slug === "personal-letter";
   const isTreasureHunt = chapter.slug === "treasure-hunt";
+  const isPhotoPuzzle = chapter.slug === "photo-puzzle";
+  const isScratchCards = chapter.slug === "scratch-cards";
   const isOpenWhenLetters = chapter.slug === "open-when-letters";
   const isBirthdayCake = chapter.slug === "birthday-cake";
   const isFullBleed = isLovePuzzle || isTreasureHunt;
@@ -78,7 +84,9 @@ export function GardenChapterShell({
     chapter.slug === "our-constellation" ||
     chapter.slug === "treasure-hunt" ||
     chapter.slug === "personal-letter" ||
-    chapter.slug === "open-when-letters";
+    chapter.slug === "open-when-letters" ||
+    chapter.slug === "photo-puzzle" ||
+    chapter.slug === "scratch-cards";
 
   return (
     <motion.section
@@ -125,19 +133,45 @@ export function GardenChapterShell({
 
       {isConstellation ? (
         <div className="flex w-full flex-1 flex-col">
-          <OurConstellationExperience content={OUR_CONSTELLATION_CONTENT} />
+          <OurConstellationExperience
+            content={OUR_CONSTELLATION_CONTENT}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
         </div>
-      ) : isLovePuzzle ? (
-        <div className="flex w-full flex-1 flex-col">
-          <LovePuzzleExperience content={LOVE_PUZZLE_CONTENT} />
-        </div>
-      ) : isTreasureHunt ? (
+              ) : isLovePuzzle ? (
+          <div className="flex w-full flex-1 flex-col">
+            <LovePuzzleExperience
+              content={LOVE_PUZZLE_CONTENT}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          </div>
+        ) : isTreasureHunt ? (
         <div className="flex w-full flex-1 flex-col justify-center py-2 sm:py-4">
-          <TreasureHuntExperience content={TREASURE_HUNT_CONTENT} />
+          <TreasureHuntExperience
+            content={TREASURE_HUNT_CONTENT}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
         </div>
-      ) : isOpenWhenLetters ? (
+      ) : isPhotoPuzzle ? (
         <div className="flex w-full flex-1 flex-col">
-          <OpenWhenLettersExperience content={OPEN_WHEN_LETTERS_CONTENT} />
+          <PhotoPuzzleExperience
+            content={PHOTO_PUZZLE_CONTENT}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
+        </div>
+      ) : isScratchCards ? (
+        <div className="flex w-full flex-1 flex-col">
+          <ScratchCardsExperience
+            content={SCRATCH_CARDS_CONTENT}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
+        </div>
+              ) : isOpenWhenLetters ? (
+        <div className="flex w-full flex-1 flex-col">
+          <OpenWhenLettersExperience
+            content={OPEN_WHEN_LETTERS_CONTENT}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
         </div>
       ) : (
         <div className="mx-auto my-auto flex w-full max-w-5xl flex-col items-center py-8 text-center">
@@ -156,7 +190,7 @@ export function GardenChapterShell({
           />
         </div>
 
-        <p className="font-script text-3xl text-rose-500 sm:text-4xl">
+        <p className="font-display text-3xl font-medium text-rose-500 sm:text-4xl">
           {chapter.subtitle}
         </p>
         <h1 className="mt-1 font-display text-4xl font-medium text-ink-900 sm:text-5xl">
@@ -166,7 +200,10 @@ export function GardenChapterShell({
         <GoldDivider className="my-5" />
 
         {chapter.slug === "relationship-timeline" ? (
-          <RelationshipTimelineExperience items={storyContent.timeline} />
+          <RelationshipTimelineExperience
+            items={storyContent.timeline}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
         ) : chapter.slug === "memories-gallery" ? (
           <MemoriesGalleryExperience
             items={storyContent.memories}
@@ -189,11 +226,24 @@ export function GardenChapterShell({
           />
 
         ) : chapter.slug === "story-quiz" ? (
-          <LoveQuizExperience content={LOVE_QUIZ_CONTENT} />
+          <>
+            {storyContent.quizError ? (
+              <div
+                role="alert"
+                className="mb-4 rounded-2xl border border-rose-400/30 bg-white/90 px-4 py-3 text-sm text-rose-600 shadow-sm"
+              >
+                Quiz content could not be loaded. Showing sample questions.
+              </div>
+            ) : null}
+            <LoveQuizExperience
+              content={storyContent.quiz ?? LOVE_QUIZ_CONTENT}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          </>
         ) : chapter.slug === "wheel-of-wishes" ? (
           <SurpriseWheelExperience
             content={SURPRISE_WHEEL_CONTENT}
-            onCompleted={onChapterCompleted}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
             isChapterCompleted={isChapterCompleted}
           />
         ) : !isPhase4Chapter ? (

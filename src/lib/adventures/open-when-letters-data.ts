@@ -9,13 +9,13 @@ import type { OpenWhenLettersContent } from "@/lib/adventures/types";
  */
 export const OPEN_WHEN_LETTERS_CONTENT: OpenWhenLettersContent = {
   eyebrow: "a desk, five sealed letters, one quiet promise",
-  title: "Open-When Letters",
+  title: "Letters for You",
   intro:
     "A small wooden station, candlelight on cream paper, and five envelopes sealed with wax. We wrote them for the moments you would not have me beside you to say out loud.",
   invitation:
     "Open one for the moment it names. Read it slowly. These letters are yours to keep, and yours to reread whenever that moment comes around again.",
   startLabel: "Begin",
-  label: "Open-When Letters",
+  label: "Letters for You",
   openedLabel: "opened",
   unopenedLabel: "sealed",
   flapOpenLabel: "Open the envelope",

@@ -7,8 +7,10 @@ import type { OurConstellationContent } from "@/lib/adventures/types";
 
 interface OurConstellationExperienceProps {
   content: OurConstellationContent;
+  onCompleted?: (chapterSlug: string) => void;
 }
 
+const CHAPTER_SLUG = "our-constellation";
 const MESSAGE_VISIBLE_MS = 5200;
 const COMPLETION_DELAY_MS = 700;
 
@@ -92,6 +94,7 @@ function StarGlyph({
 
 export function OurConstellationExperience({
   content,
+  onCompleted,
 }: OurConstellationExperienceProps) {
   const prefersReduced = useReducedMotion() ?? false;
   const total = content.stars.length;
@@ -101,6 +104,7 @@ export function OurConstellationExperience({
   const [completed, setCompleted] = useState(false);
 
   const activatedRef = useRef<Set<string>>(new Set());
+  const completedRef = useRef(false);
   const messageTimerRef = useRef<number | null>(null);
   const completionTimerRef = useRef<number | null>(null);
 
@@ -151,12 +155,16 @@ export function OurConstellationExperience({
           () => {
             setCompleted(true);
             completionTimerRef.current = null;
+            if (!completedRef.current && onCompleted) {
+              completedRef.current = true;
+              onCompleted(CHAPTER_SLUG);
+            }
           },
           prefersReduced ? 120 : COMPLETION_DELAY_MS,
         );
       }
     },
-    [prefersReduced, total],
+    [onCompleted, prefersReduced, total],
   );
 
   const reset = useCallback(() => {
@@ -265,7 +273,7 @@ export function OurConstellationExperience({
         </div>
 
         <div className="mt-4 text-center">
-          <p className="font-script text-2xl text-[#f3b9cf] sm:text-3xl">
+          <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-[#f3b9cf] sm:text-xs">
             {content.eyebrow}
           </p>
           <h2 className="mt-1 font-display text-3xl font-medium text-[#fff6ea] sm:text-4xl">
@@ -409,7 +417,7 @@ export function OurConstellationExperience({
                 <div className="mx-auto grid h-10 w-10 place-items-center rounded-full border border-[#ffe6bd]/35 bg-[#ffe6bd]/10">
                   <Heart className="h-4 w-4 fill-[#f3a6c4] text-[#f3a6c4]" />
                 </div>
-                <p className="mt-2 font-script text-xl text-[#f3b9cf]">
+                <p className="mt-2 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-[#f3b9cf] sm:text-xs">
                   {content.completedEyebrow}
                 </p>
                 <h3 className="font-display text-2xl font-medium text-[#fff6ea]">
@@ -442,7 +450,7 @@ export function OurConstellationExperience({
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#ffe6bd]/80">
                   Star {messageIndex + 1} of {total}
                 </p>
-                <p className="mt-1.5 font-display text-lg italic leading-relaxed text-[#fff6ea]">
+                <p className="mt-1.5 font-sans text-sm leading-relaxed text-[#fff6ea] sm:text-base">
                   “{messageStar.message}”
                 </p>
                 {messageStar.isSample ? (

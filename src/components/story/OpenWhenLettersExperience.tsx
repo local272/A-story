@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, Mail, Mountain, Sparkles } from "lucide-react";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
@@ -20,6 +20,7 @@ type EnvelopeLayout = {
   rotate: number;
 };
 
+const CHAPTER_SLUG = "open-when-letters";
 const ENVELOPE_LAYOUT: EnvelopeLayout[] = [
   { id: "ow-sample-miss-me", xPct: 50, yPct: 58, scale: 1, rotate: 0 },
   { id: "ow-sample-smile", xPct: 28, yPct: 46, scale: 0.94, rotate: -4 },
@@ -130,7 +131,7 @@ function EnvelopeCard({
             <span className="rounded-full border border-rose-400/20 bg-rose-50 px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-rose-500">
               sealed
             </span>
-            <p className="font-script text-base text-rose-600 leading-snug">{theme}</p>
+            <p className="font-sans text-[11px] font-semibold leading-[1.35] tracking-[0.01em] text-rose-600">{theme}</p>
           </div>
 
           {/* Wax seal */}
@@ -170,7 +171,7 @@ function EnvelopeCard({
               >
                 <div className="h-full w-full border-l border-r border-rose-200/40 px-3 py-3">
                   <div className="flex flex-col items-center text-center">
-                    <p className="font-script text-sm text-rose-600">{theme}</p>
+                    <p className="font-sans text-[11px] font-semibold leading-snug tracking-[0.01em] text-rose-600">{theme}</p>
                     <div className="my-2 h-px w-8 rounded-full bg-warm-300/50" />
                     <p className="text-[10px] text-ink-600/70">opened by you</p>
                   </div>
@@ -232,8 +233,10 @@ function isOpen(set: Set<string>, id: string) {
 
 export function OpenWhenLettersExperience({
   content,
+  onCompleted,
 }: {
   content: OpenWhenLettersContent;
+  onCompleted?: (chapterSlug: string) => void;
 }) {
   const prefersReduced = useReducedMotion() ?? false;
   const total = content.envelopes.length;
@@ -241,6 +244,7 @@ export function OpenWhenLettersExperience({
   const [scene, setScene] = useState<Scene>("intro");
   const [openedIds, setOpenedIds] = useState<Set<string>>(new Set());
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const completedRef = useRef(false);
 
   const burstCounter = useRef(0);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
@@ -264,9 +268,16 @@ export function OpenWhenLettersExperience({
   );
 
   const returnToCollection = useCallback(() => {
-    setScene("collection");
     setCurrentId(null);
-  }, []);
+    setOpenedIds((current) => {
+      if (current.size >= total) {
+        setScene("complete");
+      } else {
+        setScene("collection");
+      }
+      return current;
+    });
+  }, [total]);
 
   const begin = useCallback(() => {
     setScene("collection");
@@ -279,6 +290,13 @@ export function OpenWhenLettersExperience({
   }, []);
 
   const openedCount = openedIds.size;
+
+  useEffect(() => {
+    if (scene === "complete" && !completedRef.current && onCompleted) {
+      completedRef.current = true;
+      onCompleted(CHAPTER_SLUG);
+    }
+  }, [scene, onCompleted]);
   const currentLetter = currentId
     ? content.envelopes.find((e) => e.id === currentId) ?? null
     : null;
@@ -351,13 +369,13 @@ export function OpenWhenLettersExperience({
             </div>
 
             <div className="relative z-10">
-              <p className="font-script text-xl text-rose-500 sm:text-2xl">{content.eyebrow}</p>
+              <p className="font-sans text-[10px] font-semibold uppercase leading-relaxed tracking-[0.18em] text-rose-500 sm:text-[11px]">{content.eyebrow}</p>
               <h2 className="mt-1 font-display text-3xl font-medium leading-tight text-ink-900 sm:text-4xl">
                 {content.title}
               </h2>
               <GoldDivider className="mt-4 sm:mt-5" />
               <p className="mt-4 max-w-lg text-sm leading-relaxed text-ink-800 sm:text-base">{content.intro}</p>
-              <p className="mt-3 font-display text-base italic leading-relaxed text-ink-700/85">{content.invitation}</p>
+              <p className="mt-3 font-sans text-sm leading-relaxed text-ink-700/90 sm:text-base">{content.invitation}</p>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] text-ink-500">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3 py-1">
@@ -505,7 +523,7 @@ export function OpenWhenLettersExperience({
                   })}
                 </div>
 
-                <p className="font-script text-2xl text-rose-600 sm:text-3xl">{currentLetter.theme}</p>
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-600">{currentLetter.theme}</p>
                 <h3 className="mt-1 font-display text-xl font-medium leading-snug text-ink-900 sm:text-2xl">
                   {currentLetter.heading}
                 </h3>
@@ -566,7 +584,7 @@ export function OpenWhenLettersExperience({
             />
             <HeartBurst bursts={bursts} />
 
-            <p className="font-script text-2xl text-rose-500 sm:text-3xl">all five letters found their moment</p>
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-sm">all five letters found their moment</p>
             <h3 className="mt-2 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
               {content.title}
             </h3>
