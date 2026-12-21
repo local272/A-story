@@ -1,73 +1,181 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Image as ImageIcon, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  X,
+} from "lucide-react";
 import type { MemoryItem } from "@/lib/story/types";
 
-const PLACEHOLDER_MEMORIES: MemoryItem[] = [
-  {
-    id: "ph-mem-1",
-    title: "[Placeholder Memory 01]",
-    caption: "[Placeholder — Your caption here]",
-    description: "[Placeholder — Upload photographs in the Owner Studio.]",
-    memoryDate: "[Date]",
-    imagePath: "",
-    imageUrl: null,
-    sortOrder: 1,
-    isPublished: false,
-    isPlaceholder: true,
-  },
-  {
-    id: "ph-mem-2",
-    title: "[Placeholder Memory 02]",
-    caption: "[Placeholder — A favorite moment]",
-    description: "[Placeholder — Published photos will appear as Polaroids.]",
-    memoryDate: "[Date]",
-    imagePath: "",
-    imageUrl: null,
-    sortOrder: 2,
-    isPublished: false,
-    isPlaceholder: true,
-  },
-  {
-    id: "ph-mem-3",
-    title: "[Placeholder Memory 03]",
-    caption: "[Placeholder — Little keepsake note]",
-    description: "[Placeholder — Tap any photo to open it full screen.]",
-    memoryDate: "[Date]",
-    imagePath: "",
-    imageUrl: null,
-    sortOrder: 3,
-    isPublished: false,
-    isPlaceholder: true,
-  },
-  {
-    id: "ph-mem-4",
-    title: "[Placeholder Memory 04]",
-    caption: "[Placeholder — Saved for your story]",
-    description: "[Placeholder — Protected in private Supabase Storage.]",
-    memoryDate: "[Date]",
-    imagePath: "",
-    imageUrl: null,
-    sortOrder: 4,
-    isPublished: false,
-    isPlaceholder: true,
-  },
-];
+type Scene = 1 | 2 | 3 | 4;
 
-const TILTS = ["-rotate-2", "rotate-1", "-rotate-1", "rotate-2"];
+const CHAPTER_SLUG = "memories-gallery";
+
+function frameTitle(item: MemoryItem): string {
+  return item.caption || item.title || "A kept photograph.";
+}
+
+function MemoryPhoto({
+  item,
+  emphasis = false,
+}: {
+  item: MemoryItem;
+  emphasis?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (!item.imageUrl || failed) {
+    return (
+      <div className="flex min-h-[180px] w-full flex-col items-center justify-center gap-2 p-6 text-center text-ink-500">
+        <ImageIcon className="h-7 w-7 text-rose-400/70" aria-hidden="true" />
+        <span className="text-[11px] uppercase tracking-[0.18em]">
+          {item.title || "A kept photograph."}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={item.imageUrl}
+      alt={frameTitle(item)}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={`w-auto max-w-full rounded-xl object-contain ${
+        emphasis ? "max-h-[460px]" : "max-h-[360px]"
+      }`}
+    />
+  );
+}
+
+function KeepsakeFrame({
+  item,
+  onOpen,
+  emphasis = false,
+}: {
+  item: MemoryItem;
+  onOpen?: () => void;
+  emphasis?: boolean;
+}) {
+  const caption = frameTitle(item);
+  const widthClass = emphasis
+    ? "w-auto max-w-full sm:max-w-[520px]"
+    : "w-auto max-w-full sm:max-w-[320px]";
+
+  const frameBody = (
+    <>
+      <div className="flex w-full items-center justify-center overflow-hidden rounded-xl bg-cream-100/80">
+        <MemoryPhoto item={item} emphasis={emphasis} />
+      </div>
+      <div className="mt-3 px-1 text-center">
+        <p
+          className={`font-display font-medium leading-snug text-ink-900 ${
+            emphasis ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
+          {caption}
+        </p>
+        {item.memoryDate ? (
+          <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-rose-500/80">
+            {item.memoryDate}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+
+  if (!onOpen) {
+    return (
+      <div
+        className={`${widthClass} min-w-[220px] rounded-2xl border border-rose-400/20 bg-white/92 p-3 pb-4 shadow-[0_16px_36px_-18px_rgba(159,59,92,0.28)]`}
+      >
+        {frameBody}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open photograph: ${caption}`}
+      className={`${widthClass} min-w-[220px] cursor-pointer rounded-2xl border border-rose-400/20 bg-white/92 p-3 pb-4 text-left shadow-[0_16px_36px_-18px_rgba(159,59,92,0.28)] transition hover:-translate-y-1 hover:border-rose-400/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
+    >
+      {frameBody}
+    </button>
+  );
+}
+
+function ReturnButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-full border border-rose-400/30 bg-white/85 px-6 py-3 text-sm font-medium text-rose-600 shadow-[0_8px_22px_-10px_rgba(159,59,92,0.22)] transition hover:border-rose-400/60 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+    >
+      Return to the garden
+    </button>
+  );
+}
+
+function SceneNav({
+  onBack,
+  backLabel,
+  onNext,
+  nextLabel,
+}: {
+  onBack: () => void;
+  backLabel: string;
+  onNext: () => void;
+  nextLabel: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white/85 px-5 py-2.5 text-sm font-medium text-ink-700 transition hover:border-rose-400/60 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {backLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onNext}
+        className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-6 py-2.5 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+      >
+        {nextLabel}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 interface MemoriesGalleryExperienceProps {
   items: MemoryItem[];
+  onCompleted?: (chapterSlug: string) => void;
+  onReturn?: () => void;
 }
 
 export function MemoriesGalleryExperience({
   items,
+  onCompleted,
+  onReturn,
 }: MemoriesGalleryExperienceProps) {
   const prefersReduced = useReducedMotion();
-  const displayItems = items.length > 0 ? items : PLACEHOLDER_MEMORIES;
+  const displayItems = items.filter((item) => !item.isPlaceholder);
+  const hasPhotos = displayItems.length > 0;
+  const [scene, setScene] = useState<Scene>(1);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const completedRef = useRef(false);
 
   const activeItem =
     selectedIndex !== null ? (displayItems[selectedIndex] ?? null) : null;
@@ -104,160 +212,258 @@ export function MemoriesGalleryExperience({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [selectedIndex, showPrev, showNext]);
 
+  const goToScene = (next: Scene) => {
+    setSelectedIndex(null);
+    setScene(next);
+  };
+
+  // Each scene starts at the top so the return bar and scene heading remain
+  // in view after a long scroll in the previous scene.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [scene]);
+
+  // Completion is recorded only from the Scene 4 confirmation, and only once.
+  const handleConfirm = () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    setConfirmed(true);
+    onCompleted?.(CHAPTER_SLUG);
+  };
+
+  if (!hasPhotos) {
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-10">
+        <div className="flex h-56 w-44 items-center justify-center rounded-2xl border border-dashed border-rose-400/30 bg-white/70 p-4 shadow-[0_16px_36px_-22px_rgba(159,59,92,0.25)]">
+          <ImageIcon className="h-7 w-7 text-rose-400/70" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="font-display text-2xl font-medium text-ink-900">
+            The room is ready.
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-700">
+            The photographs will make it complete.
+          </p>
+        </div>
+        {onReturn ? <ReturnButton onClick={onReturn} /> : null}
+      </div>
+    );
+  }
+
+  // Featured anchor: the middle photograph in the existing order.
+  const anchorIndex = Math.floor(displayItems.length / 2);
+  const anchorItem = displayItems[anchorIndex] ?? displayItems[0];
+  const supportItems = displayItems
+    .filter((_, index) => index !== anchorIndex)
+    .slice(0, 3);
+
   return (
     <>
-      <div className="mx-auto grid w-full max-w-4xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {displayItems.map((item, idx) => {
-          const tilt = TILTS[idx % TILTS.length];
-          return (
-            <motion.button
-              key={item.id}
+      <motion.div
+        key={scene}
+        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: prefersReduced ? 0 : 0.45,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="mx-auto flex w-full max-w-5xl flex-col items-center"
+      >
+        {scene === 1 ? (
+          <div className="flex w-full flex-col items-center gap-8 py-8">
+            <KeepsakeFrame item={displayItems[0]} />
+            <button
               type="button"
-              onClick={() => setSelectedIndex(idx)}
-              aria-label={`Open photograph: ${item.caption || item.title || `Memory ${idx + 1}`}`}
-              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{
-                duration: prefersReduced ? 0.2 : 0.5,
-                delay: prefersReduced ? 0 : Math.min(idx * 0.06, 0.24),
-              }}
-              whileHover={prefersReduced ? undefined : { y: -4, rotate: 0 }}
-              whileTap={{ scale: 0.97 }}
-              className={`group cursor-pointer rounded-2xl border border-rose-400/20 bg-white/92 p-3.5 pb-5 text-left shadow-[0_16px_36px_-18px_rgba(159,59,92,0.28)] transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${tilt}`}
+              onClick={() => goToScene(2)}
+              className="inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
             >
-              <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-cream-100">
-                {item.imageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={item.imageUrl}
-                    alt={item.caption || item.title || "Memory photograph"}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center border border-dashed border-rose-400/30 p-4 text-center text-ink-500">
-                    <ImageIcon className="mb-2 h-7 w-7 text-rose-400/70" />
-                    <span className="text-[11px] uppercase tracking-[0.18em]">
-                      {item.title || "[Placeholder Photo]"}
-                    </span>
+              Open the kept moments.
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+
+        {scene === 2 ? (
+          <div className="flex w-full flex-col items-center gap-8 py-6">
+            <div className="flex w-full flex-wrap items-start justify-center gap-6 sm:gap-8">
+              {displayItems.map((item, idx) => (
+                <KeepsakeFrame
+                  key={item.id}
+                  item={item}
+                  onOpen={() => setSelectedIndex(idx)}
+                />
+              ))}
+            </div>
+            <SceneNav
+              onBack={() => goToScene(1)}
+              backLabel="Back"
+              onNext={() => goToScene(3)}
+              nextLabel="Continue"
+            />
+          </div>
+        ) : null}
+
+        {scene === 3 ? (
+          <div className="flex w-full flex-col items-center gap-8 py-6">
+            <p className="font-sans text-xs uppercase tracking-[0.22em] text-rose-500/80">
+              The photographs together.
+            </p>
+            <KeepsakeFrame item={anchorItem} emphasis />
+            {supportItems.length > 0 ? (
+              <div className="flex w-full flex-wrap items-start justify-center gap-6 sm:gap-8">
+                {supportItems.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className={idx >= 2 ? "hidden sm:block" : undefined}
+                  >
+                    <KeepsakeFrame item={item} />
                   </div>
-                )}
+                ))}
               </div>
+            ) : null}
+            <SceneNav
+              onBack={() => goToScene(2)}
+              backLabel="Back"
+              onNext={() => goToScene(4)}
+              nextLabel="Continue"
+            />
+          </div>
+        ) : null}
 
-              <div className="mt-3.5 px-1 text-center">
-                <p className="font-display text-lg italic leading-snug text-ink-900">
-                  {item.caption || item.title || "[Untitled Memory]"}
-                </p>
-                {item.memoryDate ? (
-                  <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-rose-500/80">
-                    {item.memoryDate}
-                  </p>
-                ) : null}
-              </div>
-            </motion.button>
-          );
-        })}
-      </div>
-
-      {/* Immersive Photograph Lightbox */}
-      <AnimatePresence>
-        {activeItem ? (
-          <motion.div
-            key="memory-lightbox"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: prefersReduced ? 0.15 : 0.25 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={activeItem.title || activeItem.caption || "Photograph"}
-            onClick={() => setSelectedIndex(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/55 p-4 backdrop-blur-md sm:p-8"
-          >
-            <motion.div
-              initial={
-                prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.94 }
-              }
-              animate={{ opacity: 1, scale: 1 }}
-              exit={
-                prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }
-              }
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-rose-400/25 bg-cream-50 p-4 shadow-2xl sm:p-6"
-            >
+        {scene === 4 ? (
+          <div className="flex w-full flex-col items-center gap-6 py-8">
+            <div className="w-full max-w-[280px]">
+              <KeepsakeFrame item={anchorItem} />
+            </div>
+            {confirmed ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-sm font-medium text-rose-600"
+              >
+                This chapter is saved.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-ink-700">When you are ready.</p>
+                <button
+                  type="button"
+                  onClick={handleConfirm}
+                  className="inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                >
+                  I’ve explored these memories
+                </button>
+              </>
+            )}
+            {onReturn ? <ReturnButton onClick={onReturn} /> : null}
+            {!confirmed ? (
               <button
                 type="button"
-                onClick={() => setSelectedIndex(null)}
-                aria-label="Close photograph"
-                className="absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white/90 text-ink-700 shadow-sm transition hover:text-rose-500"
+                onClick={() => goToScene(3)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink-700 transition hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
               >
-                <X className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back
               </button>
-
-              <div className="relative flex max-h-[62dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-cream-100">
-                {activeItem.imageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={activeItem.imageUrl}
-                    alt={activeItem.caption || activeItem.title || "Memory"}
-                    className="max-h-[62dvh] w-auto rounded-2xl object-contain"
-                  />
-                ) : (
-                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center p-8 text-center text-ink-500">
-                    <ImageIcon className="mb-2 h-10 w-10 text-rose-400/70" />
-                    <p className="text-xs uppercase tracking-[0.2em]">
-                      {activeItem.title}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 text-center">
-                {activeItem.memoryDate ? (
-                  <p className="text-xs uppercase tracking-[0.2em] text-rose-500">
-                    {activeItem.memoryDate}
-                  </p>
-                ) : null}
-                <h2 className="mt-1 font-display text-2xl font-medium text-ink-900">
-                  {activeItem.caption || activeItem.title}
-                </h2>
-                {activeItem.description ? (
-                  <p className="mt-2 text-sm leading-relaxed text-ink-700">
-                    {activeItem.description}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="mt-5 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={showPrev}
-                  aria-label="Previous photograph"
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-rose-400/60 hover:text-rose-600"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Previous
-                </button>
-                <span className="text-xs text-ink-500">
-                  {(selectedIndex ?? 0) + 1} / {displayItems.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={showNext}
-                  aria-label="Next photograph"
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-rose-400/60 hover:text-rose-600"
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+            ) : null}
+          </div>
         ) : null}
-      </AnimatePresence>
+      </motion.div>
+
+      {/* Immersive Photograph Lightbox */}
+      {activeItem ? (
+        <motion.div
+          key="memory-lightbox"
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: prefersReduced ? 0 : 0.25 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeItem.title || activeItem.caption || "Photograph"}
+          onClick={() => setSelectedIndex(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/55 p-4 backdrop-blur-md sm:p-8"
+        >
+          <motion.div
+            initial={
+              prefersReduced ? false : { opacity: 0, scale: 0.94 }
+            }
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-rose-400/25 bg-cream-50 p-4 shadow-2xl sm:p-6"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedIndex(null)}
+              aria-label="Close photograph"
+              className="absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white/90 text-ink-700 shadow-sm transition hover:text-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="relative flex max-h-[62dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-cream-100">
+              {activeItem.imageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={activeItem.imageUrl}
+                  alt={activeItem.caption || activeItem.title || "Memory"}
+                  className="max-h-[62dvh] w-auto rounded-2xl object-contain"
+                />
+              ) : (
+                <div className="flex aspect-[4/3] w-full flex-col items-center justify-center p-8 text-center text-ink-500">
+                  <ImageIcon
+                    className="mb-2 h-10 w-10 text-rose-400/70"
+                    aria-hidden="true"
+                  />
+                  <p className="text-xs uppercase tracking-[0.2em]">
+                    {activeItem.title}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 text-center">
+              {activeItem.memoryDate ? (
+                <p className="text-xs uppercase tracking-[0.2em] text-rose-500">
+                  {activeItem.memoryDate}
+                </p>
+              ) : null}
+              <h2 className="mt-1 font-display text-2xl font-medium text-ink-900">
+                {activeItem.caption || activeItem.title}
+              </h2>
+              {activeItem.description ? (
+                <p className="mt-2 text-sm leading-relaxed text-ink-700">
+                  {activeItem.description}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={showPrev}
+                aria-label="Previous photograph"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-rose-400/60 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                Previous
+              </button>
+              <span className="text-xs text-ink-500">
+                {(selectedIndex ?? 0) + 1} / {displayItems.length}
+              </span>
+              <button
+                type="button"
+                onClick={showNext}
+                aria-label="Next photograph"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white px-4 py-2 text-xs font-medium text-ink-700 transition hover:border-rose-400/60 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
     </>
   );
 }

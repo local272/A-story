@@ -21,6 +21,10 @@ export async function POST(request: Request) {
       ...getGuestCookieOptions(0),
       maxAge: 0,
     });
+    response.cookies.set(AUTH_COOKIES.guestBirthdayPathCapability, "", {
+      ...getGuestCookieOptions(0),
+      maxAge: 0,
+    });
   }
 
   if (scope === "owner" || scope === "all") {

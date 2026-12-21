@@ -1,27 +1,72 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Heart, RotateCcw, Sparkles } from "lucide-react";
 import {
-  HeartBurst,
-  type BurstInstance,
-} from "@/components/design-system/HeartBurst";
+  AnimatePresence,
+  motion,
+  useAnimationControls,
+  useReducedMotion,
+  type Variants,
+} from "framer-motion";
+import { ArrowRight, Heart, RotateCcw, Sparkles } from "lucide-react";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
 import type { SurpriseWheelContent } from "@/lib/adventures/types";
 
 type WheelStage = "idle" | "spinning" | "revealed" | "complete";
 
+const CHAPTER_SLUG = "wheel-of-wishes";
 const VIEW_SIZE = 400;
 const CENTER = VIEW_SIZE / 2;
 const WHEEL_RADIUS = 186;
 const LABEL_RADIUS = 120;
 const HEART_RADIUS = 158;
-const SPIN_DURATION_MS = 4600;
-const REDUCED_REVEAL_MS = 240;
+const SPIN_DURATION_MS = 5100;
+const REDUCED_REVEAL_MS = 260;
+const WIND_UP_DEG = 9;
 const SEGMENT_FILLS = ["#fdf1f4", "#f8dde5", "#fbe9ef", "#f2cbd8"];
+const SPIN_EASE = [0.16, 1, 0.3, 1] as const;
+const SPIN_SEGMENT_EASE = [0.14, 0.62, 0.18, 1] as const;
 const HEART_PATH =
   "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
+
+const CELEBRATION_COLORS = [
+  "#e07a9a",
+  "#f0b996",
+  "#f4c7d6",
+  "#c45478",
+  "#f3d7b4",
+  "#f8e4ea",
+];
+
+const CELEBRATION_PIECES = Array.from({ length: 18 }, (_, index) => {
+  const kind =
+    index % 3 === 0 ? "heart" : index % 3 === 1 ? "petal" : "dot";
+  return {
+    id: index,
+    kind,
+    left: 8 + ((index * 47 + 13) % 84),
+    top: 6 + ((index * 29 + 7) % 22),
+    delay: ((index * 17) % 17) / 100,
+    duration: 1.05 + ((index * 23) % 55) / 100,
+    fall: 78 + ((index * 37) % 84),
+    drift: (index % 2 === 0 ? 1 : -1) * (6 + ((index * 19) % 22)),
+    spin: (index % 2 === 0 ? 1 : -1) * (90 + ((index * 41) % 160)),
+    size: 7 + ((index * 11) % 7),
+    color: CELEBRATION_COLORS[index % CELEBRATION_COLORS.length],
+  };
+}) as ReadonlyArray<{
+  id: number;
+  kind: "heart" | "petal" | "dot";
+  left: number;
+  top: number;
+  delay: number;
+  duration: number;
+  fall: number;
+  drift: number;
+  spin: number;
+  size: number;
+  color: string;
+}>;
 
 function polarPoint(angleDeg: number, radius: number) {
   const radians = (angleDeg * Math.PI) / 180;
@@ -71,43 +116,111 @@ function targetRotationFor(
   return base + turns * 360 + delta;
 }
 
+function WheelCelebration() {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return null;
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      data-wheel-celebration
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+    >
+      {CELEBRATION_PIECES.map((piece) => {
+        const sharedStyle = {
+          left: `${piece.left}%`,
+          top: `${piece.top}%`,
+          width: piece.size,
+          height: piece.size,
+          color: piece.color,
+        };
+
+        return (
+          <motion.span
+            key={piece.id}
+            className="absolute block will-change-transform"
+            style={sharedStyle}
+            initial={{ opacity: 0, x: 0, y: 0, rotate: 0, scale: 0.45 }}
+            animate={{
+              opacity: [0, 1, 0.9, 0],
+              x: [0, piece.drift * 0.5, piece.drift * 0.85, piece.drift],
+              y: [0, -7, piece.fall * 0.55, piece.fall],
+              rotate: [
+                0,
+                piece.spin * 0.35,
+                piece.spin * 0.8,
+                piece.spin,
+              ],
+              scale: [0.45, 1, 0.95, 0.75],
+            }}
+            transition={{
+              duration: piece.duration,
+              delay: piece.delay,
+              times: [0, 0.16, 0.64, 1],
+              ease: "easeOut",
+            }}
+          >
+            {piece.kind === "heart" ? (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-full w-full"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d={HEART_PATH} />
+              </svg>
+            ) : (
+              <span
+                className="block h-full w-full"
+                style={{
+                  backgroundColor: "currentColor",
+                  borderRadius:
+                    piece.kind === "petal"
+                      ? "70% 30% 65% 35%"
+                      : "9999px",
+                }}
+              />
+            )}
+          </motion.span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SurpriseWheelExperience({
   content,
+  onCompleted,
+  isChapterCompleted = false,
 }: {
   content: SurpriseWheelContent;
+  onCompleted?: (chapterSlug: string) => void;
+  isChapterCompleted?: boolean;
 }) {
   const prefersReduced = useReducedMotion();
   const count = content.segments.length;
   const step = count > 0 ? 360 / count : 360;
+  const wheelControls = useAnimationControls();
 
   const [stage, setStage] = useState<WheelStage>("idle");
-  const [rotation, setRotation] = useState(0);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
-  const [bursts, setBursts] = useState<BurstInstance[]>([]);
 
   const spinLockRef = useRef(false);
   const lastIndexRef = useRef<number | null>(null);
   const spinTimerRef = useRef<number | null>(null);
-  const burstCounterRef = useRef(0);
-  const burstTimersRef = useRef<number[]>([]);
+  const rotationRef = useRef(0);
+  const completionSignalledRef = useRef(false);
 
   useEffect(() => {
-    const burstTimers = burstTimersRef;
+    const spinTimer = spinTimerRef;
     return () => {
-      if (spinTimerRef.current !== null) {
-        window.clearTimeout(spinTimerRef.current);
+      if (spinTimer.current !== null) {
+        window.clearTimeout(spinTimer.current);
       }
-      burstTimers.current.forEach((timer) => window.clearTimeout(timer));
     };
-  }, []);
-
-  const fireBurst = useCallback(() => {
-    const id = ++burstCounterRef.current;
-    setBursts((prev) => [...prev.slice(-2), { id, x: 50, y: 42 }]);
-    const timer = window.setTimeout(() => {
-      setBursts((prev) => prev.filter((burst) => burst.id !== id));
-    }, 950);
-    burstTimersRef.current.push(timer);
   }, []);
 
   const completeSpin = useCallback(
@@ -117,13 +230,13 @@ export function SurpriseWheelExperience({
 
       // Read the prize from the real wheel angle, so the pointer and the
       // revealed surprise can never disagree.
+      wheelControls.set({ rotate: finalRotation });
       const index = segmentIndexAtRotation(finalRotation, count);
       lastIndexRef.current = index;
       setRevealedIndex(index);
       setStage("revealed");
-      fireBurst();
     },
-    [count, fireBurst],
+    [count, wheelControls],
   );
 
   const spin = useCallback(() => {
@@ -134,28 +247,101 @@ export function SurpriseWheelExperience({
       index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
     }
 
-    const turns = 3 + Math.floor(Math.random() * 2);
-    const target = targetRotationFor(rotation, index, count, turns);
+    const turns = 4 + Math.floor(Math.random() * 2);
+    const from = rotationRef.current;
+    const target = targetRotationFor(from, index, count, turns);
+    rotationRef.current = target;
 
     spinLockRef.current = true;
     setRevealedIndex(null);
     setStage("spinning");
-    setRotation(target);
+
+    if (prefersReduced) {
+      wheelControls.set({ rotate: target });
+    } else {
+      void wheelControls.start({
+        rotate: [from, from - WIND_UP_DEG, target],
+        transition: {
+          duration: SPIN_DURATION_MS / 1000,
+          times: [0, 0.09, 1],
+          ease: ["easeInOut", SPIN_SEGMENT_EASE],
+        },
+      });
+    }
 
     if (spinTimerRef.current !== null) {
       window.clearTimeout(spinTimerRef.current);
     }
     spinTimerRef.current = window.setTimeout(
       () => completeSpin(target),
-      prefersReduced ? REDUCED_REVEAL_MS : SPIN_DURATION_MS + 80,
+      prefersReduced ? REDUCED_REVEAL_MS : SPIN_DURATION_MS + 120,
     );
-  }, [completeSpin, count, prefersReduced, rotation]);
+  }, [completeSpin, count, prefersReduced, wheelControls]);
+
+  const handleKeep = useCallback(() => {
+    const hasResult =
+      revealedIndex !== null &&
+      revealedIndex >= 0 &&
+      revealedIndex < content.segments.length;
+    if (!hasResult) return;
+
+    setStage("complete");
+
+    // Keep is the only completion event for Chapter 8. The ref stops a rapid
+    // double press, and isChapterCompleted stops repeats after re-entry.
+    if (isChapterCompleted || completionSignalledRef.current) return;
+    completionSignalledRef.current = true;
+    onCompleted?.(CHAPTER_SLUG);
+  }, [content.segments.length, isChapterCompleted, onCompleted, revealedIndex]);
 
   const result =
     revealedIndex !== null ? content.segments[revealedIndex] ?? null : null;
   const isSpinning = stage === "spinning";
-  const ease = [0.16, 1, 0.3, 1] as const;
+  const ease = SPIN_EASE;
   const fadeDuration = prefersReduced ? 0.18 : 0.4;
+
+  const revealContainer: Variants = {
+    hidden: {
+      opacity: 0,
+      scale: prefersReduced ? 1 : 0.95,
+      y: prefersReduced ? 0 : 16,
+    },
+    show: {
+      opacity: 1,
+      scale: 1,
+      y: 0,
+      transition: prefersReduced
+        ? { duration: 0.2, ease }
+        : {
+            duration: 0.5,
+            ease,
+            staggerChildren: 0.075,
+            delayChildren: 0.08,
+          },
+    },
+    exit: {
+      opacity: 0,
+      y: prefersReduced ? 0 : -8,
+      transition: { duration: prefersReduced ? 0.15 : 0.26, ease },
+    },
+  };
+
+  const revealItem: Variants = {
+    hidden: {
+      opacity: 0,
+      y: prefersReduced ? 0 : 10,
+      scale: prefersReduced ? 1 : 0.98,
+    },
+    show: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: {
+        duration: prefersReduced ? 0.16 : 0.44,
+        ease,
+      },
+    },
+  };
 
   const announcement = isSpinning
     ? content.spinningLabel
@@ -175,34 +361,102 @@ export function SurpriseWheelExperience({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-8">
         {/* Wheel */}
         <div className="relative mx-auto w-full max-w-[330px] sm:max-w-[370px]">
+          <AnimatePresence initial={false}>
+            {stage === "revealed" && !prefersReduced ? (
+              <>
+                <motion.span
+                  key="wheel-landing-glow"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(251,233,239,0.72)_0%,rgba(251,233,239,0)_68%)]"
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.6, ease }}
+                />
+                <motion.span
+                  key="wheel-landing-ring"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-[1%] rounded-full border border-rose-300/50"
+                  initial={{ opacity: 0.65, scale: 0.94 }}
+                  animate={{ opacity: 0, scale: 1.12 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 1.05, ease: "easeOut" }}
+                />
+              </>
+            ) : null}
+          </AnimatePresence>
+
           <div className="pointer-events-none absolute left-1/2 top-[-13px] z-30 -translate-x-1/2">
-            <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true">
-              <defs>
-                <linearGradient
-                  id="surprise-wheel-pointer"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="0" stopColor="#e8a3b8" />
-                  <stop offset="1" stopColor="#b8466d" />
-                </linearGradient>
-              </defs>
-              <polygon
-                points="15,34 1,2 29,2"
-                fill="url(#surprise-wheel-pointer)"
-                stroke="#fdf1f4"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <motion.div
+              className="origin-top"
+              animate={
+                prefersReduced
+                  ? { y: 0, rotate: 0, scale: 1 }
+                  : isSpinning
+                    ? {
+                        rotate: [0, -4, 4, 0],
+                        y: [0, -1.5, 0, -1.5, 0],
+                      }
+                    : stage === "revealed"
+                      ? { y: [0, -4, 0], scale: [1, 1.08, 1] }
+                      : { y: 0, rotate: 0, scale: 1 }
+              }
+              transition={
+                isSpinning && !prefersReduced
+                  ? { duration: 0.52, repeat: Infinity, ease: "easeInOut" }
+                  : { duration: 0.55, ease }
+              }
+            >
+              <svg
+                width="30"
+                height="34"
+                viewBox="0 0 30 34"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient
+                    id="surprise-wheel-pointer"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop offset="0" stopColor="#e8a3b8" />
+                    <stop offset="1" stopColor="#b8466d" />
+                  </linearGradient>
+                </defs>
+                <polygon
+                  points="15,34 1,2 29,2"
+                  fill="url(#surprise-wheel-pointer)"
+                  stroke="#fdf1f4"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </motion.div>
           </div>
 
           <div className="relative aspect-square w-full">
-            <span
+            <motion.span
               aria-hidden="true"
               className="pointer-events-none absolute inset-[-7%] rounded-full bg-blush-200/50 blur-2xl"
+              animate={
+                prefersReduced
+                  ? { opacity: 1, scale: 1 }
+                  : isSpinning
+                    ? {
+                        opacity: [0.45, 0.82, 0.45],
+                        scale: [0.98, 1.03, 0.98],
+                      }
+                    : stage === "revealed"
+                      ? { opacity: [0.62, 0.96, 0.72], scale: [0.98, 1.06, 1] }
+                      : { opacity: 1, scale: 1 }
+              }
+              transition={
+                isSpinning && !prefersReduced
+                  ? { duration: 1.15, repeat: Infinity, ease: "easeInOut" }
+                  : { duration: 0.85, ease }
+              }
             />
 
             <div
@@ -212,19 +466,25 @@ export function SurpriseWheelExperience({
             >
               <motion.div
                 className="absolute inset-0 will-change-transform"
-                initial={false}
-                animate={{ rotate: rotation }}
-                transition={
-                  prefersReduced
-                    ? { duration: 0 }
-                    : { duration: SPIN_DURATION_MS / 1000, ease }
-                }
+                initial={{ rotate: 0 }}
+                animate={wheelControls}
               >
                 <svg
                   viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
                   className="h-full w-full"
                   aria-hidden="true"
                 >
+                  <defs>
+                    <radialGradient
+                      id="surprise-wheel-sheen"
+                      cx="50%"
+                      cy="38%"
+                      r="68%"
+                    >
+                      <stop offset="0" stopColor="#ffffff" stopOpacity="0.55" />
+                      <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
                   <circle
                     cx={CENTER}
                     cy={CENTER}
@@ -270,6 +530,12 @@ export function SurpriseWheelExperience({
                     cx={CENTER}
                     cy={CENTER}
                     r={WHEEL_RADIUS}
+                    fill="url(#surprise-wheel-sheen)"
+                  />
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={WHEEL_RADIUS}
                     fill="none"
                     stroke="rgba(196,84,120,0.3)"
                     strokeWidth="2.5"
@@ -301,9 +567,25 @@ export function SurpriseWheelExperience({
                 aria-hidden="true"
                 className="absolute inset-0 grid place-items-center"
               >
-                <div className="grid h-[29%] w-[29%] place-items-center rounded-full border border-rose-400/45 bg-cream-50 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.45)]">
+                <motion.div
+                  className="grid h-[29%] w-[29%] place-items-center rounded-full border border-rose-400/45 bg-cream-50 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.45)]"
+                  animate={
+                    prefersReduced
+                      ? { scale: 1 }
+                      : isSpinning
+                        ? { scale: [1, 1.07, 1] }
+                        : stage === "revealed"
+                          ? { scale: [1, 1.16, 1] }
+                          : { scale: 1 }
+                  }
+                  transition={
+                    isSpinning && !prefersReduced
+                      ? { duration: 1.05, repeat: Infinity, ease: "easeInOut" }
+                      : { duration: 0.65, ease }
+                  }
+                >
                   <Heart className="h-[44%] w-[44%] fill-rose-400 text-rose-400" />
-                </div>
+                </motion.div>
               </div>
             </div>
           </div>
@@ -326,7 +608,7 @@ export function SurpriseWheelExperience({
                   className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-blush-200/45 blur-3xl"
                 />
                 <div className="relative">
-                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                     {content.eyebrow}
                   </p>
                   <h3 className="mt-1 font-display text-2xl font-medium text-ink-900 sm:text-3xl">
@@ -334,7 +616,9 @@ export function SurpriseWheelExperience({
                   </h3>
                   <GoldDivider className="my-4" />
                   <p className="mx-auto max-w-sm text-sm leading-relaxed text-ink-700">
-                    {content.intro}
+                    {isSpinning
+                      ? "The wheel is turning. Let it choose something sweet."
+                      : content.intro}
                   </p>
 
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] text-ink-500">
@@ -369,41 +653,67 @@ export function SurpriseWheelExperience({
             {stage === "revealed" && result ? (
               <motion.div
                 key="wheel-revealed"
-                initial={{
-                  opacity: 0,
-                  scale: prefersReduced ? 1 : 0.97,
-                  y: prefersReduced ? 0 : 8,
-                }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: prefersReduced ? 0.2 : 0.42, ease }}
-                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center sm:p-8"
+                variants={revealContainer}
+                initial="hidden"
+                animate="show"
+                exit="exit"
+                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center shadow-[0_28px_70px_-34px_rgba(196,84,120,0.55)] sm:p-8"
               >
-                <HeartBurst bursts={bursts} />
+                <WheelCelebration />
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-14 -top-14 h-44 w-44 rounded-full bg-blush-200/50 blur-3xl"
                 />
-                <div className="relative">
-                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-16 -right-12 h-40 w-40 rounded-full bg-warm-200/40 blur-3xl"
+                />
+                <div className="relative z-10">
+                  <motion.p
+                    variants={revealItem}
+                    className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs"
+                  >
                     {content.revealedEyebrow}
-                  </p>
-                  <div className="mx-auto mt-3 grid h-14 w-14 place-items-center rounded-full border border-rose-400/35 bg-white/85 shadow-[0_10px_24px_-12px_rgba(196,84,120,0.5)]">
-                    <Heart className="h-6 w-6 fill-rose-400 text-rose-400" />
-                  </div>
-                  <h3 className="mt-3 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
+                  </motion.p>
+                  <motion.div
+                    variants={revealItem}
+                    className="relative mx-auto mt-3 grid h-16 w-16 place-items-center rounded-full border border-rose-400/35 bg-white/90 shadow-[0_12px_30px_-12px_rgba(196,84,120,0.55)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2 rounded-full border border-warm-300/45"
+                    />
+                    <Heart className="h-7 w-7 fill-rose-400 text-rose-400" />
+                    <Sparkles
+                      aria-hidden="true"
+                      className="absolute -right-1.5 -top-1.5 h-4 w-4 text-warm-300"
+                    />
+                  </motion.div>
+                  <motion.h3
+                    variants={revealItem}
+                    className="mt-4 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl"
+                  >
                     {result.title}
-                  </h3>
-                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-700">
+                  </motion.h3>
+                  <motion.p
+                    variants={revealItem}
+                    className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-700"
+                  >
                     {result.note}
-                  </p>
+                  </motion.p>
                   {result.isSample ? (
-                    <p className="mt-3 text-[11px] uppercase tracking-[0.16em] text-rose-500/80">
+                    <motion.p
+                      variants={revealItem}
+                      className="mt-3 text-[11px] uppercase tracking-[0.16em] text-rose-500/80"
+                    >
                       Temporary sample surprise
-                    </p>
+                    </motion.p>
                   ) : null}
 
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <motion.div
+                    variants={revealItem}
+                    className="mt-6 flex flex-wrap items-center justify-center gap-3"
+                  >
                     <button
                       type="button"
                       onClick={spin}
@@ -414,13 +724,13 @@ export function SurpriseWheelExperience({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setStage("complete")}
+                      onClick={handleKeep}
                       className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white/85 px-6 py-3 text-sm font-medium text-rose-600 transition hover:border-rose-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
                     >
                       {content.keepLabel}
                       <ArrowRight className="h-4 w-4" />
                     </button>
-                  </div>
+                  </motion.div>
                 </div>
               </motion.div>
             ) : null}
@@ -439,10 +749,14 @@ export function SurpriseWheelExperience({
                   className="pointer-events-none absolute left-1/2 top-0 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blush-200/55 blur-3xl"
                 />
                 <div className="relative">
-                  <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                     a wish, kept close
                   </p>
-                  <div className="mx-auto mt-3 grid h-14 w-14 place-items-center rounded-full border border-rose-400/35 bg-white/85">
+                  <div className="relative mx-auto mt-3 grid h-14 w-14 place-items-center rounded-full border border-rose-400/35 bg-white/85">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-1.5 rounded-full border border-warm-300/45"
+                    />
                     <Heart className="h-6 w-6 fill-rose-400 text-rose-400" />
                   </div>
                   <h3 className="mt-3 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">

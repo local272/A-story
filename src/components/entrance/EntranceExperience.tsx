@@ -11,10 +11,11 @@ import {
 } from "@/components/entrance/BotanicalFlowers";
 import { CloudTransition } from "@/components/entrance/CloudTransition";
 import { CupidHeartIntro } from "@/components/entrance/CupidHeartIntro";
+import { EntrancePathChoice } from "@/components/entrance/EntrancePathChoice";
 import { ExperienceWarningPopup } from "@/components/entrance/ExperienceWarningPopup";
 import { APP_ROUTES } from "@/lib/auth/constants";
 
-type EntranceStage = "intro" | "keypad" | "cloud" | "warning";
+type EntranceStage = "intro" | "keypad" | "cloud" | "warning" | "choice";
 
 const PASSCODE_LENGTH = 6;
 const KEYPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const;
@@ -148,6 +149,14 @@ export function EntranceExperience() {
   }, []);
 
   const handleWarningContinue = useCallback(() => {
+    setStage("choice");
+  }, []);
+
+  const handleChoiceExplore = useCallback(() => {
+    navigateToDestination();
+  }, [navigateToDestination]);
+
+  const handleChoiceBirthday = useCallback(() => {
     navigateToDestination();
   }, [navigateToDestination]);
 
@@ -333,6 +342,14 @@ export function EntranceExperience() {
       {stage === "warning" && (
         <section data-stage="warning" className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[linear-gradient(155deg,#fffaf6_0%,#fde8e4_52%,#fad6db_100%)] text-ink-900">
           <ExperienceWarningPopup onContinue={handleWarningContinue} />
+        </section>
+      )}
+      {stage === "choice" && (
+        <section data-stage="choice" className="relative flex min-h-dvh items-center justify-center overflow-hidden text-ink-900">
+          <EntrancePathChoice
+            onExplore={handleChoiceExplore}
+            onBirthday={handleChoiceBirthday}
+          />
         </section>
       )}
     </>

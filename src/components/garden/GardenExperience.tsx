@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Sparkles } from "lucide-react";
@@ -17,12 +23,24 @@ import type {
   GardenManifest,
   HiddenDiscovery,
 } from "@/lib/garden/types";
+import {
+  CHAPTER_13_SLUG,
+  applyChapter13SpecialSkip,
+  completeChapter,
+  getGuestProgressionSnapshot,
+  getServerGuestProgressionSnapshot,
+  getVisibleChapters,
+  recordViewedReason,
+  saveGuestProgression,
+  subscribeGuestProgression,
+} from "@/lib/garden/progression";
 import type { StoryContentBundle } from "@/lib/story/types";
 
 interface GardenExperienceProps {
   manifest: GardenManifest;
   storyContent: StoryContentBundle;
   role: "guest" | "owner";
+  chapter13CapabilityAvailable?: boolean;
 }
 
 // Keyed by chapter slug so guests who only see ready chapters still get the
@@ -38,6 +56,7 @@ export function GardenExperience({
   manifest,
   storyContent,
   role,
+  chapter13CapabilityAvailable = false,
 }: GardenExperienceProps) {
   const prefersReduced = useReducedMotion();
   const [arriving, setArriving] = useState(true);
@@ -45,6 +64,16 @@ export function GardenExperience({
     null,
   );
   const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
+  const guestProgression = useSyncExternalStore(
+    subscribeGuestProgression,
+    getGuestProgressionSnapshot,
+    getServerGuestProgressionSnapshot,
+  );
+
+  const [capabilityAvailable, setCapabilityAvailable] = useState(
+    chapter13CapabilityAvailable,
+  );
+  const [capabilityError, setCapabilityError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -56,22 +85,127 @@ export function GardenExperience({
     return () => window.clearTimeout(timer);
   }, [prefersReduced]);
 
+  // The Two-Path Entrance capability is validated by /garden. Apply the
+  // Chapter 13 special skip, persist it, and only then consume the capability.
+  useEffect(() => {
+    if (role !== "guest" || !capabilityAvailable) return;
+
+    let active = true;
+
+    const applyAndActivate = async () => {
+      setCapabilityError(null);
+      const current = getGuestProgressionSnapshot();
+      const next = applyChapter13SpecialSkip(current, CHAPTER_13_SLUG);
+      const persisted =
+        next !== current
+          ? saveGuestProgression(next)
+          : current.chapter13SpecialSkip
+            ? true
+            : saveGuestProgression(current);
+
+      if (!persisted) {
+        if (active) {
+          setCapabilityError(
+            "Could not save your birthday surprise. Please try again.",
+          );
+        }
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/entrance/birthday-path/activate", {
+          method: "POST",
+        });
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+        } | null;
+
+        if (!active) return;
+
+        if (response.ok && data?.ok) {
+          setCapabilityAvailable(false);
+          setCapabilityError(null);
+        } else {
+          setCapabilityError(
+            "Could not finish opening your birthday surprise. Please try again.",
+          );
+        }
+      } catch {
+        if (active) {
+          setCapabilityError(
+            "Could not finish opening your birthday surprise. Please try again.",
+          );
+        }
+      }
+    };
+
+    void applyAndActivate();
+
+    return () => {
+      active = false;
+    };
+  }, [role, capabilityAvailable]);
+
   const handleDiscover = useCallback((discovery: HiddenDiscovery) => {
     setDiscoveredIds((prev) =>
       prev.includes(discovery.id) ? prev : [...prev, discovery.id],
     );
   }, []);
 
-  // Guests only see chapters whose content is ready. The owner sees every
-  // chapter, marked as a preview or coming soon on the landmark.
-  const visibleChapters = useMemo(
+  // Guests see only ready chapters that are unlocked by sequential progress,
+  // plus Chapter 13 only when the special skip has been applied. The owner
+  // still sees every chapter as a preview and never changes guest progress.
+  const effectiveGuestProgression = useMemo(
     () =>
-      role === "owner"
-        ? manifest.chapters
-        : manifest.chapters.filter(
-            (chapter) => chapter.contentStatus === "ready",
-          ),
-    [manifest.chapters, role],
+      role === "guest"
+        ? {
+            ...guestProgression,
+            chapter13SpecialSkip:
+              guestProgression.chapter13SpecialSkip || capabilityAvailable,
+          }
+        : guestProgression,
+    [capabilityAvailable, guestProgression, role],
+  );
+
+  const visibleChapters = useMemo(
+    () => getVisibleChapters(manifest, role, effectiveGuestProgression),
+    [effectiveGuestProgression, manifest, role],
+  );
+
+  const handleChapterReturn = useCallback(
+    () => {
+      // Return now only closes the chapter. It does not mark the chapter
+      // completed for guests. Completion comes only from each chapter's own
+      // completion event.
+      setActiveChapter(null);
+    },
+    [],
+  );
+
+  const handleChapterCompleted = useCallback(
+    (chapterSlug: string) => {
+      // Only a real guest completion event is recorded. Owner preview never
+      // writes to the live guest progression store.
+      if (role !== "guest") return false;
+      const current = getGuestProgressionSnapshot();
+      const next = completeChapter(current, chapterSlug);
+      if (next === current) return true;
+      return saveGuestProgression(next);
+    },
+    [role],
+  );
+
+  const handleReasonViewed = useCallback(
+    (reasonNumber: number) => {
+      // Owner preview never writes viewed-reason history to guest progression.
+      if (role !== "guest") return;
+      const current = getGuestProgressionSnapshot();
+      const next = recordViewedReason(current, reasonNumber);
+      if (next === current) return;
+      saveGuestProgression(next);
+    },
+    [role],
   );
 
   const visibleGroupNames = useMemo(
@@ -116,7 +250,20 @@ export function GardenExperience({
             key={`chapter-${activeChapter.slug}`}
             chapter={activeChapter}
             storyContent={storyContent}
-            onReturn={() => setActiveChapter(null)}
+            onReturn={handleChapterReturn}
+            onChapterCompleted={handleChapterCompleted}
+            ownerPreview={role !== "guest"}
+            isChapterCompleted={
+              role === "guest"
+                ? guestProgression.completedChapterSlugs.includes(
+                    activeChapter.slug,
+                  )
+                : false
+            }
+            viewedReasonNumbers={
+              role === "guest" ? guestProgression.viewedReasonNumbers : []
+            }
+            onReasonViewed={handleReasonViewed}
           />
         ) : (
           <motion.div
@@ -172,6 +319,14 @@ export function GardenExperience({
               <p className="mt-2 text-xs leading-relaxed text-ink-700/80 sm:text-sm">
                 {manifest.subtitle}
               </p>
+              {capabilityError ? (
+                <p
+                  role="alert"
+                  className="mx-auto mt-3 max-w-xl rounded-2xl border border-rose-400/25 bg-white/85 px-4 py-2.5 text-xs leading-relaxed text-rose-600"
+                >
+                  {capabilityError}
+                </p>
+              ) : null}
             </div>
 
             {/* Extended S-curve & winding garden canvas */}

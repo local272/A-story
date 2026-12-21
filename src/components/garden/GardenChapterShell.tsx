@@ -30,12 +30,22 @@ interface GardenChapterShellProps {
   chapter: GardenChapterNode;
   storyContent: StoryContentBundle;
   onReturn: () => void;
+  onChapterCompleted?: (chapterSlug: string) => void;
+  isChapterCompleted?: boolean;
+  ownerPreview?: boolean;
+  viewedReasonNumbers?: number[];
+  onReasonViewed?: (reasonNumber: number) => void;
 }
 
 export function GardenChapterShell({
   chapter,
   storyContent,
   onReturn,
+  onChapterCompleted,
+  isChapterCompleted,
+  ownerPreview,
+  viewedReasonNumbers,
+  onReasonViewed,
 }: GardenChapterShellProps) {
   const prefersReduced = useReducedMotion();
   const isConstellation = chapter.slug === "our-constellation";
@@ -158,16 +168,34 @@ export function GardenChapterShell({
         {chapter.slug === "relationship-timeline" ? (
           <RelationshipTimelineExperience items={storyContent.timeline} />
         ) : chapter.slug === "memories-gallery" ? (
-          <MemoriesGalleryExperience items={storyContent.memories} />
+          <MemoriesGalleryExperience
+            items={storyContent.memories}
+            onCompleted={onChapterCompleted}
+          />
         ) : chapter.slug === "ten-reasons" ? (
-          <TenReasonsExperience items={storyContent.reasons} />
+          <TenReasonsExperience
+            items={storyContent.reasons}
+            viewedReasonNumbers={viewedReasonNumbers}
+            onReasonViewed={onReasonViewed}
+            onCompleted={onChapterCompleted}
+            isChapterCompleted={isChapterCompleted}
+          />
                 ) : chapter.slug === "birthday-cake" ? (
-          <BirthdayCakeExperience />
+          <BirthdayCakeExperience
+            onCompleted={onChapterCompleted}
+            onReturn={onReturn}
+            isChapterCompleted={isChapterCompleted}
+            ownerPreview={ownerPreview}
+          />
 
         ) : chapter.slug === "story-quiz" ? (
           <LoveQuizExperience content={LOVE_QUIZ_CONTENT} />
         ) : chapter.slug === "wheel-of-wishes" ? (
-          <SurpriseWheelExperience content={SURPRISE_WHEEL_CONTENT} />
+          <SurpriseWheelExperience
+            content={SURPRISE_WHEEL_CONTENT}
+            onCompleted={onChapterCompleted}
+            isChapterCompleted={isChapterCompleted}
+          />
         ) : !isPhase4Chapter ? (
           <div className="glass-panel-rose w-full max-w-xl rounded-3xl p-7 text-center">
             <p className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">

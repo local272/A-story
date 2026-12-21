@@ -1,6 +1,7 @@
 export const AUTH_COOKIES = {
   guestSession: "ascu_guest_session",
   ownerSession: "ascu_owner_session",
+  guestBirthdayPathCapability: "ascu_guest_birthday_path_cap",
 } as const;
 
 export const APP_ROUTES = {

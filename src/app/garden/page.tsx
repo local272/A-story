@@ -1,8 +1,46 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { GardenExperience } from "@/components/garden/GardenExperience";
 import { requireGuestOrOwnerSession } from "@/lib/auth/guards";
 import { getGardenManifest } from "@/lib/garden/data";
 import { getPublishedStoryContent } from "@/lib/story/data";
+import { AUTH_COOKIES } from "@/lib/auth/constants";
+import { verifySignedGuestToken } from "@/lib/auth/session";
+import {
+  getGuestBirthdayPathCapabilityStatus,
+  hashGuestBirthdayPathCapability,
+  hashGuestBirthdayPathSession,
+} from "@/lib/entrance/guest-birthday-path-capability";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+async function getChapter13CapabilityAvailable(): Promise<boolean> {
+  const cookieStore = await cookies();
+  const guestToken = cookieStore.get(AUTH_COOKIES.guestSession)?.value;
+  const capabilityToken =
+    cookieStore.get(AUTH_COOKIES.guestBirthdayPathCapability)?.value;
+
+  if (!guestToken || !capabilityToken) {
+    return false;
+  }
+
+  const guestSession = verifySignedGuestToken(guestToken);
+  if (!guestSession) {
+    return false;
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return false;
+  }
+
+  const result = await getGuestBirthdayPathCapabilityStatus(admin, {
+    capabilityHash: hashGuestBirthdayPathCapability(capabilityToken),
+    guestSessionHash: hashGuestBirthdayPathSession(guestToken),
+    now: new Date(),
+  });
+
+  return result.ok;
+}
 
 async function ProtectedGardenContent() {
   const session = await requireGuestOrOwnerSession();
@@ -11,11 +49,15 @@ async function ProtectedGardenContent() {
     getPublishedStoryContent(),
   ]);
 
+  const chapter13CapabilityAvailable =
+    session.role === "guest" ? await getChapter13CapabilityAvailable() : false;
+
   return (
     <GardenExperience
       manifest={manifest}
       storyContent={storyContent}
       role={session.role}
+      chapter13CapabilityAvailable={chapter13CapabilityAvailable}
     />
   );
 }

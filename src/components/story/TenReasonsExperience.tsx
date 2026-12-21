@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, Sparkles } from "lucide-react";
 import {
@@ -22,15 +22,54 @@ const PETAL_FLOWERS = [
   "/flowers/flower-10.png",
 ] as const;
 
+const ALL_REASON_NUMBERS = Array.from({ length: 10 }, (_, idx) => idx + 1);
+const CHAPTER_SLUG = "ten-reasons";
+
 interface TenReasonsExperienceProps {
   items: LoveReasonItem[];
+  viewedReasonNumbers?: number[];
+  onReasonViewed?: (reasonNumber: number) => void;
+  onCompleted?: (chapterSlug: string) => void;
+  isChapterCompleted?: boolean;
 }
 
-export function TenReasonsExperience({ items }: TenReasonsExperienceProps) {
+export function TenReasonsExperience({
+  items,
+  viewedReasonNumbers,
+  onReasonViewed,
+  onCompleted,
+  isChapterCompleted = false,
+}: TenReasonsExperienceProps) {
   const prefersReduced = useReducedMotion();
   const [openedNumbers, setOpenedNumbers] = useState<number[]>([]);
+  const [localViewedNumbers, setLocalViewedNumbers] = useState<number[]>([]);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const burstCounter = useRef(0);
+  const completionSentRef = useRef(false);
+
+  // Durable viewed history is separate from openedNumbers, which only tracks
+  // the current open/closed UI state.
+  const viewedNumbers = useMemo(() => {
+    const merged = new Set<number>([
+      ...(viewedReasonNumbers ?? []),
+      ...localViewedNumbers,
+    ]);
+    return Array.from(merged).sort((a, b) => a - b);
+  }, [localViewedNumbers, viewedReasonNumbers]);
+
+  const allReasonsViewed = ALL_REASON_NUMBERS.every((num) =>
+    viewedNumbers.includes(num),
+  );
+
+  useEffect(() => {
+    if (isChapterCompleted) {
+      completionSentRef.current = true;
+      return;
+    }
+    if (completionSentRef.current || !allReasonsViewed) return;
+    completionSentRef.current = true;
+    onCompleted?.(CHAPTER_SLUG);
+  }, [allReasonsViewed, isChapterCompleted, onCompleted]);
 
   // Always present all 10 interactive love-note slots (1..10)
   const slots = useMemo(() => {
@@ -43,26 +82,38 @@ export function TenReasonsExperience({ items }: TenReasonsExperienceProps) {
       return {
         id: `ph-reason-${num}`,
         reasonNumber: num,
-        title: `[Placeholder Reason ${num}]`,
-        message:
-          "[Placeholder — Edit and publish this love note from the Owner Studio.]",
+        title: "A note for you soon",
+        message: "A little love note will appear here soon.",
         isPublished: false,
         isPlaceholder: true,
       } satisfies LoveReasonItem;
     });
   }, [items]);
 
-  const handleToggle = useCallback((num: number) => {
-    setOpenedNumbers((prev) =>
-      prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num],
-    );
+  const handleToggle = useCallback(
+    (num: number) => {
+      const wasOpen = openedNumbers.includes(num);
+      setOpenedNumbers((prev) =>
+        prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num],
+      );
 
-    const id = ++burstCounter.current;
-    setBursts((prev) => [...prev.slice(-4), { id, x: 50, y: 20 }]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 900);
-  }, []);
+      // Record a reason only the first time it is opened. Closing or reopening
+      // it never changes the durable viewed history.
+      if (!wasOpen && !viewedNumbers.includes(num)) {
+        setLocalViewedNumbers((prev) =>
+          prev.includes(num) ? prev : [...prev, num],
+        );
+        onReasonViewed?.(num);
+      }
+
+      const id = ++burstCounter.current;
+      setBursts((prev) => [...prev.slice(-4), { id, x: 50, y: 20 }]);
+      window.setTimeout(() => {
+        setBursts((prev) => prev.filter((b) => b.id !== id));
+      }, 900);
+    },
+    [onReasonViewed, openedNumbers, viewedNumbers],
+  );
 
   return (
     <div className="relative mx-auto w-full max-w-4xl space-y-6">

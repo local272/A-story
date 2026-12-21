@@ -6,6 +6,7 @@ import { GoldDivider } from "@/components/design-system/GoldDivider";
 import { BIRTHDAY_CAKE_CONTENT } from "@/lib/adventures/birthday-cake-data";
 
 /** Stage drawing box. Every candle position below is a point in this box. */
+const CHAPTER_SLUG = "birthday-cake";
 const STAGE_W = 280;
 const STAGE_VIEW_Y = 108;
 const STAGE_VIEW_H = 240;
@@ -189,9 +190,19 @@ type Scene =
 
 interface CakeSceneProps {
   content: typeof BIRTHDAY_CAKE_CONTENT;
+  onCompleted?: (chapterSlug: string) => boolean | void;
+  onReturn?: () => void;
+  isChapterCompleted?: boolean;
+  ownerPreview?: boolean;
 }
 
-function CakeScene({ content }: CakeSceneProps) {
+function CakeScene({
+  content,
+  onCompleted,
+  onReturn,
+  isChapterCompleted = false,
+  ownerPreview = false,
+}: CakeSceneProps) {
   const reducedMotion = useReducedMotion();
 
   const [scene, setScene] = useState<Scene>("dream");
@@ -201,6 +212,8 @@ function CakeScene({ content }: CakeSceneProps) {
   const [particles, setParticles] = useState(() => makeCelebration(7));
 
   const timers = useRef<number[]>([]);
+  const completionSignalledRef = useRef(false);
+  const autoReturnScheduledRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     for (const timer of timers.current) {
@@ -223,7 +236,22 @@ function CakeScene({ content }: CakeSceneProps) {
     later(() => setScene("pause"), 350);
     later(() => setScene("celebration"), 1400);
     later(() => setScene("finale"), 3600);
-  }, [clearTimers, later]);
+    // Completion belongs to the celebration event, never to returning.
+    // Owner preview shows the celebration but never writes guest progress
+    // and never returns automatically.
+    if (!isChapterCompleted && !completionSignalledRef.current) {
+      completionSignalledRef.current = true;
+      if (!ownerPreview) {
+        const saved = onCompleted?.(CHAPTER_SLUG);
+        if (saved === false) {
+          completionSignalledRef.current = false;
+        } else if (!autoReturnScheduledRef.current) {
+          autoReturnScheduledRef.current = true;
+          later(() => onReturn?.(), 9400);
+        }
+      }
+    }
+  }, [clearTimers, isChapterCompleted, later, onCompleted, onReturn, ownerPreview]);
 
   const runTimeline = useCallback(() => {
     clearTimers();
@@ -937,6 +965,24 @@ function CakeScene({ content }: CakeSceneProps) {
   );
 }
 
-export default function BirthdayCakeExperience() {
-  return <CakeScene content={BIRTHDAY_CAKE_CONTENT} />;
+export default function BirthdayCakeExperience({
+  onCompleted,
+  onReturn,
+  isChapterCompleted = false,
+  ownerPreview = false,
+}: {
+  onCompleted?: (chapterSlug: string) => boolean | void;
+  onReturn?: () => void;
+  isChapterCompleted?: boolean;
+  ownerPreview?: boolean;
+}) {
+  return (
+    <CakeScene
+      content={BIRTHDAY_CAKE_CONTENT}
+      onCompleted={onCompleted}
+      onReturn={onReturn}
+      isChapterCompleted={isChapterCompleted}
+      ownerPreview={ownerPreview}
+    />
+  );
 }
