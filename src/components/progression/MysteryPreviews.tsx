@@ -9,17 +9,19 @@ import { Lock } from "lucide-react";
 interface MysteryPreviewsProps {
   enabled?: boolean;
   lockedChapterNumbers: number[];
+  ariaLabel?: string;
 }
 
 export function MysteryPreviews({
   enabled = false,
   lockedChapterNumbers,
+  ariaLabel = "Locked chapters",
 }: MysteryPreviewsProps) {
   if (!enabled) return null;
 
   return (
     <div
-      aria-label="Locked chapters"
+      aria-label={ariaLabel}
       className="flex flex-wrap items-center gap-3"
     >
       {lockedChapterNumbers.map((number) => (

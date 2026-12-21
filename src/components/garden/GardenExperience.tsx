@@ -17,6 +17,7 @@ import { GardenChapterNode } from "@/components/garden/GardenChapterNode";
 import { GardenChapterShell } from "@/components/garden/GardenChapterShell";
 import { GardenFloatingHearts } from "@/components/garden/GardenFloatingHearts";
 import { GardenHiddenBloom } from "@/components/garden/GardenHiddenBloom";
+import { MysteryPreviews } from "@/components/progression/MysteryPreviews";
 import { APP_ROUTES } from "@/lib/auth/constants";
 import type {
   GardenChapterNode as ChapterNodeData,
@@ -60,6 +61,18 @@ export function GardenExperience({
 }: GardenExperienceProps) {
   const prefersReduced = useReducedMotion();
   const [arriving, setArriving] = useState(true);
+  const [showReturnToCupid, setShowReturnToCupid] = useState(false);
+
+  useEffect(() => {
+    if (!showReturnToCupid) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowReturnToCupid(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showReturnToCupid]);
   const [activeChapter, setActiveChapter] = useState<ChapterNodeData | null>(
     null,
   );
@@ -173,6 +186,30 @@ export function GardenExperience({
     [effectiveGuestProgression, manifest, role],
   );
 
+  // Locked mystery previews: non-ready chapters (excluding the separate
+  // Chapter 13 birthday path) that are not currently visible. Grouped into
+  // rows of about four chapter numbers, lock icon + number only.
+  const mysteryPreviewGroups = useMemo(() => {
+    if (role !== "guest") return [] as number[][];
+    const visibleSlugs = new Set(visibleChapters.map((chapter) => chapter.slug));
+    const lockedNumbers = manifest.chapters
+      .filter(
+        (chapter) =>
+          chapter.slug !== CHAPTER_13_SLUG &&
+          chapter.contentStatus !== "ready" &&
+          !visibleSlugs.has(chapter.slug),
+      )
+      .map((chapter) => chapter.order)
+      .sort((a, b) => a - b);
+
+    const groups: number[][] = [];
+    const groupSize = 4;
+    for (let index = 0; index < lockedNumbers.length; index += groupSize) {
+      groups.push(lockedNumbers.slice(index, index + groupSize));
+    }
+    return groups;
+  }, [manifest.chapters, role, visibleChapters]);
+
   const handleChapterReturn = useCallback(
     () => {
       // Return now only closes the chapter. It does not mark the chapter
@@ -182,6 +219,13 @@ export function GardenExperience({
     },
     [],
   );
+
+  const handleReturnToCupidConfirm = useCallback(() => {
+    setShowReturnToCupid(false);
+    // A full navigation guarantees the entrance restarts at the Cupid intro.
+    // Guest progression stays in localStorage and is not cleared.
+    window.location.assign(APP_ROUTES.entrance);
+  }, []);
 
   const handleChapterCompleted = useCallback(
     (chapterSlug: string) => {
@@ -329,6 +373,23 @@ export function GardenExperience({
               ) : null}
             </div>
 
+            {/* Locked mystery previews: lock icon + number only */}
+            {role === "guest" && mysteryPreviewGroups.length > 0 ? (
+              <section
+                aria-label="Locked chapters"
+                className="mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-5 pb-4 sm:px-8"
+              >
+                {mysteryPreviewGroups.map((group, index) => (
+                  <MysteryPreviews
+                    key={`mystery-group-${index}`}
+                    enabled
+                    lockedChapterNumbers={group}
+                    ariaLabel={`Locked chapters ${group[0]} to ${group[group.length - 1]}`}
+                  />
+                ))}
+              </section>
+            ) : null}
+
             {/* Extended S-curve & winding garden canvas */}
             <div className="relative flex-1">
               <GardenBackdrop />
@@ -466,9 +527,68 @@ export function GardenExperience({
               <p className="font-display text-sm italic text-rose-500/80">
                 Tap any landmark to open its chapter, or touch a hidden bloom.
               </p>
+              <button
+                type="button"
+                onClick={() => setShowReturnToCupid(true)}
+                className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-500/70 transition hover:text-rose-500"
+              >
+                Return to Cupid
+              </button>
             </footer>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showReturnToCupid ? (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="return-to-cupid-title"
+            aria-describedby="return-to-cupid-body"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-rose-950/30 px-5 py-8 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              className="w-full max-w-sm rounded-3xl border border-rose-400/25 bg-white/95 p-6 text-center shadow-[0_30px_70px_-28px_rgba(159,59,92,0.45)]"
+            >
+              <h2
+                id="return-to-cupid-title"
+                className="font-display text-2xl font-medium text-rose-500"
+              >
+                Return to the Beginning?
+              </h2>
+              <p
+                id="return-to-cupid-body"
+                className="mt-3 text-sm leading-relaxed text-ink-700"
+              >
+                Are you sure you want to return to the beginning? Your saved
+                progress will remain.
+              </p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowReturnToCupid(false)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-rose-400/35 bg-white px-5 py-2.5 text-sm font-medium text-rose-600 transition hover:border-rose-400/60"
+                >
+                  Stay in Garden
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReturnToCupidConfirm}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full bg-rose-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-rose-600"
+                >
+                  Return to Cupid
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
       </AnimatePresence>
     </div>
   );

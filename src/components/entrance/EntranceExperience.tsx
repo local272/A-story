@@ -180,7 +180,7 @@ export function EntranceExperience() {
             href={APP_ROUTES.ownerDashboard}
             className="text-xs font-medium tracking-[0.16em] uppercase text-ink-500 transition hover:text-rose-500"
           >
-            Owner
+            My Space
           </Link>
         </header>
 
