@@ -7,6 +7,7 @@ import {
   PHOTO_SIGNATURE_BYTES,
   validatePhotoBytes,
 } from "@/lib/media/validate";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -27,12 +28,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Early size guard only. Content-Length can be missing (chunked body) or
-  // wrong, and request.formData() still buffers the body. The file.size check
-  // below is the hard limit.
-  // Host limit: Vercel rejects function request bodies over 4.5 MB by default.
-  // A full 10 MB photo needs the 20 MiB beta option or a direct upload.
-  // A self-hosted Node server has no fixed cap on this route.
   const contentLength = Number(request.headers.get("content-length") ?? "");
   if (
     Number.isFinite(contentLength) &&
@@ -97,6 +92,16 @@ export async function POST(request: Request) {
     .from(STORY_MEDIA_BUCKET)
     .createSignedUrl(objectPath, 3600);
 
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "create",
+    area: "media",
+    entityType: "storage_object",
+    entityId: objectPath,
+    summary: `Uploaded photo "${objectPath}".`,
+  });
+
   return NextResponse.json({
     ok: true,
     path: objectPath,
@@ -104,40 +109,24 @@ export async function POST(request: Request) {
   });
 }
 
-export async function DELETE(request: Request) {
+/**
+ * Legacy direct DELETE endpoint retired.
+ * All deletions must go through `/api/owner/media/library` (unused assets)
+ * or `/api/owner/media/cleanup` (signed unconfirmed uploads), both of which
+ * enforce shared-media reference checks and strict path validation.
+ */
+export async function DELETE() {
   const owner = await requireOwnerApiUser();
   if (!owner) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
 
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
-    return NextResponse.json(
-      { ok: false, error: "Supabase storage is not configured." },
-      { status: 503 },
-    );
-  }
-
-  const body = (await request.json().catch(() => null)) as {
-    path?: unknown;
-  } | null;
-
-  const path = typeof body?.path === "string" ? body.path.trim() : "";
-  if (
-    !path ||
-    path.includes("..") ||
-    (!path.startsWith("timeline/") && !path.startsWith("memories/"))
-  ) {
-    return NextResponse.json({ ok: false, error: "Invalid storage path." }, { status: 400 });
-  }
-
-  const { error } = await admin.storage.from(STORY_MEDIA_BUCKET).remove([path]);
-  if (error) {
-    return NextResponse.json(
-      { ok: false, error: "Failed to remove image." },
-      { status: 500 },
-    );
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json(
+    {
+      ok: false,
+      error:
+        "This legacy media deletion endpoint has been retired. Use /api/owner/media/library or /api/owner/media/cleanup.",
+    },
+    { status: 410 },
+  );
 }

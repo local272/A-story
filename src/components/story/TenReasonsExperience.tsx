@@ -47,30 +47,6 @@ export function TenReasonsExperience({
   const burstCounter = useRef(0);
   const completionSentRef = useRef(false);
 
-  // Durable viewed history is separate from openedNumbers, which only tracks
-  // the current open/closed UI state.
-  const viewedNumbers = useMemo(() => {
-    const merged = new Set<number>([
-      ...(viewedReasonNumbers ?? []),
-      ...localViewedNumbers,
-    ]);
-    return Array.from(merged).sort((a, b) => a - b);
-  }, [localViewedNumbers, viewedReasonNumbers]);
-
-  const allReasonsViewed = ALL_REASON_NUMBERS.every((num) =>
-    viewedNumbers.includes(num),
-  );
-
-  useEffect(() => {
-    if (isChapterCompleted) {
-      completionSentRef.current = true;
-      return;
-    }
-    if (completionSentRef.current || !allReasonsViewed) return;
-    completionSentRef.current = true;
-    onCompleted?.(CHAPTER_SLUG);
-  }, [allReasonsViewed, isChapterCompleted, onCompleted]);
-
   // Always present all 10 interactive love-note slots (1..10)
   const slots = useMemo(() => {
     const byNumber = new Map(items.map((r) => [r.reasonNumber, r]));
@@ -90,6 +66,42 @@ export function TenReasonsExperience({
     });
   }, [items]);
 
+  const realReasonNumbers = useMemo(
+    () =>
+      new Set(
+        slots
+          .filter((slot) => !slot.isPlaceholder && slot.isPublished)
+          .map((slot) => slot.reasonNumber),
+      ),
+    [slots],
+  );
+
+  // Durable viewed history is separate from openedNumbers, which only tracks
+  // the current open/closed UI state. Placeholder slots never count as viewed.
+  const viewedNumbers = useMemo(() => {
+    const merged = new Set<number>([
+      ...(viewedReasonNumbers ?? []),
+      ...localViewedNumbers,
+    ]);
+    return Array.from(merged)
+      .filter((num) => realReasonNumbers.has(num))
+      .sort((a, b) => a - b);
+  }, [localViewedNumbers, realReasonNumbers, viewedReasonNumbers]);
+
+  const allReasonsViewed =
+    realReasonNumbers.size === ALL_REASON_NUMBERS.length &&
+    ALL_REASON_NUMBERS.every((num) => viewedNumbers.includes(num));
+
+  useEffect(() => {
+    if (isChapterCompleted) {
+      completionSentRef.current = true;
+      return;
+    }
+    if (completionSentRef.current || !allReasonsViewed) return;
+    completionSentRef.current = true;
+    onCompleted?.(CHAPTER_SLUG);
+  }, [allReasonsViewed, isChapterCompleted, onCompleted]);
+
   const handleToggle = useCallback(
     (num: number) => {
       const wasOpen = openedNumbers.includes(num);
@@ -97,9 +109,13 @@ export function TenReasonsExperience({
         prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num],
       );
 
-      // Record a reason only the first time it is opened. Closing or reopening
-      // it never changes the durable viewed history.
-      if (!wasOpen && !viewedNumbers.includes(num)) {
+      // Record a reason only if it is a genuine published reason and opened
+      // for the first time. Placeholder slots never contribute to completion.
+      if (
+        !wasOpen &&
+        realReasonNumbers.has(num) &&
+        !viewedNumbers.includes(num)
+      ) {
         setLocalViewedNumbers((prev) =>
           prev.includes(num) ? prev : [...prev, num],
         );
@@ -112,7 +128,7 @@ export function TenReasonsExperience({
         setBursts((prev) => prev.filter((b) => b.id !== id));
       }, 900);
     },
-    [onReasonViewed, openedNumbers, viewedNumbers],
+    [onReasonViewed, openedNumbers, realReasonNumbers, viewedNumbers],
   );
 
   return (
@@ -120,10 +136,16 @@ export function TenReasonsExperience({
       <div className="flex justify-center">
         <span
           aria-live="polite"
-          className="inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-white/85 px-4 py-1.5 text-xs font-medium text-rose-600 shadow-sm"
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-sm transition-colors ${
+            viewedNumbers.length === 10
+              ? "border-rose-400/45 bg-blush-100/95 text-rose-600"
+              : "border-rose-400/25 bg-white/85 text-rose-600"
+          }`}
         >
           <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
-          {openedNumbers.length} / 10 love notes unfolded
+          {viewedNumbers.length === 10
+            ? "All 10 love notes unfolded — Chapter complete"
+            : `${openedNumbers.length} / 10 love notes unfolded`}
         </span>
       </div>
 

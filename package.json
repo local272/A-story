@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/owner-studio.test.mjs && node scripts/guest-birthday-path-capability-security.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

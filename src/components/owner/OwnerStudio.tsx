@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -9,14 +9,13 @@ import {
   CalendarHeart,
   Check,
   Compass,
-  FlaskConical,
   Eye,
-
   Heart,
+  HelpCircle,
   History,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
-  MonitorSmartphone,
   Plus,
   Save,
   ShieldCheck,
@@ -25,12 +24,27 @@ import {
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { GlassCard } from "@/components/design-system/GlassCard";
-
+import { OwnerActivityHistory } from "@/components/owner/OwnerActivityHistory";
+import { OwnerChapterManager } from "@/components/owner/OwnerChapterManager";
 import { OwnerDashboardSummary } from "@/components/owner/OwnerDashboardSummary";
-import { MemoriesGalleryExperience } from "@/components/story/MemoriesGalleryExperience";
-import { RelationshipTimelineExperience } from "@/components/story/RelationshipTimelineExperience";
-import { TenReasonsExperience } from "@/components/story/TenReasonsExperience";
+import {
+  OwnerBirthdayReadiness,
+  OwnerMediaLibrary,
+  OwnerSystemHealth,
+} from "@/components/owner/OwnerOperationsPanels";
+import { OwnerPreviewStudio } from "@/components/owner/OwnerPreviewStudio";
+import { OwnerQuizEditor } from "@/components/owner/OwnerQuizEditor";
+import { OwnerStaticChapterEditor } from "@/components/owner/OwnerStaticChapterEditor";
 import { APP_ROUTES } from "@/lib/auth/constants";
+import type { ChapterDestinationSlug } from "@/lib/garden/types";
+import type {
+  CmsEditorWorkspace,
+  OwnerActivityEntry,
+} from "@/lib/owner/chapter-registry";
+import {
+  isCmsManagedChapterSlug,
+  type CmsManagedChapterSlug,
+} from "@/lib/owner/chapter-schemas";
 import {
   PHOTO_ACCEPT_ATTRIBUTE,
   PHOTO_SIGNATURE_BYTES,
@@ -46,18 +60,17 @@ import type {
 
 type StudioTab =
   | "dashboard"
+  | "chapters"
   | "timeline"
   | "memories"
   | "reasons"
+  | "quiz"
+  | "static-chapter"
   | "preview"
-  | "progression-testing"
-  | "preview-tools"
   | "media-library"
   | "system-health"
   | "activity-history"
-
   | "birthday-readiness";
-type PreviewSection = "timeline" | "memories" | "reasons";
 type MediaFolder = "timeline" | "memories";
 
 type ConfirmUploadResult =
@@ -107,7 +120,122 @@ export function OwnerStudio({
   ownerName,
 }: OwnerStudioProps) {
   const [activeTab, setActiveTab] = useState<StudioTab>("dashboard");
+  const [quizDirty, setQuizDirty] = useState(false);
+  const [staticChapterSlug, setStaticChapterSlug] =
+    useState<CmsManagedChapterSlug | null>(null);
+  const [staticChapterDirty, setStaticChapterDirty] = useState(false);
+  const [previewTarget, setPreviewTarget] =
+    useState<ChapterDestinationSlug | null>(null);
+
+  const canLeaveCurrentTab = (nextTab: StudioTab) => {
+    if (
+      activeTab === "quiz" &&
+      nextTab !== "quiz" &&
+      quizDirty &&
+      !window.confirm("You have unsaved quiz changes. Leave without saving?")
+    ) {
+      return false;
+    }
+    if (
+      activeTab === "static-chapter" &&
+      nextTab !== "static-chapter" &&
+      staticChapterDirty &&
+      !window.confirm("You have unsaved chapter changes. Leave without saving?")
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  const openEditorWorkspace = (workspace: CmsEditorWorkspace) => {
+    if (
+      workspace === "timeline" ||
+      workspace === "memories" ||
+      workspace === "reasons" ||
+      workspace === "quiz"
+    ) {
+      if (!canLeaveCurrentTab(workspace)) return;
+      setActiveTab(workspace);
+      setStatusMessage(null);
+      return;
+    }
+    if (isCmsManagedChapterSlug(workspace)) {
+      if (!canLeaveCurrentTab("static-chapter")) return;
+      setStaticChapterSlug(workspace);
+      setActiveTab("static-chapter");
+      setStatusMessage(null);
+    }
+  };
+  const [hasPublishedQuiz, setHasPublishedQuiz] = useState(false);
+  const [liveQuizDraft, setLiveQuizDraft] = useState(initialContent.quiz);
+  const [livePublishedQuiz, setLivePublishedQuiz] = useState(
+    initialContent.publishedQuiz ?? null,
+  );
+  const [sessionActivity, setSessionActivity] = useState<OwnerActivityEntry[]>(
+    [],
+  );
   const [navOpen, setNavOpen] = useState(false);
+
+  const refreshQuizState = async () => {
+    try {
+      const res = await fetch("/api/owner/quiz/draft");
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        draft?: StoryContentBundle["quiz"];
+        published?: StoryContentBundle["quiz"];
+        hasPublishedVersion?: boolean;
+      } | null;
+      if (res.ok && data?.ok) {
+        setHasPublishedQuiz(Boolean(data.hasPublishedVersion));
+        if (data.draft !== undefined) {
+          setLiveQuizDraft(data.draft);
+        }
+        // Strictly use the independently loaded published version — never fall back to draft.
+        setLivePublishedQuiz(data.published ?? null);
+      }
+    } catch {
+      // Preserve previous confirmed state on transient network failure.
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/owner/quiz/draft")
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          draft?: StoryContentBundle["quiz"];
+          published?: StoryContentBundle["quiz"];
+          hasPublishedVersion?: boolean;
+        } | null;
+        if (active && res.ok && data?.ok) {
+          setHasPublishedQuiz(Boolean(data.hasPublishedVersion));
+          if (data.draft !== undefined) {
+            setLiveQuizDraft(data.draft);
+          }
+          setLivePublishedQuiz(data.published ?? null);
+        }
+      })
+      .catch(() => {
+        // Non-blocking status sync
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const recordActivity = (area: string, action: string, detail = "") => {
+    setSessionActivity((prev) => [
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toISOString(),
+        area,
+        action,
+        detail,
+      },
+      ...prev.slice(0, 29),
+    ]);
+  };
   const [timeline, setTimeline] = useState<TimelineEventItem[]>(
     initialContent.timeline,
   );
@@ -116,6 +244,15 @@ export function OwnerStudio({
   );
   const [reasons, setReasons] = useState<LoveReasonItem[]>(
     initialContent.reasons,
+  );
+  const [staticChapters, setStaticChapters] = useState(
+    initialContent.staticChapters,
+  );
+  const [staticChapterDrafts, setStaticChapterDrafts] = useState(
+    initialContent.staticChapterDrafts,
+  );
+  const [staticChapterMeta, setStaticChapterMeta] = useState(
+    initialContent.staticChapterMeta,
   );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -177,9 +314,7 @@ export function OwnerStudio({
   const [confirmDeleteReason, setConfirmDeleteReason] = useState(false);
 
   // Preview state
-  const [previewSection, setPreviewSection] =
-    useState<PreviewSection>("timeline");
-  const [previewIncludeDrafts, setPreviewIncludeDrafts] = useState(false);
+
 
   const notify = (msg: string) => {
     setStatusMessage(msg);
@@ -461,11 +596,15 @@ export function OwnerStudio({
 
     try {
       const method = editingTimelineId ? "PATCH" : "POST";
+      const editingItem = editingTimelineId
+        ? timeline.find((i) => i.id === editingTimelineId)
+        : undefined;
       const res = await fetch("/api/owner/timeline", {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editingTimelineId,
+          expectedUpdatedAt: editingItem?.updatedAt ?? null,
           title: tlTitle,
           eventDate: tlDate,
           description: tlDesc,
@@ -568,11 +707,15 @@ export function OwnerStudio({
 
     try {
       const method = editingMemoryId ? "PATCH" : "POST";
+      const editingItem = editingMemoryId
+        ? memories.find((i) => i.id === editingMemoryId)
+        : undefined;
       const res = await fetch("/api/owner/memories", {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editingMemoryId,
+          expectedUpdatedAt: editingItem?.updatedAt ?? null,
           title: memTitle,
           memoryDate: memDate,
           caption: memCaption,
@@ -702,11 +845,15 @@ export function OwnerStudio({
       typeof publishOverride === "boolean" ? publishOverride : reasonPublished;
 
     try {
+      const existingReason = reasons.find(
+        (r) => r.reasonNumber === selectedReasonNum,
+      );
       const res = await fetch("/api/owner/reasons", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reasonNumber: selectedReasonNum,
+          expectedUpdatedAt: existingReason?.updatedAt ?? null,
           title,
           message,
           isPublished,
@@ -803,10 +950,14 @@ export function OwnerStudio({
     setReasonAction("delete");
     setStatusMessage(null);
     try {
+      const target = reasons.find((r) => r.reasonNumber === reasonNumber);
       const res = await fetch("/api/owner/reasons", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reasonNumber }),
+        body: JSON.stringify({
+          reasonNumber,
+          expectedUpdatedAt: target?.updatedAt ?? null,
+        }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -832,68 +983,42 @@ export function OwnerStudio({
     }
   };
 
-  const previewTimeline = previewIncludeDrafts
-    ? timeline
-    : timeline.filter((t) => t.isPublished);
-  const previewMemories = previewIncludeDrafts
-    ? memories
-    : memories.filter((m) => m.isPublished);
-  const previewReasons = previewIncludeDrafts
-    ? reasons
-    : reasons.filter((r) => r.isPublished);
   const existingReason = reasons.find(
     (r) => r.reasonNumber === selectedReasonNum,
   );
 
-  const navGroups = [
+  const navGroups: Array<{
+    label: string;
+    items: Array<{
+      id: StudioTab;
+      label: string;
+      icon: typeof LayoutDashboard;
+    }>;
+  }> = [
     {
       label: "Overview",
-      items: [{ id: "dashboard", label: "Dashboard", icon: LayoutDashboard }],
+      items: [
+        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { id: "chapters", label: "Chapter Management", icon: Layers },
+      ],
     },
     {
-      label: "Content",
+      label: "Content CMS",
       items: [
         { id: "timeline", label: "Timeline", icon: CalendarHeart },
         { id: "memories", label: "Memories Gallery", icon: ImageIcon },
         { id: "reasons", label: "Ten Reasons", icon: Heart },
+        { id: "quiz", label: "Chapter 4 Quiz", icon: HelpCircle },
       ],
     },
     {
-      label: "Testing",
+      label: "Preview & Operations",
       items: [
-        { id: "preview", label: "Guest Preview", icon: Eye },
-        {
-          id: "progression-testing",
-          label: "Progression Testing",
-          icon: FlaskConical,
-          comingSoon: true,
-        },
-        {
-          id: "preview-tools",
-          label: "Preview Tools",
-          icon: MonitorSmartphone,
-          comingSoon: true,
-        },
-      ],
-    },
-    {
-      label: "Media & Operations",
-      items: [
-        { id: "media-library", label: "Media Library", icon: ImageIcon, comingSoon: true },
-        { id: "system-health", label: "System Health", icon: Activity, comingSoon: true },
-        { id: "activity-history", label: "Activity History", icon: History, comingSoon: true },
-      ],
-    },
-    {
-      label: "Birthday",
-      items: [
-
-        {
-          id: "birthday-readiness",
-          label: "Birthday Readiness",
-          icon: Check,
-          comingSoon: true,
-        },
+        { id: "preview", label: "Preview Studio", icon: Eye },
+        { id: "media-library", label: "Media Library", icon: ImageIcon },
+        { id: "system-health", label: "System Health", icon: Activity },
+        { id: "birthday-readiness", label: "Birthday Readiness", icon: Check },
+        { id: "activity-history", label: "Activity History", icon: History },
       ],
     },
   ];
@@ -914,7 +1039,9 @@ export function OwnerStudio({
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    setActiveTab(item.id as StudioTab);
+                    const nextTab = item.id as StudioTab;
+                    if (!canLeaveCurrentTab(nextTab)) return;
+                    setActiveTab(nextTab);
                     setStatusMessage(null);
                     setNavOpen(false);
                   }}
@@ -926,11 +1053,6 @@ export function OwnerStudio({
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="min-w-0 flex-1">{item.label}</span>
-                  {item.comingSoon ? (
-                    <span className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-ink-500">
-                      Soon
-                    </span>
-                  ) : null}
                 </button>
               );
             })}
@@ -938,6 +1060,49 @@ export function OwnerStudio({
         </div>
       ))}
     </div>
+  );
+
+  const liveStoryContent: StoryContentBundle = {
+    timeline,
+    memories,
+    reasons,
+    quiz: liveQuizDraft,
+    quizError: initialContent.quizError,
+    publishedQuiz: livePublishedQuiz,
+    staticChapters,
+    staticChapterDrafts,
+    staticChapterMeta,
+  };
+
+  const handleStaticChapterSync = useCallback(
+    (
+      slug: CmsManagedChapterSlug,
+      draft: unknown,
+      published: unknown | null,
+    ) => {
+      setStaticChapterDrafts((prev) =>
+        prev ? { ...prev, [slug]: draft } : prev,
+      );
+      if (published) {
+        setStaticChapters((prev) =>
+          prev ? { ...prev, [slug]: published } : prev,
+        );
+        setStaticChapterMeta((prev) =>
+          prev
+            ? {
+                ...prev,
+                [slug]: {
+                  state: "published",
+                  version: prev[slug]?.version ?? 1,
+                  isSampleContent: false,
+                  error: null,
+                },
+              }
+            : prev,
+        );
+      }
+    },
+    [],
   );
 
   return (
@@ -997,20 +1162,37 @@ export function OwnerStudio({
         ) : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        <aside className="hidden lg:block">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[280px_1fr]">
+        <aside className="hidden min-w-0 lg:block">
           <div className="sticky top-8 rounded-3xl border border-rose-400/20 bg-white/75 p-4 shadow-sm">
             <nav aria-label="Owner Studio Sections">{renderNavigation()}</nav>
           </div>
         </aside>
-        <main className="space-y-6">
+        <main className="min-w-0 space-y-6">
       {activeTab === "dashboard" ? (
         <OwnerDashboardSummary
           timeline={timeline}
           memories={memories}
           reasons={reasons}
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          recentActivity={sessionActivity}
           onOpenWorkspace={(workspace) => {
             setActiveTab(workspace as StudioTab);
+            setStatusMessage(null);
+          }}
+        />
+      ) : null}
+
+      {activeTab === "chapters" ? (
+        <OwnerChapterManager
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          onOpenEditor={openEditorWorkspace}
+          onOpenPreview={(slug) => {
+            if (!canLeaveCurrentTab("preview")) return;
+            setPreviewTarget(slug);
+            setActiveTab("preview");
             setStatusMessage(null);
           }}
         />
@@ -1718,81 +1900,53 @@ export function OwnerStudio({
         </div>
       ) : null}
 
-      {/* TAB 4: PREVIEW */}
+      {activeTab === "quiz" ? (
+        <OwnerQuizEditor
+          onDirtyChange={setQuizDirty}
+          onActivity={(action, detail) => {
+            recordActivity("Chapter 4 Quiz", action, detail);
+            if (action === "Published quiz") {
+              setHasPublishedQuiz(true);
+            }
+            void refreshQuizState();
+          }}
+        />
+      ) : null}
 
+      {activeTab === "static-chapter" && staticChapterSlug ? (
+        <OwnerStaticChapterEditor
+          slug={staticChapterSlug}
+          onBack={() => {
+            if (!canLeaveCurrentTab("chapters")) return;
+            setStaticChapterDirty(false);
+            setActiveTab("chapters");
+          }}
+          onDirtyChange={setStaticChapterDirty}
+          onContentSync={handleStaticChapterSync}
+          onActivity={(action, area, detail) => {
+            recordActivity(area, action, detail);
+          }}
+        />
+      ) : null}
 
-      {[
-        "progression-testing",
-        "preview-tools",
-        "media-library",
-        "system-health",
-        "activity-history",
-        "birthday-readiness",
-      ].includes(activeTab) ? (
-        <GlassCard className="p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
-            Coming soon
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-medium text-ink-900">
-            {activeTab
-              .split("-")
-              .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-              .join(" ")}
-          </h2>
-          <p className="mt-3 text-sm text-ink-700">
-            This workspace is planned but is not available yet. Existing Owner
-            Studio features remain unchanged.
-          </p>
-        </GlassCard>
+      {activeTab === "media-library" ? <OwnerMediaLibrary /> : null}
+      {activeTab === "system-health" ? <OwnerSystemHealth /> : null}
+      {activeTab === "birthday-readiness" ? (
+        <OwnerBirthdayReadiness
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+      {activeTab === "activity-history" ? (
+        <OwnerActivityHistory sessionEvents={sessionActivity} />
       ) : null}
 
       {activeTab === "preview" ? (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-400/20 bg-white/75 p-4">
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: "timeline", label: "Timeline" },
-                  { id: "memories", label: "Memories Gallery" },
-                  { id: "reasons", label: "Ten Reasons" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPreviewSection(item.id)}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium transition ${
-                    previewSection === item.id
-                      ? "bg-rose-500 text-cream-50"
-                      : "bg-cream-50 text-ink-700 hover:bg-blush-100"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
-              <input
-                type="checkbox"
-                checked={previewIncludeDrafts}
-                onChange={(e) => setPreviewIncludeDrafts(e.target.checked)}
-                className="h-4 w-4 accent-rose-500"
-              />
-              Include Drafts in Preview
-            </label>
-          </div>
-
-          {previewSection === "timeline" ? (
-            <RelationshipTimelineExperience items={previewTimeline} />
-          ) : null}
-          {previewSection === "memories" ? (
-            <MemoriesGalleryExperience items={previewMemories} />
-          ) : null}
-          {previewSection === "reasons" ? (
-            <TenReasonsExperience items={previewReasons} />
-          ) : null}
-        </div>
+        <OwnerPreviewStudio
+          storyContent={liveStoryContent}
+          initialTarget={previewTarget}
+        />
       ) : null}
     </main>
   </div>

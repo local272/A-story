@@ -1,0 +1,606 @@
+import {
+  BIRTHDAY_CAKE_CONTENT,
+  type BirthdayCakeContent,
+} from "@/lib/adventures/birthday-cake-data";
+import { OUR_CONSTELLATION_CONTENT } from "@/lib/adventures/constellation-data";
+import { LOVE_PUZZLE_CONTENT } from "@/lib/adventures/love-puzzle-data";
+import { OPEN_WHEN_LETTERS_CONTENT } from "@/lib/adventures/open-when-letters-data";
+import { PHOTO_PUZZLE_CONTENT } from "@/lib/adventures/photo-puzzle-data";
+import { SCRATCH_CARDS_CONTENT } from "@/lib/adventures/scratch-cards-data";
+import { SURPRISE_WHEEL_CONTENT } from "@/lib/adventures/surprise-wheel-data";
+import { TREASURE_HUNT_CONTENT } from "@/lib/adventures/treasure-hunt-data";
+import type {
+  LovePuzzleContent,
+  OpenWhenLettersContent,
+  OurConstellationContent,
+  PhotoPuzzleContent,
+  ScratchCardsContent,
+  SurpriseWheelContent,
+  TreasureHuntContent,
+  TreasureHuntIllustration,
+} from "@/lib/adventures/types";
+import { isValidStoryMediaPath } from "@/lib/media/storage-path";
+
+export const CMS_MANAGED_CHAPTER_SLUGS = [
+  "treasure-hunt",
+  "photo-puzzle",
+  "scratch-cards",
+  "wheel-of-wishes",
+  "our-constellation",
+  "personal-letter",
+  "open-when-letters",
+  "birthday-cake",
+] as const;
+
+export type CmsManagedChapterSlug = (typeof CMS_MANAGED_CHAPTER_SLUGS)[number];
+
+export interface ChapterContentMap {
+  "treasure-hunt": TreasureHuntContent;
+  "photo-puzzle": PhotoPuzzleContent;
+  "scratch-cards": ScratchCardsContent;
+  "wheel-of-wishes": SurpriseWheelContent;
+  "our-constellation": OurConstellationContent;
+  "personal-letter": LovePuzzleContent;
+  "open-when-letters": OpenWhenLettersContent;
+  "birthday-cake": BirthdayCakeContent;
+}
+
+export type AnyChapterPayload = ChapterContentMap[CmsManagedChapterSlug];
+
+export function isCmsManagedChapterSlug(
+  value: string,
+): value is CmsManagedChapterSlug {
+  return (CMS_MANAGED_CHAPTER_SLUGS as readonly string[]).includes(value);
+}
+
+export function getDefaultChapterContent<S extends CmsManagedChapterSlug>(
+  slug: S,
+): ChapterContentMap[S] {
+  const map: ChapterContentMap = {
+    "treasure-hunt": TREASURE_HUNT_CONTENT,
+    "photo-puzzle": PHOTO_PUZZLE_CONTENT,
+    "scratch-cards": SCRATCH_CARDS_CONTENT,
+    "wheel-of-wishes": SURPRISE_WHEEL_CONTENT,
+    "our-constellation": OUR_CONSTELLATION_CONTENT,
+    "personal-letter": LOVE_PUZZLE_CONTENT,
+    "open-when-letters": OPEN_WHEN_LETTERS_CONTENT,
+    "birthday-cake": BIRTHDAY_CAKE_CONTENT,
+  };
+  return structuredClone(map[slug]);
+}
+
+export const PLACEHOLDER_IMAGE_PATHS = new Set<string>([
+  "/flowers/flower-07.png",
+]);
+
+export function isPlaceholderImageSrc(src: string | null | undefined): boolean {
+  if (!src || !src.trim()) return true;
+  return PLACEHOLDER_IMAGE_PATHS.has(src.trim());
+}
+
+const SAFE_LOCAL_ASSET_PATTERN =
+  /^\/(?!\/)[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(jpg|jpeg|png|webp|gif)$/i;
+
+export function isValidPhotoPuzzleSrc(src: string): boolean {
+  const trimmed = src.trim();
+  if (!trimmed || trimmed !== src) return false;
+  if (
+    trimmed.includes("..") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("?") ||
+    trimmed.includes("#") ||
+    trimmed.includes("%") ||
+    trimmed.startsWith("//") ||
+    /^https?:/i.test(trimmed) ||
+    /^data:/i.test(trimmed) ||
+    /^javascript:/i.test(trimmed)
+  ) {
+    return false;
+  }
+  return SAFE_LOCAL_ASSET_PATTERN.test(trimmed) || isValidStoryMediaPath(trimmed);
+}
+
+export interface ChapterValidationResult<T = AnyChapterPayload> {
+  ok: boolean;
+  errors: string[];
+  data?: T;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function requireText(
+  record: Record<string, unknown>,
+  key: string,
+  label: string,
+  maxLength: number,
+  errors: string[],
+  fallback?: string,
+): string {
+  const raw = record[key];
+  const value = typeof raw === "string" ? raw.trim() : (fallback ?? "");
+  if (!value) {
+    errors.push(`${label} is required.`);
+  } else if (value.length > maxLength) {
+    errors.push(`${label} must be ${maxLength} characters or fewer.`);
+  }
+  return value;
+}
+
+function optionalText(
+  record: Record<string, unknown>,
+  key: string,
+  label: string,
+  maxLength: number,
+  errors: string[],
+  fallback = "",
+): string {
+  const raw = record[key];
+  const value = typeof raw === "string" ? raw.trim() : fallback;
+  if (value.length > maxLength) {
+    errors.push(`${label} must be ${maxLength} characters or fewer.`);
+  }
+  return value;
+}
+
+function requireUniqueId(
+  record: Record<string, unknown>,
+  label: string,
+  seen: Set<string>,
+  errors: string[],
+  fallbackId?: string,
+): string {
+  const raw = typeof record.id === "string" ? record.id.trim() : "";
+  const id = raw || fallbackId || "";
+  if (!id) {
+    errors.push(`${label} ID is required.`);
+    return "";
+  }
+  if (id.length > 80) {
+    errors.push(`${label} ID must be 80 characters or fewer.`);
+  }
+  if (seen.has(id)) {
+    errors.push(`Duplicate ID "${id}" found in ${label}. IDs must be unique.`);
+  } else {
+    seen.add(id);
+  }
+  return id;
+}
+
+const VALID_ILLUSTRATIONS = new Set<TreasureHuntIllustration>([
+  "flower",
+  "star",
+  "key",
+  "moon",
+  "heart",
+]);
+
+export function validateChapterPayload(
+  slug: CmsManagedChapterSlug,
+  rawPayload: unknown,
+): ChapterValidationResult {
+  const record = asRecord(rawPayload);
+  if (!record) {
+    return { ok: false, errors: ["Chapter content must be an object."] };
+  }
+
+  const errors: string[] = [];
+
+  switch (slug) {
+    case "treasure-hunt": {
+      const defaults = TREASURE_HUNT_CONTENT;
+      const rawClues = Array.isArray(record.clues) ? record.clues : [];
+      if (rawClues.length !== 5) {
+        errors.push("Treasure Hunt must contain exactly 5 clues.");
+      }
+      const seenIds = new Set<string>();
+      const clues = rawClues.map((entry, idx) => {
+        const c = asRecord(entry) ?? {};
+        const illustrationRaw =
+          typeof c.illustration === "string" ? c.illustration : "flower";
+        const illustration: TreasureHuntIllustration = VALID_ILLUSTRATIONS.has(
+          illustrationRaw as TreasureHuntIllustration,
+        )
+          ? (illustrationRaw as TreasureHuntIllustration)
+          : "flower";
+        const answers = Array.isArray(c.answers)
+          ? c.answers
+              .filter((a): a is string => typeof a === "string")
+              .map((a) => a.trim())
+              .filter(Boolean)
+          : [];
+        if (answers.length === 0) {
+          errors.push(`Clue ${idx + 1} needs at least one accepted answer.`);
+        }
+        return {
+          id: requireUniqueId(c, `Clue ${idx + 1}`, seenIds, errors),
+          label: requireText(c, "label", `Clue ${idx + 1} label`, 60, errors),
+          riddle: requireText(c, "riddle", `Clue ${idx + 1} riddle`, 500, errors),
+          hint: requireText(c, "hint", `Clue ${idx + 1} hint`, 300, errors),
+          answers: answers.slice(0, 12),
+          illustration,
+          isSample: Boolean(c.isSample),
+        };
+      });
+
+      const data: TreasureHuntContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 500, errors, defaults.intro),
+        invitation: optionalText(record, "invitation", "Invitation", 500, errors, defaults.invitation),
+        beginLabel: optionalText(record, "beginLabel", "Begin label", 60, errors, defaults.beginLabel),
+        instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        treasureEyebrow: optionalText(record, "treasureEyebrow", "Treasure eyebrow", 120, errors, defaults.treasureEyebrow),
+        treasureTitle: requireText(record, "treasureTitle", "Treasure title", 160, errors, defaults.treasureTitle),
+        treasureLine: requireText(record, "treasureLine", "Treasure message", 600, errors, defaults.treasureLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        clues,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "photo-puzzle": {
+      const defaults = PHOTO_PUZZLE_CONTENT;
+      const photoSrc = requireText(record, "photoSrc", "Photo source", 300, errors, defaults.photoSrc);
+      if (photoSrc && !isValidPhotoPuzzleSrc(photoSrc)) {
+        errors.push(
+          "Photo source must be a local image asset path (e.g. /images/photo.jpg) or a validated story-media object path (timeline/... or memories/...). External URLs and protocol-relative URLs are not allowed.",
+        );
+      }
+      const data: PhotoPuzzleContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
+        photoSrc,
+        photoAlt: requireText(record, "photoAlt", "Photo alt text", 200, errors, defaults.photoAlt),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 500, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "scratch-cards": {
+      const defaults = SCRATCH_CARDS_CONTENT;
+      const rawCards = Array.isArray(record.cards) ? record.cards : [];
+      if (rawCards.length < 3 || rawCards.length > 10) {
+        errors.push("Scratch Cards must contain 3 to 10 cards.");
+      }
+      const seenIds = new Set<string>();
+      const cards = rawCards.map((entry, idx) => {
+        const c = asRecord(entry) ?? {};
+        return {
+          id: requireUniqueId(c, `Card ${idx + 1}`, seenIds, errors),
+          message: requireText(c, "message", `Card ${idx + 1} message`, 300, errors),
+          isSample: Boolean(c.isSample),
+        };
+      });
+      const data: ScratchCardsContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 500, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        cards,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "wheel-of-wishes": {
+      const defaults = SURPRISE_WHEEL_CONTENT;
+      const rawSegments = Array.isArray(record.segments) ? record.segments : [];
+      if (rawSegments.length < 4 || rawSegments.length > 12) {
+        errors.push("Surprise Wheel must contain 4 to 12 segments.");
+      }
+      const seenIds = new Set<string>();
+      const segments = rawSegments.map((entry, idx) => {
+        const s = asRecord(entry) ?? {};
+        return {
+          id: requireUniqueId(s, `Segment ${idx + 1}`, seenIds, errors),
+          label: requireText(s, "label", `Segment ${idx + 1} label`, 40, errors),
+          title: requireText(s, "title", `Segment ${idx + 1} title`, 120, errors),
+          note: requireText(s, "note", `Segment ${idx + 1} note`, 300, errors),
+          isSample: Boolean(s.isSample),
+        };
+      });
+      const data: SurpriseWheelContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        spinLabel: optionalText(record, "spinLabel", "Spin label", 60, errors, defaults.spinLabel),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 500, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        segments,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "our-constellation": {
+      const defaults = OUR_CONSTELLATION_CONTENT;
+      const rawStars = Array.isArray(record.stars) ? record.stars : [];
+      if (rawStars.length !== defaults.stars.length) {
+        errors.push(`Our Constellation must contain exactly ${defaults.stars.length} stars.`);
+      }
+      const seenIds = new Set<string>();
+      const stars = defaults.stars.map((defaultStar, idx) => {
+        const s = asRecord(rawStars[idx]) ?? {};
+        return {
+          ...defaultStar,
+          id: requireUniqueId(s, `Star ${idx + 1}`, seenIds, errors, defaultStar.id),
+          label: requireText(s, "label", `Star ${idx + 1} label`, 60, errors, defaultStar.label),
+          message: requireText(s, "message", `Star ${idx + 1} message`, 300, errors),
+          isSample: Boolean(s.isSample),
+        };
+      });
+      const data: OurConstellationContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 500, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        stars,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "personal-letter": {
+      const defaults = LOVE_PUZZLE_CONTENT;
+      const data: LovePuzzleContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        startLabel: optionalText(record, "startLabel", "Start label", 60, errors, defaults.startLabel),
+        instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 600, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "open-when-letters": {
+      const defaults = OPEN_WHEN_LETTERS_CONTENT;
+      const rawEnvelopes = Array.isArray(record.envelopes) ? record.envelopes : [];
+      if (rawEnvelopes.length < 1 || rawEnvelopes.length > 10) {
+        errors.push("Open When Letters must contain 1 to 10 envelopes.");
+      }
+      const seenIds = new Set<string>();
+      const envelopes = rawEnvelopes.map((entry, idx) => {
+        const e = asRecord(entry) ?? {};
+        return {
+          id: requireUniqueId(e, `Envelope ${idx + 1}`, seenIds, errors),
+          theme: requireText(e, "theme", `Envelope ${idx + 1} theme`, 120, errors),
+          heading: requireText(e, "heading", `Envelope ${idx + 1} heading`, 160, errors),
+          body: requireText(e, "body", `Envelope ${idx + 1} letter body`, 5000, errors),
+          isSample: Boolean(e.isSample),
+        };
+      });
+      const data: OpenWhenLettersContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 500, errors, defaults.intro),
+        invitation: optionalText(record, "invitation", "Invitation", 500, errors, defaults.invitation),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        envelopes,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+
+    case "birthday-cake": {
+      const defaults = BIRTHDAY_CAKE_CONTENT;
+      const data: BirthdayCakeContent = {
+        ...defaults,
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        subtitle: requireText(record, "subtitle", "Subtitle", 200, errors, defaults.subtitle),
+        intro: requireText(record, "intro", "Intro", 500, errors, defaults.intro),
+        wishPrompt: requireText(record, "wishPrompt", "Wish prompt", 160, errors, defaults.wishPrompt),
+        wishEyebrow: optionalText(record, "wishEyebrow", "Wish eyebrow", 120, errors, defaults.wishEyebrow),
+        wishPlaceholder: optionalText(record, "wishPlaceholder", "Wish placeholder", 200, errors, defaults.wishPlaceholder),
+        wishSubmitLabel: optionalText(record, "wishSubmitLabel", "Wish submit label", 60, errors, defaults.wishSubmitLabel),
+        wishKeptLabel: optionalText(record, "wishKeptLabel", "Wish kept label", 80, errors, defaults.wishKeptLabel),
+        wishRevealPrefix: optionalText(record, "wishRevealPrefix", "Wish reveal prefix", 160, errors, defaults.wishRevealPrefix),
+        wishRevealSuffix: optionalText(record, "wishRevealSuffix", "Wish reveal suffix", 160, errors, defaults.wishRevealSuffix),
+        blowHint: optionalText(record, "blowHint", "Blow hint", 300, errors, defaults.blowHint),
+        candleEyebrow: optionalText(record, "candleEyebrow", "Candle eyebrow", 120, errors, defaults.candleEyebrow),
+        candleLine: optionalText(record, "candleLine", "Candle line", 400, errors, defaults.candleLine),
+        celebrationEyebrow: optionalText(record, "celebrationEyebrow", "Celebration eyebrow", 120, errors, defaults.celebrationEyebrow),
+        celebrationTitle: requireText(record, "celebrationTitle", "Celebration title", 160, errors, defaults.celebrationTitle),
+        celebrationSubtitle: requireText(record, "celebrationSubtitle", "Celebration subtitle", 240, errors, defaults.celebrationSubtitle),
+        celebrationLine: requireText(record, "celebrationLine", "Celebration message", 500, errors, defaults.celebrationLine),
+        finaleEyebrow: optionalText(record, "finaleEyebrow", "Finale eyebrow", 120, errors, defaults.finaleEyebrow),
+        finaleTitle: requireText(record, "finaleTitle", "Finale title", 160, errors, defaults.finaleTitle),
+        finaleLine: requireText(record, "finaleLine", "Finale message", 500, errors, defaults.finaleLine),
+        finaleSignature: optionalText(record, "finaleSignature", "Finale signature", 160, errors, defaults.finaleSignature),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
+        lovedOneName: optionalText(record, "lovedOneName", "Loved one name", 80, errors, defaults.lovedOneName),
+        isSampleContent: Boolean(record.isSampleContent),
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+  }
+}
+
+/**
+ * Layered server-side check against known static sample fixtures.
+ * Even if a client strips `isSampleContent` / `isSample` flags, exact matches
+ * to the shipped temporary sample content cannot be published.
+ *
+ * Limitation: This catches unchanged known sample fixtures, not arbitrary
+ * owner-authored placeholder prose like "TODO" or "test".
+ */
+export function findSampleFixtureMatches(
+  slug: CmsManagedChapterSlug,
+  data: AnyChapterPayload,
+): string[] {
+  const defaults = getDefaultChapterContent(slug);
+  const matches: string[] = [];
+
+  switch (slug) {
+    case "treasure-hunt": {
+      const d = data as TreasureHuntContent;
+      const def = defaults as TreasureHuntContent;
+      const defaultRiddles = new Set(def.clues.map((c) => c.riddle.trim()));
+      const matching = d.clues.filter((c) => defaultRiddles.has(c.riddle.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Treasure Hunt clue(s) still match the sample fixture riddles.`);
+      }
+      if (d.treasureLine.trim() === def.treasureLine.trim()) {
+        matches.push("Treasure final message still matches the sample fixture.");
+      }
+      break;
+    }
+    case "photo-puzzle": {
+      const d = data as PhotoPuzzleContent;
+      const def = defaults as PhotoPuzzleContent;
+      if (d.photoAlt.trim() === def.photoAlt.trim()) {
+        matches.push("Photo Puzzle alt text still matches the temporary placeholder fixture.");
+      }
+      break;
+    }
+    case "scratch-cards": {
+      const d = data as ScratchCardsContent;
+      const def = defaults as ScratchCardsContent;
+      const defaultMsgs = new Set(def.cards.map((c) => c.message.trim()));
+      const matching = d.cards.filter((c) => defaultMsgs.has(c.message.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Scratch Card(s) still match the sample fixture promises.`);
+      }
+      break;
+    }
+    case "wheel-of-wishes": {
+      const d = data as SurpriseWheelContent;
+      const def = defaults as SurpriseWheelContent;
+      const defaultNotes = new Set(def.segments.map((s) => s.note.trim()));
+      const matching = d.segments.filter((s) => defaultNotes.has(s.note.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Wheel segment(s) still match the sample fixture notes.`);
+      }
+      break;
+    }
+    case "our-constellation": {
+      const d = data as OurConstellationContent;
+      const def = defaults as OurConstellationContent;
+      const defaultMsgs = new Set(def.stars.map((s) => s.message.trim()));
+      const matching = d.stars.filter((s) => defaultMsgs.has(s.message.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Constellation star(s) still match the sample fixture messages.`);
+      }
+      break;
+    }
+    case "personal-letter": {
+      const d = data as LovePuzzleContent;
+      const def = defaults as LovePuzzleContent;
+      if (d.completedLine.trim() === def.completedLine.trim()) {
+        matches.push("Love Puzzle closing message still matches the sample fixture.");
+      }
+      break;
+    }
+    case "open-when-letters": {
+      const d = data as OpenWhenLettersContent;
+      const def = defaults as OpenWhenLettersContent;
+      const defaultBodies = new Set(def.envelopes.map((e) => e.body.trim()));
+      const matching = d.envelopes.filter((e) => defaultBodies.has(e.body.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Open When letter(s) still match the sample fixture bodies.`);
+      }
+      break;
+    }
+    case "birthday-cake": {
+      const d = data as BirthdayCakeContent;
+      const def = defaults as BirthdayCakeContent;
+      if (
+        d.finaleTitle.trim() === def.finaleTitle.trim() &&
+        d.finaleLine.trim() === def.finaleLine.trim()
+      ) {
+        matches.push("Birthday Cake finale copy still matches the sample fixture.");
+      }
+      break;
+    }
+  }
+
+  return matches;
+}
+
+/**
+ * Strict server-side publish gate. Never trusts only the client checkbox:
+ * inspects DB flag, payload `isSampleContent`, per-item `isSample` flags,
+ * exact sample fixture matches, and placeholder media references.
+ */
+export function validateChapterForPublish(
+  slug: CmsManagedChapterSlug,
+  rawPayload: unknown,
+  dbIsSampleFlag: boolean,
+): ChapterValidationResult {
+  const result = validateChapterPayload(slug, rawPayload);
+  const errors = [...result.errors];
+
+  if (dbIsSampleFlag || result.data?.isSampleContent) {
+    errors.push(
+      "Sample content cannot be published as final birthday content.",
+    );
+  }
+
+  if (result.data && typeof result.data === "object") {
+    const rec = result.data as unknown as Record<string, unknown>;
+    const collectionKeys = ["clues", "cards", "segments", "stars", "envelopes"] as const;
+    for (const key of collectionKeys) {
+      const list = rec[key];
+      if (!Array.isArray(list)) continue;
+      const sampleCount = list.filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          (item as Record<string, unknown>).isSample === true,
+      ).length;
+      if (sampleCount > 0) {
+        errors.push(
+          `${sampleCount} item(s) in "${key}" are still marked as sample content. Replace them before publishing.`,
+        );
+      }
+    }
+
+    errors.push(...findSampleFixtureMatches(slug, result.data));
+  }
+
+  if (slug === "photo-puzzle" && result.data) {
+    const pp = result.data as PhotoPuzzleContent;
+    if (isPlaceholderImageSrc(pp.photoSrc)) {
+      errors.push(
+        `Placeholder image "${pp.photoSrc}" cannot be published. Upload or select a real photo first.`,
+      );
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    data: result.data,
+  };
+}

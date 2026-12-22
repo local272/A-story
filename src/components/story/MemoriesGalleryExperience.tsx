@@ -233,15 +233,20 @@ export function MemoriesGalleryExperience({
 
   if (!hasPhotos) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-10">
-        <div className="flex h-56 w-44 items-center justify-center rounded-2xl border border-dashed border-rose-400/30 bg-white/70 p-4 shadow-[0_16px_36px_-22px_rgba(159,59,92,0.25)]">
-          <ImageIcon className="h-7 w-7 text-rose-400/70" aria-hidden="true" />
+      <div className="mx-auto my-auto flex w-full max-w-md flex-col items-center gap-6 rounded-[2rem] border border-rose-400/25 bg-gradient-to-b from-cream-50/95 via-blush-100/75 to-blush-200/55 p-8 text-center shadow-[0_24px_55px_-22px_rgba(159,59,92,0.2)] backdrop-blur-md">
+        <div className="relative flex h-44 w-36 -rotate-2 items-center justify-center rounded-2xl border border-rose-400/25 bg-cream-50/90 p-3 shadow-sm">
+          <div className="flex h-full w-full items-center justify-center rounded-xl border border-dashed border-rose-400/35 bg-blush-100/70">
+            <ImageIcon className="h-7 w-7 text-rose-400/80" aria-hidden="true" />
+          </div>
         </div>
         <div>
-          <p className="font-display text-2xl font-medium text-ink-900">
+          <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-rose-500">
+            kept in bloom
+          </p>
+          <p className="mt-1.5 font-display text-2xl font-medium text-ink-900">
             The room is ready.
           </p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-700">
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-700">
             The photographs will make it complete.
           </p>
         </div>
@@ -269,6 +274,24 @@ export function MemoriesGalleryExperience({
         }}
         className="mx-auto flex w-full max-w-5xl flex-col items-center"
       >
+        {/* Subtle 4-scene progression dots */}
+        <div
+          aria-label={`Scene ${scene} of 4`}
+          className="mb-2 flex items-center gap-2 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1.5"
+        >
+          {([1, 2, 3, 4] as const).map((step) => (
+            <span
+              key={step}
+              className={`h-2 rounded-full transition-all ${
+                step === scene
+                  ? "w-5 bg-rose-400"
+                  : step < scene
+                    ? "w-2 bg-rose-300/80"
+                    : "w-2 bg-blush-200"
+              }`}
+            />
+          ))}
+        </div>
         {scene === 1 ? (
           <div className="flex w-full flex-col items-center gap-8 py-8">
             <KeepsakeFrame item={displayItems[0]} />

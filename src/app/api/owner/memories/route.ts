@@ -1,7 +1,21 @@
 import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import {
+  isMediaPathInUse,
+  isMediaReservedForDeletion,
+} from "@/lib/media/path-usage";
+import {
+  STORY_MEDIA_PATH_ERROR,
+  isValidStoryMediaPath,
+} from "@/lib/media/storage-path";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const MAX_TITLE_LENGTH = 200;
+const MAX_CAPTION_LENGTH = 500;
+const MAX_DESCRIPTION_LENGTH = 4000;
+const MAX_DATE_LENGTH = 100;
 
 export async function POST(request: Request) {
   const owner = await requireOwnerApiUser();
@@ -31,12 +45,48 @@ export async function POST(request: Request) {
   const imagePath =
     typeof body?.imagePath === "string" ? body.imagePath.trim() : "";
   const sortOrder =
-    typeof body?.sortOrder === "number" ? Math.floor(body.sortOrder) : 0;
+    typeof body?.sortOrder === "number" && Number.isFinite(body.sortOrder)
+      ? Math.floor(body.sortOrder)
+      : 0;
   const isPublished = Boolean(body?.isPublished);
 
   if (!imagePath) {
     return NextResponse.json(
       { ok: false, error: "A photograph is required." },
+      { status: 400 },
+    );
+  }
+
+  if (!isValidStoryMediaPath(imagePath)) {
+    return NextResponse.json(
+      { ok: false, error: STORY_MEDIA_PATH_ERROR },
+      { status: 400 },
+    );
+  }
+
+  {
+    const reservation = await isMediaReservedForDeletion(admin, imagePath);
+    if (reservation.reserved) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: reservation.checkFailed
+            ? "Could not verify media deletion reservation state."
+            : "This image is currently reserved for deletion and cannot be attached.",
+        },
+        { status: reservation.checkFailed ? 503 : 409 },
+      );
+    }
+  }
+
+  if (
+    title.length > MAX_TITLE_LENGTH ||
+    caption.length > MAX_CAPTION_LENGTH ||
+    description.length > MAX_DESCRIPTION_LENGTH ||
+    memoryDate.length > MAX_DATE_LENGTH
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "One or more memory fields exceed the allowed length." },
       { status: 400 },
     );
   }
@@ -66,6 +116,16 @@ export async function POST(request: Request) {
     .from(STORY_MEDIA_BUCKET)
     .createSignedUrl(String(data.image_path), 3600);
 
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "create",
+    area: "memories",
+    entityType: "memory",
+    entityId: String(data.id),
+    summary: `Added memory "${String(data.title || data.caption || "Untitled")}"${isPublished ? " (published)" : " (draft)"}.`,
+  });
+
   return NextResponse.json({
     ok: true,
     item: {
@@ -78,6 +138,7 @@ export async function POST(request: Request) {
       imageUrl: signed?.signedUrl ?? null,
       sortOrder: Number(data.sort_order ?? 0),
       isPublished: Boolean(data.is_published),
+      updatedAt: data.updated_at ? String(data.updated_at) : null,
     },
   });
 }
@@ -106,40 +167,144 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: false, error: "Missing memory id." }, { status: 400 });
   }
 
+  const expectedUpdatedAt =
+    typeof body?.expectedUpdatedAt === "string" && body.expectedUpdatedAt.trim()
+      ? body.expectedUpdatedAt.trim()
+      : null;
+
+  if (!expectedUpdatedAt) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "expectedUpdatedAt is required to update a memory.",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(expectedUpdatedAt) ||
+    !Number.isFinite(Date.parse(expectedUpdatedAt))
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "Malformed expectedUpdatedAt timestamp." },
+      { status: 400 },
+    );
+  }
+
   const updates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
 
-  if (typeof body?.title === "string") updates.title = body.title.trim();
-  if (typeof body?.caption === "string") updates.caption = body.caption.trim();
-  if (typeof body?.description === "string")
-    updates.description = body.description.trim();
-  if (typeof body?.memoryDate === "string")
-    updates.memory_date = body.memoryDate.trim();
-  if (typeof body?.imagePath === "string" && body.imagePath.trim())
-    updates.image_path = body.imagePath.trim();
-  if (typeof body?.sortOrder === "number")
+  if (typeof body?.title === "string") {
+    const trimmed = body.title.trim();
+    if (trimmed.length > MAX_TITLE_LENGTH) {
+      return NextResponse.json(
+        { ok: false, error: "Memory title must be 200 characters or fewer." },
+        { status: 400 },
+      );
+    }
+    updates.title = trimmed;
+  }
+  if (typeof body?.caption === "string") {
+    const trimmed = body.caption.trim();
+    if (trimmed.length > MAX_CAPTION_LENGTH) {
+      return NextResponse.json(
+        { ok: false, error: "Memory caption must be 500 characters or fewer." },
+        { status: 400 },
+      );
+    }
+    updates.caption = trimmed;
+  }
+  if (typeof body?.description === "string") {
+    const trimmed = body.description.trim();
+    if (trimmed.length > MAX_DESCRIPTION_LENGTH) {
+      return NextResponse.json(
+        { ok: false, error: "Memory description must be 4,000 characters or fewer." },
+        { status: 400 },
+      );
+    }
+    updates.description = trimmed;
+  }
+  if (typeof body?.memoryDate === "string") {
+    const trimmed = body.memoryDate.trim();
+    if (trimmed.length > MAX_DATE_LENGTH) {
+      return NextResponse.json(
+        { ok: false, error: "Memory date must be 100 characters or fewer." },
+        { status: 400 },
+      );
+    }
+    updates.memory_date = trimmed;
+  }
+  if (typeof body?.imagePath === "string" && body.imagePath.trim()) {
+    const nextPath = body.imagePath.trim();
+    if (!isValidStoryMediaPath(nextPath)) {
+      return NextResponse.json(
+        { ok: false, error: STORY_MEDIA_PATH_ERROR },
+        { status: 400 },
+      );
+    }
+    updates.image_path = nextPath;
+  }
+  if (typeof body?.sortOrder === "number" && Number.isFinite(body.sortOrder)) {
     updates.sort_order = Math.floor(body.sortOrder);
-  if (typeof body?.isPublished === "boolean")
+  }
+  if (typeof body?.isPublished === "boolean") {
     updates.is_published = body.isPublished;
+  }
 
-  const { data, error } = await admin
-    .from("memories")
-    .update(updates)
-    .eq("id", id)
-    .select()
-    .single();
+  let query = admin.from("memories").update(updates).eq("id", id);
+  if (expectedUpdatedAt) {
+    query = query.eq("updated_at", expectedUpdatedAt);
+  }
 
-  if (error || !data) {
+  const { data, error } = await query.select().maybeSingle();
+
+  if (error) {
     return NextResponse.json(
       { ok: false, error: "Could not update memory." },
       { status: 500 },
     );
   }
 
+  if (!data) {
+    if (expectedUpdatedAt) {
+      const { data: exists } = await admin
+        .from("memories")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle();
+      if (exists) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "VERSION_CONFLICT",
+            error:
+              "This memory was updated in another tab. Reload to get the latest version.",
+          },
+          { status: 409 },
+        );
+      }
+    }
+    return NextResponse.json(
+      { ok: false, error: "Memory not found." },
+      { status: 404 },
+    );
+  }
+
   const { data: signed } = await admin.storage
     .from(STORY_MEDIA_BUCKET)
     .createSignedUrl(String(data.image_path), 3600);
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "update",
+    area: "memories",
+    entityType: "memory",
+    entityId: String(data.id),
+    summary: `Updated memory "${String(data.title || data.caption || "Untitled")}".`,
+  });
 
   return NextResponse.json({
     ok: true,
@@ -153,6 +318,7 @@ export async function PATCH(request: Request) {
       imageUrl: signed?.signedUrl ?? null,
       sortOrder: Number(data.sort_order ?? 0),
       isPublished: Boolean(data.is_published),
+      updatedAt: data.updated_at ? String(data.updated_at) : null,
     },
   });
 }
@@ -180,11 +346,25 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ ok: false, error: "Missing memory id." }, { status: 400 });
   }
 
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("memories")
-    .select("image_path")
+    .select("title, caption, image_path")
     .eq("id", id)
     .maybeSingle();
+
+  if (lookupError) {
+    return NextResponse.json(
+      { ok: false, error: "Could not verify memory before deletion." },
+      { status: 500 },
+    );
+  }
+
+  if (!existing) {
+    return NextResponse.json(
+      { ok: false, error: "Memory not found." },
+      { status: 404 },
+    );
+  }
 
   const { error } = await admin.from("memories").delete().eq("id", id);
   if (error) {
@@ -194,11 +374,60 @@ export async function DELETE(request: Request) {
     );
   }
 
-  if (existing?.image_path) {
-    await admin.storage
-      .from(STORY_MEDIA_BUCKET)
-      .remove([String(existing.image_path)]);
+  let imagePreserved = false;
+  let imageRemoved = false;
+
+  if (existing.image_path) {
+    const imagePath = String(existing.image_path);
+    const inUse = await isMediaPathInUse(admin, imagePath);
+    if (inUse) {
+      imagePreserved = true;
+    } else if (isValidStoryMediaPath(imagePath)) {
+      const { error: removeError } = await admin.storage
+        .from(STORY_MEDIA_BUCKET)
+        .remove([imagePath]);
+      if (removeError) {
+        await recordOwnerActivity(admin, {
+          ownerId: owner.id,
+          ownerEmail: owner.email,
+          action: "delete",
+          area: "memories",
+          entityType: "memory",
+          entityId: id,
+          summary: `Deleted memory "${String(existing.title || existing.caption || id)}" (storage cleanup failed).`,
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            deleted: true,
+            imagePreserved: false,
+            imageRemoved: false,
+            error:
+              "Memory was removed, but its unused image could not be deleted from storage.",
+          },
+          { status: 500 },
+        );
+      }
+      imageRemoved = true;
+    } else {
+      imagePreserved = true;
+    }
   }
 
-  return NextResponse.json({ ok: true });
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "delete",
+    area: "memories",
+    entityType: "memory",
+    entityId: id,
+    summary: `Deleted memory "${String(existing.title || existing.caption || id)}"${imagePreserved ? " (shared image preserved)" : ""}.`,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    deleted: true,
+    imagePreserved,
+    imageRemoved,
+  });
 }

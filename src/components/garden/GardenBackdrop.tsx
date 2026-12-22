@@ -3,10 +3,10 @@
 import { motion, useReducedMotion } from "framer-motion";
 
 const DESKTOP_S_PATH =
-  "M 260 110 C 420 140, 680 210, 760 315 C 800 375, 580 430, 480 465 C 320 520, 220 560, 220 595 C 220 650, 650 760, 760 850 C 800 905, 360 1020, 240 1110 C 190 1150, 650 1270, 760 1370 C 800 1425, 340 1530, 240 1610 C 200 1650, 620 1720, 760 1775";
+  "M 260 40 C 260 75, 260 95, 260 110 C 420 140, 680 210, 760 315 C 800 375, 580 430, 480 465 C 320 520, 220 560, 220 595 C 220 650, 650 760, 760 850 C 800 905, 360 1020, 240 1110 C 190 1150, 650 1270, 760 1370 C 800 1425, 340 1530, 240 1610 C 200 1650, 620 1720, 760 1775";
 
 const MOBILE_WINDING_PATH =
-  "M 110 70 C 110 150, 250 150, 250 230 C 250 310, 110 310, 110 390 C 110 470, 250 470, 250 550 C 250 630, 110 630, 110 710 C 110 790, 250 790, 250 870 C 250 950, 110 950, 110 1030 C 110 1110, 250 1110, 250 1190 C 250 1270, 110 1270, 110 1350 C 110 1430, 250 1430, 250 1510 C 250 1590, 180 1620, 180 1670";
+  "M 104 149 C 104 204.0, 260 204.0, 260 259 C 260 297.5, 100 297.5, 100 336 C 100 435.0, 260 435.0, 260 534 C 260 572.5, 100 572.5, 100 611 C 100 649.5, 260 649.5, 260 688 C 260 757.0, 100 757.0, 100 826 C 100 864.5, 260 864.5, 260 903 C 260 941.5, 100 941.5, 100 980 C 100 1079.0, 260 1079.0, 260 1178 C 260 1216.5, 100 1216.5, 100 1255 C 100 1293.5, 260 1293.5, 260 1332 C 260 1431.0, 100 1431.0, 100 1530 C 100 1568.5, 260 1568.5, 260 1607 C 260 1645.5, 180 1645.5, 180 1684";
 
 export function GardenBackdrop() {
   const prefersReduced = useReducedMotion();
@@ -56,10 +56,26 @@ export function GardenBackdrop() {
           strokeWidth="18"
           strokeLinecap="round"
         />
+      </svg>
 
+      {/* Thin dashed path layered above the soft ribbon and below landmarks */}
+      <svg
+        viewBox="0 0 1000 1850"
+        preserveAspectRatio="none"
+        className="absolute inset-0 hidden h-full w-full md:block"
+        style={{ zIndex: 5 }}
+        fill="none"
+      >
+        <defs>
+          <linearGradient id="gardenPathGradTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f3adc5" stopOpacity="0.9" />
+            <stop offset="50%" stopColor="#e07a9a" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#f0b996" stopOpacity="0.9" />
+          </linearGradient>
+        </defs>
         <motion.path
           d={DESKTOP_S_PATH}
-          stroke="url(#gardenPathGrad)"
+          stroke="url(#gardenPathGradTop)"
           strokeWidth="2.6"
           strokeLinecap="round"
           strokeDasharray="6 10"
@@ -87,9 +103,18 @@ export function GardenBackdrop() {
           strokeWidth="14"
           strokeLinecap="round"
         />
+      </svg>
+
+      <svg
+        viewBox="0 0 360 1740"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full md:hidden"
+        style={{ zIndex: 5 }}
+        fill="none"
+      >
         <motion.path
           d={MOBILE_WINDING_PATH}
-          stroke="rgba(224, 122, 154, 0.45)"
+          stroke="rgba(224, 122, 154, 0.75)"
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeDasharray="5 9"

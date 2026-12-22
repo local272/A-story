@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { CalendarHeart, Image as ImageIcon } from "lucide-react";
+import { CalendarHeart, Image as ImageIcon, Sparkles } from "lucide-react";
 import type { TimelineEventItem } from "@/lib/story/types";
 
 const CHAPTER_SLUG = "relationship-timeline";
@@ -174,6 +174,18 @@ export function RelationshipTimelineExperience({
             </motion.article>
           );
         })}
+      </div>
+
+      {/* End-of-stem romantic closing bloom */}
+      <div className="relative mt-10 flex justify-center">
+        <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-cream-50/95 px-5 py-2 text-xs font-medium text-rose-600 shadow-[0_10px_24px_-12px_rgba(159,59,92,0.25)]">
+          <Sparkles className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+          <span>
+            {lastPublishedIndex >= 0
+              ? "Every milestone saved — return to the garden for your next chapter"
+              : "More milestones will bloom here soon"}
+          </span>
+        </div>
       </div>
     </div>
   );

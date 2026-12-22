@@ -10,10 +10,6 @@ import type { GardenChapterNode, GardenManifest } from "@/lib/garden/types";
 export const CHAPTER_13_SLUG = "birthday-cake";
 export const TEN_REASONS_TOTAL = 10;
 
-/** Query form: /garden?specialSkip=13 */
-export const SPECIAL_SKIP_QUERY_KEY = "specialSkip";
-export const SPECIAL_SKIP_QUERY_VALUE = "13";
-
 const GUEST_PROGRESSION_STORAGE_KEY = "ascu:guest-progression:v1";
 
 let cachedGuestProgression: GuestProgressionState | null = null;
@@ -194,7 +190,6 @@ export function applyChapter13SpecialSkip(
 ): GuestProgressionState {
   const isChapter13Request =
     requestedChapter === CHAPTER_13_SLUG ||
-    requestedChapter === SPECIAL_SKIP_QUERY_VALUE ||
     requestedChapter === "chapter-13";
 
   if (!isChapter13Request || state.chapter13SpecialSkip) {
@@ -202,16 +197,6 @@ export function applyChapter13SpecialSkip(
   }
 
   return { ...state, chapter13SpecialSkip: true };
-}
-
-export function hasChapter13SpecialSkipRequest(search: string): boolean {
-  try {
-    const params = new URLSearchParams(search);
-    const value = params.get(SPECIAL_SKIP_QUERY_KEY);
-    return value === SPECIAL_SKIP_QUERY_VALUE || value === CHAPTER_13_SLUG;
-  } catch {
-    return false;
-  }
 }
 
 /**

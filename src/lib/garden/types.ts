@@ -19,7 +19,9 @@ export type ChapterDestinationSlug =
   | "virtual-gifts"
   | "birthday-cake"
   | "confetti-fireworks"
-  | "final-birthday-message";
+  | "final-birthday-message"
+  | "future-chapter"
+  | "will-you-marry-me";
 
 export type HiddenBloomAnimation =
   | "petal-twirl"

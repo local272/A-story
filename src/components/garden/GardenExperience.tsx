@@ -17,7 +17,7 @@ import { GardenChapterNode } from "@/components/garden/GardenChapterNode";
 import { GardenChapterShell } from "@/components/garden/GardenChapterShell";
 import { GardenFloatingHearts } from "@/components/garden/GardenFloatingHearts";
 import { GardenHiddenBloom } from "@/components/garden/GardenHiddenBloom";
-import { MysteryPreviews } from "@/components/progression/MysteryPreviews";
+
 import { APP_ROUTES } from "@/lib/auth/constants";
 import type {
   GardenChapterNode as ChapterNodeData,
@@ -30,7 +30,7 @@ import {
   completeChapter,
   getGuestProgressionSnapshot,
   getServerGuestProgressionSnapshot,
-  getVisibleChapters,
+  getUnlockedGuestChapters,
   recordViewedReason,
   saveGuestProgression,
   subscribeGuestProgression,
@@ -181,34 +181,42 @@ export function GardenExperience({
     [capabilityAvailable, guestProgression, role],
   );
 
-  const visibleChapters = useMemo(
-    () => getVisibleChapters(manifest, role, effectiveGuestProgression),
+  // All chapters render as landmarks along the path. Locked state is derived
+  // per chapter below; progression rules are unchanged.
+  const pathChapters = useMemo(
+    () => [...manifest.chapters].sort((a, b) => a.order - b.order),
+    [manifest.chapters],
+  );
+
+  const unlockedSlugs = useMemo(
+    () =>
+      role === "owner"
+        ? new Set(manifest.chapters.map((chapter) => chapter.slug))
+        : getUnlockedGuestChapters(manifest, effectiveGuestProgression),
     [effectiveGuestProgression, manifest, role],
   );
 
-  // Locked mystery previews: non-ready chapters (excluding the separate
-  // Chapter 13 birthday path) that are not currently visible. Grouped into
-  // rows of about four chapter numbers, lock icon + number only.
-  const mysteryPreviewGroups = useMemo(() => {
-    if (role !== "guest") return [] as number[][];
-    const visibleSlugs = new Set(visibleChapters.map((chapter) => chapter.slug));
-    const lockedNumbers = manifest.chapters
-      .filter(
-        (chapter) =>
-          chapter.slug !== CHAPTER_13_SLUG &&
-          chapter.contentStatus !== "ready" &&
-          !visibleSlugs.has(chapter.slug),
-      )
-      .map((chapter) => chapter.order)
-      .sort((a, b) => a - b);
+  const completedSlugs = useMemo(
+    () =>
+      role === "guest"
+        ? new Set(guestProgression.completedChapterSlugs)
+        : new Set<string>(),
+    [guestProgression.completedChapterSlugs, role],
+  );
 
-    const groups: number[][] = [];
-    const groupSize = 4;
-    for (let index = 0; index < lockedNumbers.length; index += groupSize) {
-      groups.push(lockedNumbers.slice(index, index + groupSize));
-    }
-    return groups;
-  }, [manifest.chapters, role, visibleChapters]);
+  // Highlight only the next genuinely unlocked, uncompleted sequential chapter.
+  // Chapter 13 special access is excluded from sequential progression.
+  const nextSequentialSlug = useMemo(() => {
+    if (role !== "guest") return null;
+    const nextChapter = pathChapters.find(
+      (chapter) =>
+        chapter.contentStatus === "ready" &&
+        chapter.slug !== CHAPTER_13_SLUG &&
+        unlockedSlugs.has(chapter.slug) &&
+        !completedSlugs.has(chapter.slug),
+    );
+    return nextChapter?.slug ?? null;
+  }, [completedSlugs, pathChapters, role, unlockedSlugs]);
 
   const handleChapterReturn = useCallback(
     () => {
@@ -253,8 +261,8 @@ export function GardenExperience({
   );
 
   const visibleGroupNames = useMemo(
-    () => new Set(visibleChapters.map((chapter) => chapter.group)),
-    [visibleChapters],
+    () => new Set(pathChapters.map((chapter) => chapter.group)),
+    [pathChapters],
   );
 
   return (
@@ -363,6 +371,14 @@ export function GardenExperience({
               <p className="mt-2 text-xs leading-relaxed text-ink-700/80 sm:text-sm">
                 {manifest.subtitle}
               </p>
+              {role === "guest" ? (
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-rose-400/20 bg-white/80 px-4 py-1.5 text-xs font-medium text-ink-700 shadow-xs">
+                  <span className="h-2 w-2 rounded-full bg-rose-400" aria-hidden="true" />
+                  <span>
+                    {completedSlugs.size} chapter{completedSlugs.size === 1 ? "" : "s"} bloomed along your path
+                  </span>
+                </div>
+              ) : null}
               {capabilityError ? (
                 <p
                   role="alert"
@@ -372,23 +388,6 @@ export function GardenExperience({
                 </p>
               ) : null}
             </div>
-
-            {/* Locked mystery previews: lock icon + number only */}
-            {role === "guest" && mysteryPreviewGroups.length > 0 ? (
-              <section
-                aria-label="Locked chapters"
-                className="mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-5 pb-4 sm:px-8"
-              >
-                {mysteryPreviewGroups.map((group, index) => (
-                  <MysteryPreviews
-                    key={`mystery-group-${index}`}
-                    enabled
-                    lockedChapterNumbers={group}
-                    ariaLabel={`Locked chapters ${group[0]} to ${group[group.length - 1]}`}
-                  />
-                ))}
-              </section>
-            ) : null}
 
             {/* Extended S-curve & winding garden canvas */}
             <div className="relative flex-1">
@@ -411,15 +410,15 @@ export function GardenExperience({
                       left: `${marker.desktopPos.xPct}%`,
                       top: `${marker.desktopPos.yPct}%`,
                     }}
-                    className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 text-center"
+                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 text-center"
                   >
-                    <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/75 px-4 py-1 font-display text-2xl font-medium text-rose-500/85 backdrop-blur-xs">
+                    <span className="inline-block rounded-full border border-rose-400/20 bg-cream-50/95 px-4 py-1 font-display text-2xl font-medium text-rose-500/90 shadow-[0_6px_18px_-10px_rgba(159,59,92,0.18)] backdrop-blur-sm">
                       {marker.group}
                     </span>
                   </div>
                 ))}
 
-                {visibleChapters.map((chapter, idx) => (
+                {pathChapters.map((chapter, idx) => (
                   <div
                     key={chapter.slug}
                     style={{
@@ -434,6 +433,15 @@ export function GardenExperience({
                       delayIndex={idx}
                       isPreview={
                         role === "owner" && chapter.contentStatus !== "ready"
+                      }
+                      locked={
+                        role === "guest" && !unlockedSlugs.has(chapter.slug)
+                      }
+                      completed={
+                        role === "guest" && completedSlugs.has(chapter.slug)
+                      }
+                      isCurrent={
+                        role === "guest" && nextSequentialSlug === chapter.slug
                       }
                     />
                   </div>
@@ -462,9 +470,9 @@ export function GardenExperience({
                 aria-label="Enchanted Garden Path"
                 className="relative z-10 mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-8 md:hidden"
               >
-                {visibleChapters.map((chapter, idx) => {
+                {pathChapters.map((chapter, idx) => {
                   const prevGroup =
-                    idx > 0 ? visibleChapters[idx - 1]?.group : null;
+                    idx > 0 ? pathChapters[idx - 1]?.group : null;
                   const showGroupLabel = chapter.group !== prevGroup;
 
                   const alignClass =
@@ -484,7 +492,7 @@ export function GardenExperience({
                     <div key={chapter.slug} className="flex flex-col gap-5">
                       {showGroupLabel ? (
                         <div className="pt-2 text-center">
-                          <span className="inline-block rounded-full border border-rose-400/15 bg-cream-50/80 px-4 py-1 font-display text-2xl font-medium text-rose-500/85">
+                          <span className="inline-block rounded-full border border-rose-400/20 bg-cream-50/95 px-4 py-1 font-display text-2xl font-medium text-rose-500/90 shadow-[0_6px_18px_-10px_rgba(159,59,92,0.18)] backdrop-blur-sm">
                             {chapter.group}
                           </span>
                         </div>
@@ -498,6 +506,16 @@ export function GardenExperience({
                           isPreview={
                             role === "owner" &&
                             chapter.contentStatus !== "ready"
+                          }
+                          locked={
+                            role === "guest" && !unlockedSlugs.has(chapter.slug)
+                          }
+                          completed={
+                            role === "guest" && completedSlugs.has(chapter.slug)
+                          }
+                          isCurrent={
+                            role === "guest" &&
+                            nextSequentialSlug === chapter.slug
                           }
                         />
                       </div>

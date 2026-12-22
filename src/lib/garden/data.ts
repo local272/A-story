@@ -40,7 +40,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "Our Photos",
         subtitle: "The photos we keep coming back to",
         flowerSrc: "/flowers/flower-03.png",
-        desktopPos: { xPct: 56, yPct: 11 },
+        desktopPos: { xPct: 56, yPct: 10 },
         mobileAlign: "right",
         placeholderNote:
           "[Placeholder — Your private photographs and captions will appear here.]",
@@ -174,7 +174,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "Little Gifts for You",
         subtitle: "Wrapped surprises for you",
         flowerSrc: "/flowers/flower-07.png",
-        desktopPos: { xPct: 46, yPct: 80 },
+        desktopPos: { xPct: 47, yPct: 82 },
         mobileAlign: "right",
         placeholderNote:
           "[Placeholder — Your virtual gift reveals will be placed here.]",
@@ -202,7 +202,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "Confetti & Fireworks",
         subtitle: "A little confetti for your birthday",
         flowerSrc: "/flowers/flower-01.png",
-        desktopPos: { xPct: 56, yPct: 92 },
+        desktopPos: { xPct: 56, yPct: 93 },
         mobileAlign: "right",
         placeholderNote:
           "[Placeholder — Interactive rose-petal confetti and fireworks scene.]",
@@ -219,6 +219,32 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         mobileAlign: "center",
         placeholderNote:
           "[Placeholder — Your emotional final birthday dedication will live here.]",
+      },
+      {
+        slug: "future-chapter",
+        contentStatus: "planned",
+        order: 16,
+        group: "Birthday Celebration",
+        title: "Something Special Waiting",
+        subtitle: "Saved for a chapter yet to come",
+        flowerSrc: "/flowers/flower-04.png",
+        desktopPos: { xPct: 48, yPct: 97 },
+        mobileAlign: "left",
+        placeholderNote:
+          "[Placeholder — Reserved for a future chapter.]",
+      },
+      {
+        slug: "will-you-marry-me",
+        contentStatus: "planned",
+        order: 17,
+        group: "Birthday Celebration",
+        title: "Will You Marry Me?",
+        subtitle: "One last question under the stars",
+        flowerSrc: "/flowers/flower-09.png",
+        desktopPos: { xPct: 24, yPct: 98 },
+        mobileAlign: "right",
+        placeholderNote:
+          "[Placeholder — Interactive proposal finale.]",
       },
     ],
     hiddenDiscoveries: [

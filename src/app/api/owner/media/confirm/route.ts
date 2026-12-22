@@ -12,6 +12,7 @@ import {
   photoExtensionFor,
 } from "@/lib/media/validate";
 import { verifyUploadToken } from "@/lib/media/upload-token";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -189,6 +190,16 @@ export async function POST(request: Request) {
   const { data: signed } = await admin.storage
     .from(STORY_MEDIA_BUCKET)
     .createSignedUrl(path, 3600);
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "create",
+    area: "media",
+    entityType: "storage_object",
+    entityId: path,
+    summary: `Confirmed uploaded photo "${path}".`,
+  });
 
   return NextResponse.json({
     ok: true,

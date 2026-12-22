@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const COLORS = [
-  "#f36b91",
-  "#ff9d9d",
-  "#f8b84e",
-  "#ef6caa",
-  "#e985bd",
-  "#ffcf70",
-  "#e85b76",
+  "#e07a9a",
+  "#f3adc5",
+  "#f0b996",
+  "#c45478",
+  "#fad0df",
+  "#fbe0cc",
+  "#9f3b5c",
 ];
 
 const LEAVES = Array.from({ length: 62 }, (_, i) => {
@@ -54,11 +54,11 @@ export default function BirthdayTreeExperience() {
   }, [run, reducedMotion]);
 
   return (
-    <section className="relative flex min-h-[75vh] flex-col items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-b from-[#fff8f5] via-[#fff0f5] to-[#fce4ec] px-4 py-12 text-center">
+    <section className="relative flex min-h-[75vh] flex-col items-center justify-center overflow-hidden rounded-3xl border border-rose-400/15 bg-gradient-to-b from-cream-50 via-blush-100/75 to-blush-200/70 px-4 py-12 text-center shadow-[0_24px_55px_-22px_rgba(159,59,92,0.14)]">
       <motion.h2
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-4 font-display text-3xl font-medium text-[#9f4265] sm:text-4xl"
+        className="mb-4 font-display text-3xl font-medium text-rose-600 sm:text-4xl"
       >
         A tree of love
       </motion.h2>
@@ -83,8 +83,8 @@ export default function BirthdayTreeExperience() {
             cy="110"
             rx="95"
             ry="90"
-            fill="#ff9bbd"
-            opacity="0.13"
+            fill="var(--blush-300)"
+            opacity="0.16"
             filter="url(#treeGlow)"
           />
 
@@ -92,7 +92,7 @@ export default function BirthdayTreeExperience() {
           <motion.path
             d="M160 270 C155 225 166 190 160 140"
             fill="none"
-            stroke="#a66b60"
+            stroke="var(--ink-700)"
             strokeWidth="8"
             strokeLinecap="round"
             initial={{ pathLength: 0 }}
@@ -114,7 +114,7 @@ export default function BirthdayTreeExperience() {
               key={i}
               d={path}
               fill="none"
-              stroke="#b67a72"
+              stroke="var(--ink-500)"
               strokeWidth="4"
               strokeLinecap="round"
               initial={{ pathLength: 0 }}
@@ -169,11 +169,11 @@ export default function BirthdayTreeExperience() {
         className="mt-3"
         aria-live="polite"
       >
-        <h3 className="font-display text-3xl font-medium text-[#b64d76]">
+        <h3 className="font-display text-3xl font-medium text-rose-500">
           Happy Birthday, My Love!
         </h3>
 
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-[#805467]">
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-ink-700">
           Just like this tree, my love for you keeps growing, blooming and
           becoming more beautiful every day.
         </p>
@@ -181,6 +181,7 @@ export default function BirthdayTreeExperience() {
 
       <div className="mt-7 flex gap-3">
         <button
+          type="button"
           onClick={() => {
             if (reducedMotion) {
               setShowMessage(true);
@@ -189,14 +190,15 @@ export default function BirthdayTreeExperience() {
               setRun((value) => value + 1);
             }
           }}
-          className="rounded-full border border-[#d98ba8] px-6 py-2 text-sm text-[#a4486d] transition hover:bg-white/70"
+          className="min-h-[44px] cursor-pointer rounded-full border border-rose-400/35 bg-cream-50/85 px-6 py-2.5 text-sm font-medium text-rose-600 transition hover:border-rose-400/60 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
         >
           Replay <span aria-hidden="true">↻</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setShowMessage(true)}
-          className="rounded-full bg-[#c75e85] px-6 py-2 text-sm text-white shadow-lg shadow-pink-300/40 transition hover:bg-[#ae456e]"
+          className="min-h-[44px] cursor-pointer rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-6 py-2.5 text-sm font-semibold text-cream-50 shadow-[0_12px_30px_-10px_rgba(196,84,120,0.42)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
         >
           Reveal message
         </button>

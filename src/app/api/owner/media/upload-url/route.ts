@@ -9,6 +9,7 @@ import {
   photoExtensionFor,
 } from "@/lib/media/validate";
 import { createUploadToken, isMediaFolder } from "@/lib/media/upload-token";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -102,6 +103,16 @@ export async function POST(request: Request) {
       { status: token.reason === "missing-secret" ? 503 : 500 },
     );
   }
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "create",
+    area: "media",
+    entityType: "upload_url",
+    entityId: objectPath,
+    summary: `Issued signed upload URL for "${objectPath}".`,
+  });
 
   return NextResponse.json({
     ok: true,

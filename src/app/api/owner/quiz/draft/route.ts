@@ -1,9 +1,57 @@
 import { NextResponse } from "next/server";
 
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { saveQuizDraft } from "@/lib/quiz/content";
+import {
+  getOwnerQuizContent,
+  getPublishedQuizContent,
+  listQuizVersions,
+  saveQuizDraft,
+} from "@/lib/quiz/content";
 import { validateQuizDraftSave } from "@/lib/quiz/validation";
+
+export async function GET() {
+  const owner = await requireOwnerApiUser();
+  if (!owner) {
+    return NextResponse.json(
+      { ok: false, error: "Unauthorized." },
+      { status: 401 },
+    );
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.json(
+      { ok: false, error: "Database is not configured." },
+      { status: 503 },
+    );
+  }
+
+  const [draftResult, publishedResult, versionsResult] = await Promise.all([
+    getOwnerQuizContent(),
+    getPublishedQuizContent(),
+    listQuizVersions(),
+  ]);
+
+  if (draftResult.error || !draftResult.draft) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: draftResult.error ?? "Unable to load the quiz draft.",
+      },
+      { status: 500 },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    draft: draftResult.draft,
+    published: publishedResult.content ?? null,
+    versions: versionsResult.versions,
+    hasPublishedVersion: versionsResult.hasPublishedVersion,
+  });
+}
 
 export async function PUT(request: Request) {
   const owner = await requireOwnerApiUser();
@@ -58,6 +106,16 @@ export async function PUT(request: Request) {
       { status },
     );
   }
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "save_draft",
+    area: "quiz",
+    entityType: "quiz_content",
+    entityId: result.quizContentId,
+    summary: `Saved quiz draft v${result.version} ("${validation.data.title}").`,
+  });
 
   return NextResponse.json({
     ok: true,

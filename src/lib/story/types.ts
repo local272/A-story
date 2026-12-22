@@ -1,4 +1,8 @@
 import type { QuizContent } from "@/lib/adventures/types";
+import type {
+  StaticChapterContentBundle,
+  StaticChapterMetaBundle,
+} from "@/lib/story/chapter-content";
 
 export interface TimelineEventItem {
   id: string;
@@ -9,6 +13,7 @@ export interface TimelineEventItem {
   imageUrl: string | null;
   sortOrder: number;
   isPublished: boolean;
+  updatedAt?: string | null;
   isPlaceholder?: boolean;
 }
 
@@ -22,6 +27,7 @@ export interface MemoryItem {
   imageUrl: string | null;
   sortOrder: number;
   isPublished: boolean;
+  updatedAt?: string | null;
   isPlaceholder?: boolean;
 }
 
@@ -31,6 +37,7 @@ export interface LoveReasonItem {
   title: string;
   message: string;
   isPublished: boolean;
+  updatedAt?: string | null;
   isPlaceholder?: boolean;
 }
 
@@ -40,4 +47,8 @@ export interface StoryContentBundle {
   reasons: LoveReasonItem[];
   quiz: QuizContent | null;
   quizError: string | null;
+  publishedQuiz?: QuizContent | null;
+  staticChapters?: StaticChapterContentBundle;
+  staticChapterDrafts?: StaticChapterContentBundle;
+  staticChapterMeta?: StaticChapterMetaBundle;
 }

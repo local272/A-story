@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publishQuiz } from "@/lib/quiz/content";
 import { validateQuizPublish } from "@/lib/quiz/validation";
@@ -60,6 +61,16 @@ export async function POST(request: Request) {
       { status },
     );
   }
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "publish",
+    area: "quiz",
+    entityType: "quiz_content",
+    entityId: result.publishedQuizContentId,
+    summary: `Published Story Quiz v${result.publishedVersion}.`,
+  });
 
   return NextResponse.json({
     ok: true,

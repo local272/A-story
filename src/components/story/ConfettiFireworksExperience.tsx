@@ -1,0 +1,158 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Sparkles } from "lucide-react";
+import {
+  CONFETTI_FIREWORKS_CONTENT,
+  type ConfettiFireworksContent,
+} from "@/lib/adventures/planned-chapters-data";
+
+interface BurstPoint {
+  id: number;
+  xPct: number;
+  yPct: number;
+}
+
+interface ConfettiFireworksExperienceProps {
+  content?: ConfettiFireworksContent;
+}
+
+const PETAL_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+const PETAL_COLORS = ["#e07a9a", "#f3adc5", "#f0b996", "#c45478", "#fad0df"];
+
+export function ConfettiFireworksExperience({
+  content = CONFETTI_FIREWORKS_CONTENT,
+}: ConfettiFireworksExperienceProps) {
+  const prefersReduced = useReducedMotion();
+  const nextId = useRef(1);
+  const [bursts, setBursts] = useState<BurstPoint[]>([
+    { id: 0, xPct: 50, yPct: 44 },
+  ]);
+  const [wishCount, setWishCount] = useState(1);
+
+  const spawnBurst = (xPct: number, yPct: number) => {
+    const id = nextId.current++;
+    setWishCount((prev) => prev + 1);
+    setBursts((prev) => [...prev.slice(-6), { id, xPct, yPct }]);
+  };
+
+  const handleSkyClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(15, Math.min(82, ((e.clientY - rect.top) / rect.height) * 100));
+    spawnBurst(xPct, yPct);
+  };
+
+  const handleLaunchButton = () => {
+    const offset = ((wishCount * 19) % 56) + 22;
+    const yOffset = ((wishCount * 13) % 36) + 24;
+    spawnBurst(offset, yOffset);
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6 py-2">
+      <div className="mx-auto max-w-xl text-center">
+        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-rose-500">
+          {content.eyebrow}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-700">
+          {content.intro}
+        </p>
+      </div>
+
+      {/* Interactive Twilight-Blush Celebration Sky */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={content.skyHint}
+        onClick={handleSkyClick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleLaunchButton();
+          }
+        }}
+        className="relative h-72 w-full cursor-pointer overflow-hidden rounded-[2rem] border border-rose-400/25 bg-[radial-gradient(circle_at_50%_20%,#fff7f4_0%,#fce6ee_52%,#f6d1dd_100%)] shadow-[0_24px_55px_-22px_rgba(159,59,92,0.22)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:h-84"
+      >
+        {/* Soft ambient horizon glow */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 left-1/2 h-40 w-80 -translate-x-1/2 rounded-full bg-warm-200/55 blur-3xl"
+        />
+
+        <AnimatePresence>
+          {bursts.map((burst) => (
+            <div
+              key={burst.id}
+              style={{ left: `${burst.xPct}%`, top: `${burst.yPct}%` }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+            >
+              <motion.span
+                initial={{ scale: 0.2, opacity: 0.85 }}
+                animate={
+                  prefersReduced
+                    ? { scale: 1, opacity: 0.45 }
+                    : { scale: 2.8, opacity: 0 }
+                }
+                transition={{ duration: prefersReduced ? 0.2 : 1.15, ease: "easeOut" }}
+                className="block h-12 w-12 rounded-full border border-rose-400/45 bg-blush-200/40"
+              />
+              {PETAL_ANGLES.map((angle, i) => {
+                const rad = (angle * Math.PI) / 180;
+                const dist = 46 + (i % 3) * 18;
+                const tx = Math.cos(rad) * dist;
+                const ty = Math.sin(rad) * dist;
+                const color = PETAL_COLORS[i % PETAL_COLORS.length];
+
+                return (
+                  <motion.span
+                    key={angle}
+                    initial={{ x: 0, y: 0, scale: 0.5, opacity: 0.95 }}
+                    animate={
+                      prefersReduced
+                        ? { x: tx * 0.45, y: ty * 0.45, scale: 1, opacity: 0.7 }
+                        : { x: tx, y: ty + 14, scale: 0.85, opacity: 0 }
+                    }
+                    transition={{
+                      duration: prefersReduced ? 0.2 : 1.25,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    style={{ backgroundColor: color }}
+                    className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </AnimatePresence>
+
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+          <span className="rounded-full border border-rose-400/20 bg-cream-50/90 px-4 py-1 text-[11px] font-medium text-rose-600 shadow-xs">
+            {content.skyHint}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col items-center gap-4 text-center">
+        <button
+          type="button"
+          onClick={handleLaunchButton}
+          className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+        >
+          <Sparkles className="h-4 w-4" />
+          {content.launchLabel} ({wishCount})
+        </button>
+
+        <div className="max-w-md pt-1">
+          <h2 className="font-display text-2xl font-medium text-ink-900">
+            {content.celebrationTitle}
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-700">
+            {content.celebrationLine}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

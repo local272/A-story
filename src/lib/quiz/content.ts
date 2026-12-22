@@ -53,6 +53,15 @@ export interface QuizRestoreResult {
   error: string | null;
 }
 
+export interface QuizVersionSummary {
+  id: string;
+  version: number;
+  status: "published" | "archived";
+  title: string;
+  isSampleContent: boolean;
+  publishedAt: string | null;
+}
+
 interface QuizContentRow {
   id: string;
   chapter_slug: string;
@@ -226,6 +235,7 @@ function mapRpcError(error: { code?: string; message?: string }): string {
     return "Quiz content failed validation.";
   }
 
+  console.error("[quiz] unexpected RPC failure", { code: error.code ?? "unknown" });
   return "Unable to complete the quiz operation right now.";
 }
 
@@ -500,6 +510,52 @@ export async function restoreQuizVersion(input: {
     ok: true,
     quizContentId: safeString(row.new_draft_quiz_content_id),
     version: safeNumber(row.new_draft_version),
+    error: null,
+  };
+}
+
+export async function listQuizVersions(): Promise<{
+  versions: QuizVersionSummary[];
+  hasPublishedVersion: boolean;
+  error: string | null;
+}> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return {
+      versions: [],
+      hasPublishedVersion: false,
+      error: "Database is not configured.",
+    };
+  }
+
+  const { data, error } = await admin
+    .from("quiz_content")
+    .select("id, version, status, title, is_sample_content, published_at")
+    .eq("chapter_slug", QUIZ_CHAPTER_SLUG)
+    .in("status", ["published", "archived"])
+    .order("version", { ascending: false })
+    .limit(20);
+
+  if (error) {
+    return {
+      versions: [],
+      hasPublishedVersion: false,
+      error: error.message,
+    };
+  }
+
+  const versions: QuizVersionSummary[] = (data ?? []).map((row) => ({
+    id: String(row.id),
+    version: Number(row.version),
+    status: row.status === "published" ? "published" : "archived",
+    title: String(row.title ?? ""),
+    isSampleContent: Boolean(row.is_sample_content),
+    publishedAt: row.published_at ? String(row.published_at) : null,
+  }));
+
+  return {
+    versions,
+    hasPublishedVersion: versions.some((item) => item.status === "published"),
     error: null,
   };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { restoreQuizVersion } from "@/lib/quiz/content";
 import { validateQuizRestore } from "@/lib/quiz/validation";
@@ -53,6 +54,16 @@ export async function POST(request: Request) {
       { status },
     );
   }
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "restore",
+    area: "quiz",
+    entityType: "quiz_content",
+    entityId: result.quizContentId,
+    summary: `Restored archived quiz version into draft v${result.version}.`,
+  });
 
   return NextResponse.json({
     ok: true,

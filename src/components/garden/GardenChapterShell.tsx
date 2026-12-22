@@ -5,7 +5,13 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Sparkles } from "lucide-react";
 
 import { GoldDivider } from "@/components/design-system/GoldDivider";
+import { ChapterPreparingState } from "@/components/garden/ChapterPreparingState";
 import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
+import { Chapter16Placeholder } from "@/components/story/Chapter16Placeholder";
+import { ConfettiFireworksExperience } from "@/components/story/ConfettiFireworksExperience";
+import { FinalBirthdayMessageExperience } from "@/components/story/FinalBirthdayMessageExperience";
+import { ProposalExperience } from "@/components/story/ProposalExperience";
+import { VirtualGiftsExperience } from "@/components/story/VirtualGiftsExperience";
 import Image from "next/image";
 
 import { LovePuzzleExperience } from "@/components/story/LovePuzzleExperience";
@@ -86,7 +92,23 @@ export function GardenChapterShell({
     chapter.slug === "personal-letter" ||
     chapter.slug === "open-when-letters" ||
     chapter.slug === "photo-puzzle" ||
-    chapter.slug === "scratch-cards";
+    chapter.slug === "scratch-cards" ||
+    chapter.slug === "virtual-gifts" ||
+    chapter.slug === "confetti-fireworks" ||
+    chapter.slug === "final-birthday-message" ||
+    chapter.slug === "future-chapter" ||
+    chapter.slug === "will-you-marry-me";
+
+  const photoPuzzleContent =
+    storyContent.staticChapters?.["photo-puzzle"] ?? PHOTO_PUZZLE_CONTENT;
+  const photoPuzzleReadyForGuest =
+    storyContent.staticChapterMeta?.["photo-puzzle"]?.state === "published" &&
+    !photoPuzzleContent.isSampleContent;
+  const scratchCardsContent =
+    storyContent.staticChapters?.["scratch-cards"] ?? SCRATCH_CARDS_CONTENT;
+  const scratchCardsReadyForGuest =
+    storyContent.staticChapterMeta?.["scratch-cards"]?.state === "published" &&
+    !scratchCardsContent.isSampleContent;
 
   return (
     <motion.section
@@ -100,7 +122,7 @@ export function GardenChapterShell({
       }}
       aria-label={chapter.title}
       className={`relative z-20 flex min-h-dvh flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 ${
-        isConstellation ? "bg-[#0e0818] text-cream-50" : ""
+        isConstellation ? "bg-[#1b0e15] text-cream-50" : ""
       } ${isLovePuzzle ? "bg-[radial-gradient(circle_at_50%_0%,#ffe9ef_0%,#fbd8e0_46%,#f7c8d3_100%)]" : ""} ${
         isTreasureHunt
           ? "bg-[radial-gradient(circle_at_50%_0%,#fdf4e4_0%,#fbe8d6_46%,#f7d8c8_100%)]"
@@ -134,42 +156,62 @@ export function GardenChapterShell({
       {isConstellation ? (
         <div className="flex w-full flex-1 flex-col">
           <OurConstellationExperience
-            content={OUR_CONSTELLATION_CONTENT}
+            content={
+              storyContent.staticChapters?.["our-constellation"] ??
+              OUR_CONSTELLATION_CONTENT
+            }
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         </div>
-              ) : isLovePuzzle ? (
-          <div className="flex w-full flex-1 flex-col">
-            <LovePuzzleExperience
-              content={LOVE_PUZZLE_CONTENT}
-              onCompleted={ownerPreview ? undefined : onChapterCompleted}
-            />
-          </div>
-        ) : isTreasureHunt ? (
+      ) : isLovePuzzle ? (
+        <div className="flex w-full flex-1 flex-col">
+          <LovePuzzleExperience
+            content={
+              storyContent.staticChapters?.["personal-letter"] ??
+              LOVE_PUZZLE_CONTENT
+            }
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          />
+        </div>
+      ) : isTreasureHunt ? (
         <div className="flex w-full flex-1 flex-col justify-center py-2 sm:py-4">
           <TreasureHuntExperience
-            content={TREASURE_HUNT_CONTENT}
+            content={
+              storyContent.staticChapters?.["treasure-hunt"] ??
+              TREASURE_HUNT_CONTENT
+            }
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         </div>
       ) : isPhotoPuzzle ? (
         <div className="flex w-full flex-1 flex-col">
-          <PhotoPuzzleExperience
-            content={PHOTO_PUZZLE_CONTENT}
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-          />
+          {ownerPreview || photoPuzzleReadyForGuest ? (
+            <PhotoPuzzleExperience
+              content={photoPuzzleContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="photo-puzzle" />
+          )}
         </div>
       ) : isScratchCards ? (
         <div className="flex w-full flex-1 flex-col">
-          <ScratchCardsExperience
-            content={SCRATCH_CARDS_CONTENT}
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-          />
+          {ownerPreview || scratchCardsReadyForGuest ? (
+            <ScratchCardsExperience
+              content={scratchCardsContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )}
         </div>
-              ) : isOpenWhenLetters ? (
+      ) : isOpenWhenLetters ? (
         <div className="flex w-full flex-1 flex-col">
           <OpenWhenLettersExperience
-            content={OPEN_WHEN_LETTERS_CONTENT}
+            content={
+              storyContent.staticChapters?.["open-when-letters"] ??
+              OPEN_WHEN_LETTERS_CONTENT
+            }
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         </div>
@@ -207,19 +249,20 @@ export function GardenChapterShell({
         ) : chapter.slug === "memories-gallery" ? (
           <MemoriesGalleryExperience
             items={storyContent.memories}
-            onCompleted={onChapterCompleted}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         ) : chapter.slug === "ten-reasons" ? (
           <TenReasonsExperience
             items={storyContent.reasons}
             viewedReasonNumbers={viewedReasonNumbers}
-            onReasonViewed={onReasonViewed}
-            onCompleted={onChapterCompleted}
+            onReasonViewed={ownerPreview ? undefined : onReasonViewed}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
             isChapterCompleted={isChapterCompleted}
           />
-                ) : chapter.slug === "birthday-cake" ? (
+        ) : chapter.slug === "birthday-cake" ? (
           <BirthdayCakeExperience
-            onCompleted={onChapterCompleted}
+            content={storyContent.staticChapters?.["birthday-cake"]}
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
             onReturn={onReturn}
             isChapterCompleted={isChapterCompleted}
             ownerPreview={ownerPreview}
@@ -242,9 +285,24 @@ export function GardenChapterShell({
           </>
         ) : chapter.slug === "wheel-of-wishes" ? (
           <SurpriseWheelExperience
-            content={SURPRISE_WHEEL_CONTENT}
+            content={
+              storyContent.staticChapters?.["wheel-of-wishes"] ??
+              SURPRISE_WHEEL_CONTENT
+            }
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
             isChapterCompleted={isChapterCompleted}
+          />
+        ) : chapter.slug === "virtual-gifts" ? (
+          <VirtualGiftsExperience />
+        ) : chapter.slug === "confetti-fireworks" ? (
+          <ConfettiFireworksExperience />
+        ) : chapter.slug === "final-birthday-message" ? (
+          <FinalBirthdayMessageExperience />
+        ) : chapter.slug === "future-chapter" ? (
+          <Chapter16Placeholder />
+        ) : chapter.slug === "will-you-marry-me" ? (
+          <ProposalExperience
+            onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         ) : !isPhase4Chapter ? (
           <div className="glass-panel-rose w-full max-w-xl rounded-3xl p-7 text-center">

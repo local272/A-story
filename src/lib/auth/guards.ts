@@ -45,6 +45,7 @@ export function isAuthorizedOwnerUser(user: {
 }
 
 export async function getVerifiedOwnerUser(): Promise<VerifiedOwner | null> {
+  await connection();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return null;

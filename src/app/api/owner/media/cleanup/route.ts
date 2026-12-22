@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
 import { isMediaPathInUse } from "@/lib/media/path-usage";
 import { verifyUploadToken } from "@/lib/media/upload-token";
+import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -62,6 +63,16 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+
+  await recordOwnerActivity(admin, {
+    ownerId: owner.id,
+    ownerEmail: owner.email,
+    action: "media_delete",
+    area: "media",
+    entityType: "storage_object",
+    entityId: path,
+    summary: `Cleaned up unconfirmed upload "${path}".`,
+  });
 
   return NextResponse.json({ ok: true });
 }
