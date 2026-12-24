@@ -45,7 +45,17 @@ export function TenReasonsExperience({
   const [localViewedNumbers, setLocalViewedNumbers] = useState<number[]>([]);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const burstCounter = useRef(0);
+  const burstTimersRef = useRef<number[]>([]);
   const completionSentRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of burstTimersRef.current) {
+        window.clearTimeout(timer);
+      }
+      burstTimersRef.current = [];
+    };
+  }, []);
 
   // Always present all 10 interactive love-note slots (1..10)
   const slots = useMemo(() => {
@@ -124,21 +134,30 @@ export function TenReasonsExperience({
 
       const id = ++burstCounter.current;
       setBursts((prev) => [...prev.slice(-4), { id, x: 50, y: 20 }]);
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setBursts((prev) => prev.filter((b) => b.id !== id));
       }, 900);
+      burstTimersRef.current.push(timer);
     },
     [onReasonViewed, openedNumbers, realReasonNumbers, viewedNumbers],
   );
 
   return (
     <div className="relative mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex justify-center">
+      <div className="relative flex justify-center">
+        {allReasonsViewed ? (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-x-6 -inset-y-2 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.65)_0%,rgba(251,224,204,0.35)_52%,transparent_75%)] ${
+              prefersReduced ? "opacity-80" : "node-bloom"
+            }`}
+          />
+        ) : null}
         <span
           aria-live="polite"
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-sm transition-colors ${
+          className={`relative inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-sm transition-colors duration-300 ${
             viewedNumbers.length === 10
-              ? "border-rose-400/45 bg-blush-100/95 text-rose-600"
+              ? "border-rose-400/50 bg-blush-100/95 text-rose-600 shadow-[0_8px_24px_-10px_rgba(196,84,120,0.4)]"
               : "border-rose-400/25 bg-white/85 text-rose-600"
           }`}
         >
@@ -172,10 +191,10 @@ export function TenReasonsExperience({
               }}
               whileHover={prefersReduced ? undefined : { y: -2 }}
               whileTap={{ scale: 0.98 }}
-              className={`min-h-[88px] cursor-pointer rounded-3xl border p-5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
+              className={`min-h-[88px] cursor-pointer rounded-3xl border p-5 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
                 isOpen
-                  ? "glass-panel-rose border-rose-400/40"
-                  : "glass-panel border-rose-400/20 hover:border-rose-400/40"
+                  ? "border-rose-400/45 bg-[linear-gradient(155deg,#fffdfb_0%,#fdeef3_100%)] shadow-[0_18px_36px_-18px_rgba(196,84,120,0.34)]"
+                  : "border-rose-400/20 bg-white/85 shadow-[0_10px_24px_-16px_rgba(159,59,92,0.2)] hover:border-rose-400/45 hover:bg-white/95"
               }`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -189,7 +208,11 @@ export function TenReasonsExperience({
                           : { rotate: 0, scale: 1 }
                     }
                     transition={{ type: "spring", stiffness: 240, damping: 16 }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-rose-400/20 bg-cream-50/90"
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border ${
+                      isOpen
+                        ? "border-rose-400/35 bg-blush-50"
+                        : "border-rose-400/20 bg-cream-50/90"
+                    }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -204,7 +227,7 @@ export function TenReasonsExperience({
                   </motion.div>
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
-                      Reason {String(reason.reasonNumber).padStart(2, "0")}
+                      Keepsake {String(reason.reasonNumber).padStart(2, "0")}
                     </p>
                     <h2 className="font-display text-xl font-medium text-ink-900">
                       {isOpen ? reason.title : "Touch to unfold"}
@@ -222,13 +245,16 @@ export function TenReasonsExperience({
               <AnimatePresence initial={false}>
                 {isOpen ? (
                   <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: prefersReduced ? 0.15 : 0.3 }}
+                    initial={{ opacity: 0, height: 0, y: prefersReduced ? 0 : -4 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={{ opacity: 0, height: 0, y: prefersReduced ? 0 : -2 }}
+                    transition={{
+                      duration: prefersReduced ? 0.15 : 0.34,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
                     className="overflow-hidden"
                   >
-                    <p className="mt-3.5 border-t border-rose-400/15 pt-3 text-sm leading-relaxed text-ink-700">
+                    <p className="mt-3.5 rounded-2xl border border-dashed border-rose-300/40 bg-white/70 px-3.5 py-3 text-sm leading-relaxed text-ink-700">
                       {reason.message}
                     </p>
                   </motion.div>

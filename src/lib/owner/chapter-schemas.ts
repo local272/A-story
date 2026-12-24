@@ -2,6 +2,12 @@ import {
   BIRTHDAY_CAKE_CONTENT,
   type BirthdayCakeContent,
 } from "@/lib/adventures/birthday-cake-data";
+import {
+  CONFETTI_FIREWORKS_CONTENT,
+  VIRTUAL_GIFTS_CONTENT,
+  type ConfettiFireworksContent,
+  type VirtualGiftsContent,
+} from "@/lib/adventures/planned-chapters-data";
 import { OUR_CONSTELLATION_CONTENT } from "@/lib/adventures/constellation-data";
 import { LOVE_PUZZLE_CONTENT } from "@/lib/adventures/love-puzzle-data";
 import { OPEN_WHEN_LETTERS_CONTENT } from "@/lib/adventures/open-when-letters-data";
@@ -29,7 +35,9 @@ export const CMS_MANAGED_CHAPTER_SLUGS = [
   "our-constellation",
   "personal-letter",
   "open-when-letters",
+  "virtual-gifts",
   "birthday-cake",
+  "confetti-fireworks",
 ] as const;
 
 export type CmsManagedChapterSlug = (typeof CMS_MANAGED_CHAPTER_SLUGS)[number];
@@ -42,7 +50,9 @@ export interface ChapterContentMap {
   "our-constellation": OurConstellationContent;
   "personal-letter": LovePuzzleContent;
   "open-when-letters": OpenWhenLettersContent;
+  "virtual-gifts": VirtualGiftsContent;
   "birthday-cake": BirthdayCakeContent;
+  "confetti-fireworks": ConfettiFireworksContent;
 }
 
 export type AnyChapterPayload = ChapterContentMap[CmsManagedChapterSlug];
@@ -64,7 +74,9 @@ export function getDefaultChapterContent<S extends CmsManagedChapterSlug>(
     "our-constellation": OUR_CONSTELLATION_CONTENT,
     "personal-letter": LOVE_PUZZLE_CONTENT,
     "open-when-letters": OPEN_WHEN_LETTERS_CONTENT,
+    "virtual-gifts": VIRTUAL_GIFTS_CONTENT,
     "birthday-cake": BIRTHDAY_CAKE_CONTENT,
+    "confetti-fireworks": CONFETTI_FIREWORKS_CONTENT,
   };
   return structuredClone(map[slug]);
 }
@@ -444,6 +456,70 @@ export function validateChapterPayload(
       };
       return { ok: errors.length === 0, errors, data };
     }
+    case "virtual-gifts": {
+      const defaults = getDefaultChapterContent("virtual-gifts");
+      const rawGifts = Array.isArray(record.gifts) ? record.gifts : [];
+      if (rawGifts.length < 1 || rawGifts.length > 6) {
+        errors.push("Virtual Gifts requires between 1 and 6 gifts.");
+      }
+      const gifts = rawGifts.map((entry, idx) => {
+        const g = asRecord(entry) ?? {};
+        const tone: "blush" | "peach" | "rose" =
+          g.tone === "blush" || g.tone === "peach" || g.tone === "rose"
+            ? g.tone
+            : "blush";
+        return {
+          id:
+            typeof g.id === "string" && g.id.trim()
+              ? g.id.trim()
+              : `gift-${idx + 1}`,
+          ribbonLabel: requireText(
+            g,
+            "ribbonLabel",
+            `Gift ${idx + 1} ribbon label`,
+            60,
+            errors,
+          ),
+          title: requireText(g, "title", `Gift ${idx + 1} title`, 120, errors),
+          message: requireText(
+            g,
+            "message",
+            `Gift ${idx + 1} message`,
+            600,
+            errors,
+          ),
+          tone,
+          isSample: Boolean(g.isSample),
+        };
+      });
+      const data: VirtualGiftsContent = {
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 100, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        instruction: optionalText(record, "instruction", "Instruction", 240, errors, defaults.instruction),
+        completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 100, errors, defaults.completedEyebrow),
+        completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
+        completedLine: requireText(record, "completedLine", "Completed message", 400, errors, defaults.completedLine),
+        replayLabel: optionalText(record, "replayLabel", "Replay label", 60, errors, defaults.replayLabel),
+        isSampleContent: Boolean(record.isSampleContent),
+        gifts,
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
+    case "confetti-fireworks": {
+      const defaults = getDefaultChapterContent("confetti-fireworks");
+      const data: ConfettiFireworksContent = {
+        eyebrow: optionalText(record, "eyebrow", "Eyebrow", 100, errors, defaults.eyebrow),
+        title: requireText(record, "title", "Title", 120, errors, defaults.title),
+        intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        launchLabel: requireText(record, "launchLabel", "Launch button label", 80, errors, defaults.launchLabel),
+        skyHint: optionalText(record, "skyHint", "Sky hint", 160, errors, defaults.skyHint),
+        celebrationTitle: requireText(record, "celebrationTitle", "Celebration title", 160, errors, defaults.celebrationTitle),
+        celebrationLine: requireText(record, "celebrationLine", "Celebration line", 400, errors, defaults.celebrationLine),
+        isSampleContent: Boolean(record.isSampleContent),
+      };
+      return { ok: errors.length === 0, errors, data };
+    }
   }
 }
 
@@ -540,6 +616,24 @@ export function findSampleFixtureMatches(
         d.finaleLine.trim() === def.finaleLine.trim()
       ) {
         matches.push("Birthday Cake finale copy still matches the sample fixture.");
+      }
+      break;
+    }
+    case "virtual-gifts": {
+      const d = data as VirtualGiftsContent;
+      const def = defaults as VirtualGiftsContent;
+      const defaultMsgs = new Set(def.gifts.map((g) => g.message.trim()));
+      const matching = d.gifts.filter((g) => defaultMsgs.has(g.message.trim())).length;
+      if (matching > 0) {
+        matches.push(`${matching} Virtual Gift(s) still match the sample fixture messages.`);
+      }
+      break;
+    }
+    case "confetti-fireworks": {
+      const d = data as ConfettiFireworksContent;
+      const def = defaults as ConfettiFireworksContent;
+      if (d.celebrationLine.trim() === def.celebrationLine.trim()) {
+        matches.push("Confetti & Fireworks celebration message still matches the sample fixture.");
       }
       break;
     }

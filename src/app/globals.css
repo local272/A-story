@@ -146,8 +146,116 @@ body {
   );
 }
 
+@media (max-width: 640px) {
+  .glass-panel {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.9),
+      rgba(255, 241, 235, 0.84)
+    );
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-panel-rose {
+    background: linear-gradient(
+      155deg,
+      rgba(255, 250, 248, 0.93),
+      rgba(253, 232, 239, 0.87)
+    );
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+  }
+}
+
+@keyframes romantic-ambient-drift {
+  0%,
+  100% {
+    opacity: 0.24;
+    transform: translate3d(0, -8px, 0) rotate(0deg);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translate3d(var(--drift-x, 12px), -30px, 0)
+      rotate(var(--drift-rot, 20deg));
+  }
+}
+
+@keyframes romantic-heart-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  35% {
+    opacity: var(--heart-peak, 0.5);
+  }
+  70% {
+    opacity: calc(var(--heart-peak, 0.5) * 0.75);
+    transform: translate3d(
+        calc(-50% + var(--heart-drift, 10px)),
+        calc(-50% + var(--heart-rise, -46px) * 0.55),
+        0
+      )
+      rotate(var(--heart-rot, 10deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--heart-drift, 10px) * 0.4),
+        calc(-50% + var(--heart-rise, -46px)),
+        0
+      )
+      rotate(calc(var(--heart-rot, 10deg) * -0.5));
+  }
+}
+
+@keyframes romantic-node-bloom {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.1);
+  }
+}
+
+.ambient-drift {
+  animation: romantic-ambient-drift var(--drift-duration, 11s) ease-in-out
+    var(--drift-delay, 0s) infinite;
+}
+
+.heart-rise {
+  animation: romantic-heart-rise var(--heart-duration, 13s) ease-in-out
+    var(--heart-delay, 0s) infinite;
+}
+
+.node-bloom {
+  animation: romantic-node-bloom 3.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .ambient-drift,
+  .heart-rise,
+  .node-bloom {
+    animation: none !important;
+  }
+
+  .ambient-drift {
+    opacity: 0.35;
+  }
+
+  .heart-rise {
+    opacity: 0.3;
+    transform: translate3d(-50%, -50%, 0);
+  }
+
+  .node-bloom {
+    opacity: 0.75;
   }
 }

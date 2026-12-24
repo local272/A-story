@@ -10,9 +10,6 @@ import {
   Check,
   Compass,
   Eye,
-  Heart,
-  HelpCircle,
-  History,
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
@@ -27,6 +24,7 @@ import { GlassCard } from "@/components/design-system/GlassCard";
 import { OwnerActivityHistory } from "@/components/owner/OwnerActivityHistory";
 import { OwnerChapterManager } from "@/components/owner/OwnerChapterManager";
 import { OwnerDashboardSummary } from "@/components/owner/OwnerDashboardSummary";
+import { OwnerDesignStudio } from "@/components/owner/OwnerDesignStudio";
 import {
   OwnerBirthdayReadiness,
   OwnerMediaLibrary,
@@ -61,6 +59,7 @@ import type {
 type StudioTab =
   | "dashboard"
   | "chapters"
+  | "design-studio"
   | "timeline"
   | "memories"
   | "reasons"
@@ -987,78 +986,76 @@ export function OwnerStudio({
     (r) => r.reasonNumber === selectedReasonNum,
   );
 
-  const navGroups: Array<{
+  type NavSectionId =
+    | "overview"
+    | "chapters-design"
+    | "content-studio"
+    | "media-library"
+    | "guest-birthday"
+    | "system-audit";
+
+  const activeSection: NavSectionId =
+    activeTab === "dashboard"
+      ? "overview"
+      : activeTab === "chapters" || activeTab === "design-studio"
+        ? "chapters-design"
+        : activeTab === "timeline" ||
+            activeTab === "memories" ||
+            activeTab === "reasons" ||
+            activeTab === "quiz" ||
+            activeTab === "static-chapter"
+          ? "content-studio"
+          : activeTab === "media-library"
+            ? "media-library"
+            : activeTab === "preview" || activeTab === "birthday-readiness"
+              ? "guest-birthday"
+              : "system-audit";
+
+  const primarySections: Array<{
+    id: NavSectionId;
     label: string;
-    items: Array<{
-      id: StudioTab;
-      label: string;
-      icon: typeof LayoutDashboard;
-    }>;
+    defaultTab: StudioTab;
+    icon: typeof LayoutDashboard;
   }> = [
-    {
-      label: "Overview",
-      items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { id: "chapters", label: "Chapter Management", icon: Layers },
-      ],
-    },
-    {
-      label: "Content CMS",
-      items: [
-        { id: "timeline", label: "Timeline", icon: CalendarHeart },
-        { id: "memories", label: "Memories Gallery", icon: ImageIcon },
-        { id: "reasons", label: "Ten Reasons", icon: Heart },
-        { id: "quiz", label: "Chapter 4 Quiz", icon: HelpCircle },
-      ],
-    },
-    {
-      label: "Preview & Operations",
-      items: [
-        { id: "preview", label: "Preview Studio", icon: Eye },
-        { id: "media-library", label: "Media Library", icon: ImageIcon },
-        { id: "system-health", label: "System Health", icon: Activity },
-        { id: "birthday-readiness", label: "Birthday Readiness", icon: Check },
-        { id: "activity-history", label: "Activity History", icon: History },
-      ],
-    },
+    { id: "overview", label: "Overview", defaultTab: "dashboard", icon: LayoutDashboard },
+    { id: "chapters-design", label: "Chapters & Design", defaultTab: "chapters", icon: Layers },
+    { id: "content-studio", label: "Content Studio", defaultTab: "timeline", icon: CalendarHeart },
+    { id: "media-library", label: "Media Library", defaultTab: "media-library", icon: ImageIcon },
+    { id: "guest-birthday", label: "Guest & Birthday Preview", defaultTab: "preview", icon: Eye },
+    { id: "system-audit", label: "System & Audit", defaultTab: "system-health", icon: Activity },
   ];
 
+  const switchTab = (nextTab: StudioTab) => {
+    if (!canLeaveCurrentTab(nextTab)) return;
+    setActiveTab(nextTab);
+    setStatusMessage(null);
+    setNavOpen(false);
+  };
+
   const renderNavigation = () => (
-    <div className="space-y-5">
-      {navGroups.map((group) => (
-        <div key={group.label}>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500/80">
-            {group.label}
-          </p>
-          <div className="space-y-2">
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    const nextTab = item.id as StudioTab;
-                    if (!canLeaveCurrentTab(nextTab)) return;
-                    setActiveTab(nextTab);
-                    setStatusMessage(null);
-                    setNavOpen(false);
-                  }}
-                  className={`flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${
-                    active
-                      ? "border border-rose-400/50 bg-white text-rose-600 shadow-sm"
-                      : "border border-transparent bg-white/45 text-ink-700 hover:bg-white/80"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0 flex-1">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+    <div className="space-y-2">
+      <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500/80">
+        Control Centre
+      </p>
+      {primarySections.map((section) => {
+        const Icon = section.icon;
+        const active = activeSection === section.id;
+        return (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => switchTab(section.defaultTab)}
+            className={`flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 ${
+              active
+                ? "border border-rose-400/50 bg-white text-rose-600 shadow-sm"
+                : "border border-transparent bg-white/45 text-ink-700 hover:bg-white/80"
+            }`}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{section.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -1169,6 +1166,109 @@ export function OwnerStudio({
           </div>
         </aside>
         <main className="min-w-0 space-y-6">
+          {activeSection === "chapters-design" ? (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
+              {(
+                [
+                  { id: "chapters", label: "Chapter Manager" },
+                  { id: "design-studio", label: "Visual Design Studio" },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => switchTab(sub.id)}
+                  className={`min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeTab === sub.id
+                      ? "bg-rose-500 text-cream-50 shadow-sm"
+                      : "text-ink-700 hover:bg-blush-100/80"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {activeSection === "content-studio" ? (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
+              {(
+                [
+                  { id: "timeline", label: "Timeline" },
+                  { id: "memories", label: "Memories Gallery" },
+                  { id: "reasons", label: "Ten Reasons" },
+                  { id: "quiz", label: "Chapter 4 Quiz" },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => switchTab(sub.id)}
+                  className={`min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeTab === sub.id
+                      ? "bg-rose-500 text-cream-50 shadow-sm"
+                      : "text-ink-700 hover:bg-blush-100/80"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+              {activeTab === "static-chapter" && staticChapterSlug ? (
+                <span className="inline-flex min-h-[40px] items-center rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-cream-50">
+                  Chapter: {staticChapterSlug}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {activeSection === "guest-birthday" ? (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
+              {(
+                [
+                  { id: "preview", label: "Responsive & Guest Preview" },
+                  { id: "birthday-readiness", label: "Birthday Readiness" },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => switchTab(sub.id)}
+                  className={`min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeTab === sub.id
+                      ? "bg-rose-500 text-cream-50 shadow-sm"
+                      : "text-ink-700 hover:bg-blush-100/80"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {activeSection === "system-audit" ? (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
+              {(
+                [
+                  { id: "system-health", label: "System Health" },
+                  { id: "activity-history", label: "Activity History" },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => switchTab(sub.id)}
+                  className={`min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeTab === sub.id
+                      ? "bg-rose-500 text-cream-50 shadow-sm"
+                      : "text-ink-700 hover:bg-blush-100/80"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
       {activeTab === "dashboard" ? (
         <OwnerDashboardSummary
           timeline={timeline}
@@ -1226,6 +1326,7 @@ export function OwnerStudio({
       ) : null}
 
       {/* TAB 1: TIMELINE */}
+      {activeTab === "design-studio" ? <OwnerDesignStudio /> : null}
       {activeTab === "timeline" ? (
         <div className="grid gap-6 lg:grid-cols-5">
           <GlassCard variant="rose" className="p-6 lg:col-span-2">

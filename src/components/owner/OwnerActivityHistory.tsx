@@ -27,13 +27,25 @@ export function OwnerActivityHistory({
   const [error, setError] = useState<string | null>(null);
   const [area, setArea] = useState("all");
   const [action, setAction] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "failed">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [quizVersions, setQuizVersions] = useState<QuizVersionSummary[]>([]);
 
   const loadActivity = useCallback(
-    async (targetPage: number, targetArea: string, targetAction: string) => {
+    async (
+      targetPage: number,
+      targetArea: string,
+      targetAction: string,
+      targetStatus = statusFilter,
+      targetQuery = searchQuery,
+      targetFrom = dateFrom,
+      targetTo = dateTo,
+    ) => {
       setLoading(true);
       setError(null);
       try {
@@ -43,6 +55,10 @@ export function OwnerActivityHistory({
         });
         if (targetArea !== "all") params.set("area", targetArea);
         if (targetAction !== "all") params.set("action", targetAction);
+        if (targetStatus === "failed") params.set("status", "failed");
+        if (targetQuery.trim()) params.set("q", targetQuery.trim());
+        if (targetFrom) params.set("from", targetFrom);
+        if (targetTo) params.set("to", targetTo);
 
         const res = await fetch(`/api/owner/activity?${params.toString()}`);
         const data = (await res.json().catch(() => null)) as {
@@ -68,7 +84,7 @@ export function OwnerActivityHistory({
         setLoading(false);
       }
     },
-    [],
+    [dateFrom, dateTo, searchQuery, statusFilter],
   );
 
   useEffect(() => {
@@ -79,6 +95,10 @@ export function OwnerActivityHistory({
     });
     if (area !== "all") params.set("area", area);
     if (action !== "all") params.set("action", action);
+    if (statusFilter === "failed") params.set("status", "failed");
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
 
     fetch(`/api/owner/activity?${params.toString()}`)
       .then(async (res) => {
@@ -111,7 +131,7 @@ export function OwnerActivityHistory({
     return () => {
       active = false;
     };
-  }, [action, area, page]);
+  }, [action, area, dateFrom, dateTo, page, searchQuery, statusFilter]);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +184,18 @@ export function OwnerActivityHistory({
         </div>
 
         <div className="mt-4 flex flex-wrap gap-3">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setPage(1);
+              setSearchQuery(e.target.value);
+            }}
+            placeholder="Search summaries…"
+            aria-label="Search activity history"
+            className="min-w-[180px] flex-1 rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none"
+          />
+
           <select
             value={area}
             onChange={(e) => {
@@ -201,6 +233,40 @@ export function OwnerActivityHistory({
             <option value="restore">Restore</option>
             <option value="media_delete">Media Delete</option>
           </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setPage(1);
+              setStatusFilter(e.target.value === "failed" ? "failed" : "all");
+            }}
+            aria-label="Filter activity by outcome"
+            className="rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs font-medium text-ink-900"
+          >
+            <option value="all">All outcomes</option>
+            <option value="failed">Failed only</option>
+          </select>
+
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setPage(1);
+              setDateFrom(e.target.value);
+            }}
+            aria-label="Activity from date"
+            className="rounded-full border border-rose-400/25 bg-cream-50 px-3 py-2 text-xs text-ink-900"
+          />
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setPage(1);
+              setDateTo(e.target.value);
+            }}
+            aria-label="Activity to date"
+            className="rounded-full border border-rose-400/25 bg-cream-50 px-3 py-2 text-xs text-ink-900"
+          />
         </div>
 
         {migrationPending ? (

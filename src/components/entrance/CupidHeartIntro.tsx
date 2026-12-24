@@ -246,7 +246,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
 
   useEffect(() => {
     if (phase === "flight") {
-      const tImpact = window.setTimeout(() => setPhase("impact"), 460);
+      const tImpact = window.setTimeout(() => setPhase("impact"), 560);
       return () => window.clearTimeout(tImpact);
     }
     if (phase === "miss") {
@@ -257,7 +257,7 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
       return () => window.clearTimeout(tRetry);
     }
     if (phase === "impact") {
-      const tTree = window.setTimeout(() => setPhase("tree"), 900);
+      const tTree = window.setTimeout(() => setPhase("tree"), 1150);
       return () => window.clearTimeout(tTree);
     }
     if (phase === "tree") {
@@ -415,9 +415,13 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
           <motion.div
             key="intro-aim"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            animate={
+              phase === "impact" && !prefersReduced
+                ? { opacity: 1, scale: [1, 1.018, 1], y: [0, -3, 0] }
+                : { opacity: 1, scale: 1, y: 0 }
+            }
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: phase === "impact" ? 0.55 : 0.4 }}
             className="relative flex h-dvh w-full max-w-4xl flex-col items-center justify-center px-6"
           >
             <motion.p
@@ -432,18 +436,62 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
               a little something, for you
             </motion.p>
 
-            {/* Glowing Heart Target + Impact Ripple & Burst */}
+            {/* Glowing Heart Target + Impact Shockwave, Petal Burst & Warm Bloom */}
             <div className="relative mb-12 flex items-center justify-center">
               {phase === "impact" ? (
                 <>
-                  {/* Expanding rose-blush ripple */}
+                  {/* Warm rose-peach light bloom */}
                   <motion.span
                     aria-hidden="true"
-                    initial={{ scale: 0.4, opacity: 0.75 }}
-                    animate={{ scale: 9, opacity: 0 }}
-                    transition={{ duration: 0.85, ease: "easeOut" }}
-                    className="pointer-events-none absolute h-24 w-24 rounded-full bg-rose-400/35"
+                    initial={{ scale: 0.5, opacity: 0.85 }}
+                    animate={{ scale: 5.5, opacity: 0 }}
+                    transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
+                    className="pointer-events-none absolute h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.78)_0%,rgba(251,224,204,0.4)_52%,transparent_75%)]"
                   />
+                  {/* Expanding luminous shockwave ring */}
+                  <motion.span
+                    aria-hidden="true"
+                    initial={{ scale: 0.55, opacity: 0.8 }}
+                    animate={{ scale: 6.2, opacity: 0 }}
+                    transition={{ duration: 0.9, ease: "easeOut" }}
+                    className="pointer-events-none absolute h-24 w-24 rounded-full border-2 border-rose-400/55"
+                  />
+                  {/* Controlled rose-petal burst */}
+                  {[
+                    { id: "p1", x: -78, y: -56, rot: -42 },
+                    { id: "p2", x: 82, y: -48, rot: 38 },
+                    { id: "p3", x: -94, y: 24, rot: -65 },
+                    { id: "p4", x: 92, y: 30, rot: 58 },
+                    { id: "p5", x: -36, y: -88, rot: -18 },
+                    { id: "p6", x: 42, y: 76, rot: 28 },
+                  ].map((petal, idx) => (
+                    <motion.svg
+                      key={petal.id}
+                      width="14"
+                      height="18"
+                      viewBox="0 0 20 25"
+                      fill="none"
+                      initial={{ x: 0, y: 0, scale: 0.4, opacity: 0.95, rotate: 0 }}
+                      animate={{
+                        x: petal.x,
+                        y: petal.y,
+                        scale: 1,
+                        opacity: 0,
+                        rotate: petal.rot,
+                      }}
+                      transition={{
+                        duration: 0.95,
+                        delay: idx * 0.025,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="pointer-events-none absolute"
+                    >
+                      <path
+                        d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
+                        fill={idx % 2 === 0 ? "rgba(243, 173, 197, 0.85)" : "rgba(240, 185, 150, 0.8)"}
+                      />
+                    </motion.svg>
+                  ))}
                   {/* Heart burst particles */}
                   {IMPACT_BURST.map((b) => (
                     <motion.svg
@@ -453,8 +501,8 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                       viewBox="0 0 24 24"
                       fill={b.color}
                       initial={{ x: 0, y: 0, scale: 0.3, opacity: 1 }}
-                      animate={{ x: b.x, y: b.y, scale: 1.1, opacity: 0 }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
+                      animate={{ x: b.x, y: b.y, scale: 1.15, opacity: 0 }}
+                      transition={{ duration: 0.88, ease: "easeOut" }}
                       className="pointer-events-none absolute"
                     >
                       <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
@@ -467,9 +515,9 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 aria-hidden="true"
                 animate={
                   phase === "impact"
-                    ? { scale: [1.35, 0], opacity: 0 }
+                    ? { scale: [0.84, 1.48, 0], opacity: [1, 1, 0] }
                     : phase === "flight"
-                      ? { scale: [1, 1.24] }
+                      ? { scale: [1, 0.94, 1.1] }
                       : isDragging
                         ? { scale: 1 + tension * 0.16 }
                         : prefersReduced
@@ -478,10 +526,12 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 }
                 transition={
                   phase === "impact"
-                    ? { duration: 0.45, ease: "easeOut" }
-                    : isDragging
-                      ? { duration: 0.08 }
-                      : { duration: 2.5, repeat: Infinity, ease: "easeInOut" }
+                    ? { duration: 0.62, times: [0, 0.28, 1], ease: [0.22, 1, 0.36, 1] }
+                    : phase === "flight"
+                      ? { duration: 0.52, times: [0, 0.55, 1], ease: "easeInOut" }
+                      : isDragging
+                        ? { duration: 0.08 }
+                        : { duration: 2.5, repeat: Infinity, ease: "easeInOut" }
                 }
                 className="relative rounded-full p-3"
               >
@@ -595,8 +645,8 @@ export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
                 initial={{ x: shot.from.x, y: shot.from.y }}
                 animate={{ x: shot.to.x, y: shot.to.y }}
                 transition={{
-                  duration: shot.hit ? 0.42 : 0.6,
-                  ease: [0.22, 1, 0.36, 1],
+                  duration: shot.hit ? 0.54 : 0.6,
+                  ease: [0.16, 1, 0.3, 1],
                 }}
                 className="pointer-events-none fixed left-0 top-0 z-40"
               >

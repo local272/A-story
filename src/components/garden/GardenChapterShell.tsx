@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, type CSSProperties } from "react";
+import { MotionConfig, motion, useReducedMotion } from "framer-motion";
+import {
+  resolveChapterDesignPresentation,
+  type ChapterDesignMetadata,
+} from "@/lib/owner/design-tokens";
 import { ArrowLeft, Sparkles } from "lucide-react";
 
 import { GoldDivider } from "@/components/design-system/GoldDivider";
@@ -36,9 +40,85 @@ import { OPEN_WHEN_LETTERS_CONTENT } from "@/lib/adventures/open-when-letters-da
 import type { GardenChapterNode } from "@/lib/garden/types";
 import type { StoryContentBundle } from "@/lib/story/types";
 
+type HeaderVariant =
+  | "editorial"
+  | "gallery"
+  | "keepsake"
+  | "playful"
+  | "celebration"
+  | "default";
+
+interface ChapterShellTheme {
+  headerVariant?: HeaderVariant;
+  sectionBgClass?: string;
+}
+
+/**
+ * Subject-specific shell themes for eligible chapters.
+ * Protected chapters (13, 15, 16, 17) are intentionally omitted so they keep
+ * their exact default shell layout and styling.
+ */
+const CHAPTER_SHELL_THEMES: Record<string, ChapterShellTheme> = {
+  "relationship-timeline": {
+    headerVariant: "editorial",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_20%_0%,#fffaf6_0%,#fdf1f4_55%,#fae6ec_100%)]",
+  },
+  "memories-gallery": {
+    headerVariant: "gallery",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fffcfa_0%,#fdf3f6_55%,#f9e9ee_100%)]",
+  },
+  "ten-reasons": {
+    headerVariant: "keepsake",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_10%,#fff8fa_0%,#fdeef3_52%,#fadce6_100%)]",
+  },
+  "story-quiz": {
+    headerVariant: "playful",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_80%_0%,#fff9f3_0%,#fdecf0_52%,#fbdce6_100%)]",
+  },
+  "photo-puzzle": {
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fffaf6_0%,#fdeef3_52%,#f8dce6_100%)]",
+  },
+  "scratch-cards": {
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fff8f2_0%,#fdebe8_50%,#fad6e2_100%)]",
+  },
+  "wheel-of-wishes": {
+    headerVariant: "celebration",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#fdebf0_50%,#f9d8e4_100%)]",
+  },
+  "open-when-letters": {
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fff9f0_0%,#fcedee_52%,#f8dce4_100%)]",
+  },
+  "virtual-gifts": {
+    headerVariant: "keepsake",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fff8f5_0%,#fdecf1_52%,#fadce6_100%)]",
+  },
+  "confetti-fireworks": {
+    headerVariant: "celebration",
+    sectionBgClass:
+      "bg-[radial-gradient(circle_at_50%_0%,#fff9f5_0%,#fceaf0_48%,#f6d5e3_100%)]",
+  },
+};
+
+const PROTECTED_CHAPTER_SLUGS = new Set([
+  "birthday-cake",
+  "final-birthday-message",
+  "future-chapter",
+  "will-you-marry-me",
+]);
+
 interface GardenChapterShellProps {
   chapter: GardenChapterNode;
   storyContent: StoryContentBundle;
+  chapterDesign?: ChapterDesignMetadata;
   onReturn: () => void;
   onChapterCompleted?: (chapterSlug: string) => void;
   isChapterCompleted?: boolean;
@@ -50,6 +130,7 @@ interface GardenChapterShellProps {
 export function GardenChapterShell({
   chapter,
   storyContent,
+  chapterDesign,
   onReturn,
   onChapterCompleted,
   isChapterCompleted,
@@ -57,7 +138,17 @@ export function GardenChapterShell({
   viewedReasonNumbers,
   onReasonViewed,
 }: GardenChapterShellProps) {
-  const prefersReduced = useReducedMotion();
+  const systemPrefersReduced = useReducedMotion();
+  const isProtectedChapter = PROTECTED_CHAPTER_SLUGS.has(chapter.slug);
+  const chapterPresentation = useMemo(
+    () =>
+      resolveChapterDesignPresentation(
+        isProtectedChapter ? undefined : chapterDesign,
+      ),
+    [isProtectedChapter, chapterDesign],
+  );
+  const prefersReduced =
+    systemPrefersReduced || chapterPresentation.reducedMotion === true;
   const isConstellation = chapter.slug === "our-constellation";
   const isLovePuzzle = chapter.slug === "personal-letter";
   const isTreasureHunt = chapter.slug === "treasure-hunt";
@@ -66,6 +157,8 @@ export function GardenChapterShell({
   const isOpenWhenLetters = chapter.slug === "open-when-letters";
   const isBirthdayCake = chapter.slug === "birthday-cake";
   const isFullBleed = isLovePuzzle || isTreasureHunt;
+  const shellTheme = CHAPTER_SHELL_THEMES[chapter.slug];
+  const headerVariant: HeaderVariant = shellTheme?.headerVariant ?? "default";
   // The birthday header needs room for a long chapter label, so on phones the
   // return button stays compact and the label waits for a wider screen.
   const compactHeader = isFullBleed || isBirthdayCake;
@@ -110,7 +203,7 @@ export function GardenChapterShell({
     storyContent.staticChapterMeta?.["scratch-cards"]?.state === "published" &&
     !scratchCardsContent.isSampleContent;
 
-  return (
+  const sectionNode = (
     <motion.section
       key={chapter.slug}
       initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
@@ -121,29 +214,33 @@ export function GardenChapterShell({
         ease: [0.22, 1, 0.36, 1],
       }}
       aria-label={chapter.title}
+      style={
+        isProtectedChapter
+          ? undefined
+          : (chapterPresentation.styleVars as CSSProperties)
+      }
+      {...(isProtectedChapter ? {} : chapterPresentation.dataAttributes)}
       className={`relative z-20 flex min-h-dvh flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 ${
         isConstellation ? "bg-[#1b0e15] text-cream-50" : ""
       } ${isLovePuzzle ? "bg-[radial-gradient(circle_at_50%_0%,#ffe9ef_0%,#fbd8e0_46%,#f7c8d3_100%)]" : ""} ${
         isTreasureHunt
           ? "bg-[radial-gradient(circle_at_50%_0%,#fdf4e4_0%,#fbe8d6_46%,#f7d8c8_100%)]"
           : ""
-      }`}
+      } ${shellTheme?.sectionBgClass ?? ""}`}
     >
       {/* Top return bar */}
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
         <button
           type="button"
           onClick={onReturn}
-          className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-400/30 bg-white/85 px-4 py-2.5 text-[13px] font-medium text-rose-600 shadow-[0_8px_22px_-10px_rgba(159,59,92,0.22)] transition hover:border-rose-400/60 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:min-h-[48px] sm:gap-2 sm:px-5 sm:text-sm ${
-            compactHeader ? "shrink-0" : ""
-          }`}
+          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-400/30 bg-white/85 px-4 py-2.5 text-[13px] font-medium text-rose-600 shadow-[0_8px_22px_-10px_rgba(159,59,92,0.22)] transition hover:border-rose-400/60 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:min-h-[48px] sm:gap-2 sm:px-5 sm:text-sm"
         >
           <ArrowLeft className="h-4 w-4" />
           Return to Garden
         </button>
 
         <span
-          className={`text-xs font-medium uppercase tracking-[0.22em] ${
+          className={`min-w-0 truncate text-right text-[11px] font-medium uppercase tracking-[0.18em] sm:text-xs sm:tracking-[0.22em] ${
             isConstellation ? "text-blush-200/80" : "text-rose-500/80"
           } ${
             compactHeader ? "hidden whitespace-nowrap sm:block" : ""
@@ -216,30 +313,154 @@ export function GardenChapterShell({
           />
         </div>
       ) : (
-        <div className="mx-auto my-auto flex w-full max-w-5xl flex-col items-center py-8 text-center">
-        <div className="relative mb-5 flex h-24 w-24 items-center justify-center rounded-full border border-rose-400/25 bg-white/85 shadow-[0_18px_40px_-14px_rgba(196,84,120,0.3)]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-2 rounded-full bg-blush-200/50 blur-lg"
-          />
-                    <Image
-            src={chapter.flowerSrc}
-            alt=""
-            width={68}
-            height={68}
-            loading="lazy"
-            className="relative h-16 w-16 select-none object-contain"
-          />
-        </div>
+        <div className="mx-auto my-auto flex w-full max-w-5xl flex-col items-center py-6 text-center sm:py-8">
+          {headerVariant === "editorial" ? (
+            <header className="mb-8 flex w-full max-w-4xl flex-col items-center gap-4 border-b border-rose-400/20 pb-6 sm:flex-row sm:items-end sm:justify-between sm:text-left">
+              <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-rose-400/25 bg-white/90 shadow-[0_12px_28px_-12px_rgba(196,84,120,0.28)]">
+                  <Image
+                    src={chapter.flowerSrc}
+                    alt=""
+                    width={48}
+                    height={48}
+                    loading="lazy"
+                    className="h-12 w-12 select-none object-contain"
+                  />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500">
+                    Chapter {String(chapter.order).padStart(2, "0")} · Chronicle
+                  </p>
+                  <h1 className="mt-0.5 font-display text-3xl font-medium text-ink-900 sm:text-5xl">
+                    {chapter.title}
+                  </h1>
+                </div>
+              </div>
+              <p className="font-script text-2xl text-rose-500 sm:text-3xl">
+                {chapter.subtitle}
+              </p>
+            </header>
+          ) : headerVariant === "gallery" ? (
+            <header className="mb-7 flex w-full max-w-4xl flex-col items-center">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-rose-400/20 bg-white/90 px-4 py-1.5 shadow-[0_8px_20px_-12px_rgba(159,59,92,0.22)]">
+                <Image
+                  src={chapter.flowerSrc}
+                  alt=""
+                  width={24}
+                  height={24}
+                  loading="lazy"
+                  className="h-5 w-5 select-none object-contain"
+                />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500">
+                  Private Exhibition · {String(chapter.order).padStart(2, "0")}
+                </span>
+              </div>
+              <h1 className="mt-3 font-display text-4xl font-medium text-ink-900 sm:text-5xl">
+                {chapter.title}
+              </h1>
+              <p className="mt-1 font-display text-lg italic text-ink-600 sm:text-xl">
+                {chapter.subtitle}
+              </p>
+              <div className="mt-4 h-px w-24 bg-gradient-to-r from-transparent via-rose-400/40 to-transparent" />
+            </header>
+          ) : headerVariant === "keepsake" ? (
+            <header className="mb-6 flex flex-col items-center">
+              <div className="relative mb-4 flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-rose-400/35 bg-white/90 p-1.5 shadow-[0_14px_32px_-14px_rgba(196,84,120,0.3)]">
+                <div className="flex h-full w-full items-center justify-center rounded-full border border-rose-300/40 bg-blush-50/70">
+                  <Image
+                    src={chapter.flowerSrc}
+                    alt=""
+                    width={52}
+                    height={52}
+                    loading="lazy"
+                    className="h-12 w-12 select-none object-contain"
+                  />
+                </div>
+              </div>
+              <p className="font-script text-3xl text-rose-500 sm:text-4xl">
+                {chapter.subtitle}
+              </p>
+              <h1 className="mt-0.5 font-display text-3xl font-medium text-ink-900 sm:text-5xl">
+                {chapter.title}
+              </h1>
+              <GoldDivider className="my-4" />
+            </header>
+          ) : headerVariant === "playful" ? (
+            <header className="mb-6 flex flex-col items-center">
+              <div className="mb-3 flex items-center gap-3">
+                <div className="flex h-14 w-14 -rotate-3 items-center justify-center rounded-2xl border border-rose-400/30 bg-white/95 shadow-[0_12px_26px_-12px_rgba(196,84,120,0.32)]">
+                  <Image
+                    src={chapter.flowerSrc}
+                    alt=""
+                    width={44}
+                    height={44}
+                    loading="lazy"
+                    className="h-10 w-10 select-none object-contain"
+                  />
+                </div>
+                <span className="rounded-full border border-warm-300/50 bg-warm-50/90 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-600 shadow-xs">
+                  Mini Game · {String(chapter.order).padStart(2, "0")}
+                </span>
+              </div>
+              <h1 className="font-display text-3xl font-medium text-ink-900 sm:text-5xl">
+                {chapter.title}
+              </h1>
+              <p className="mt-1 font-display text-xl italic text-rose-500 sm:text-2xl">
+                {chapter.subtitle}
+              </p>
+            </header>
+          ) : headerVariant === "celebration" ? (
+            <header className="mb-6 flex flex-col items-center">
+              <div className="relative mb-4 flex h-20 w-20 items-center justify-center rounded-full border border-warm-300/45 bg-gradient-to-b from-white to-blush-50 shadow-[0_16px_36px_-12px_rgba(224,122,154,0.35)]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.45)_0%,transparent_70%)]"
+                />
+                <Image
+                  src={chapter.flowerSrc}
+                  alt=""
+                  width={54}
+                  height={54}
+                  loading="lazy"
+                  className="relative h-13 w-13 select-none object-contain"
+                />
+              </div>
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/25 bg-white/85 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
+                <Sparkles className="h-3 w-3" />
+                {chapter.subtitle}
+              </p>
+              <h1 className="mt-2 font-display text-3xl font-medium text-ink-900 sm:text-5xl">
+                {chapter.title}
+              </h1>
+              <GoldDivider className="my-4" />
+            </header>
+          ) : (
+            <>
+              <div className="relative mb-5 flex h-24 w-24 items-center justify-center rounded-full border border-rose-400/25 bg-white/85 shadow-[0_18px_40px_-14px_rgba(196,84,120,0.3)]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-2 rounded-full bg-blush-200/50 blur-lg"
+                />
+                <Image
+                  src={chapter.flowerSrc}
+                  alt=""
+                  width={68}
+                  height={68}
+                  loading="lazy"
+                  className="relative h-16 w-16 select-none object-contain"
+                />
+              </div>
 
-        <p className="font-display text-3xl font-medium text-rose-500 sm:text-4xl">
-          {chapter.subtitle}
-        </p>
-        <h1 className="mt-1 font-display text-4xl font-medium text-ink-900 sm:text-5xl">
-          {chapter.title}
-        </h1>
+              <p className="font-display text-3xl font-medium text-rose-500 sm:text-4xl">
+                {chapter.subtitle}
+              </p>
+              <h1 className="mt-1 font-display text-4xl font-medium text-ink-900 sm:text-5xl">
+                {chapter.title}
+              </h1>
 
-        <GoldDivider className="my-5" />
+              <GoldDivider className="my-5" />
+            </>
+          )}
 
         {chapter.slug === "relationship-timeline" ? (
           <RelationshipTimelineExperience
@@ -293,9 +514,13 @@ export function GardenChapterShell({
             isChapterCompleted={isChapterCompleted}
           />
         ) : chapter.slug === "virtual-gifts" ? (
-          <VirtualGiftsExperience />
+          <VirtualGiftsExperience
+            content={storyContent.staticChapters?.["virtual-gifts"]}
+          />
         ) : chapter.slug === "confetti-fireworks" ? (
-          <ConfettiFireworksExperience />
+          <ConfettiFireworksExperience
+            content={storyContent.staticChapters?.["confetti-fireworks"]}
+          />
         ) : chapter.slug === "final-birthday-message" ? (
           <FinalBirthdayMessageExperience />
         ) : chapter.slug === "future-chapter" ? (
@@ -331,4 +556,10 @@ export function GardenChapterShell({
       </div>
     </motion.section>
   );
+
+  if (!isProtectedChapter && chapterPresentation.reducedMotion === true) {
+    return <MotionConfig reducedMotion="always">{sectionNode}</MotionConfig>;
+  }
+
+  return sectionNode;
 }

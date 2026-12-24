@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { isMediaPathInUse } from "@/lib/media/path-usage";
 import {
   MAX_PHOTO_BYTES,
@@ -56,10 +56,9 @@ async function discardUnconfirmed(admin: SupabaseClient, path: string) {
  * signature and the file extension before the photo is accepted.
  */
 export async function POST(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-confirm" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

@@ -109,10 +109,14 @@ export function VirtualGiftsExperience({
                   </div>
 
                   <div className="relative z-10 my-auto flex flex-col items-center py-4 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full border border-rose-400/30 bg-cream-50/95 text-rose-500 shadow-sm">
-                      <Gift className="h-6 w-6" />
+                    <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/35 bg-cream-50/95 text-rose-500 shadow-[0_10px_22px_-12px_rgba(196,84,120,0.35)]">
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-2 left-1/2 h-3 w-5 -translate-x-1/2 rounded-full border border-rose-400/40 bg-blush-100/90"
+                      />
+                      <Gift className="relative h-6 w-6" />
                     </div>
-                    <p className="mt-3 font-display text-lg font-medium text-ink-900">
+                    <p className="mt-3.5 font-display text-lg font-medium text-ink-900">
                       Tap to unwrap
                     </p>
                   </div>
@@ -133,7 +137,7 @@ export function VirtualGiftsExperience({
                     <Heart className="h-4 w-4 fill-rose-400 text-rose-400" />
                   </div>
 
-                  <div className="mt-4">
+                  <div className="mt-4 rounded-2xl border border-dashed border-rose-300/40 bg-white/75 p-3.5">
                     <h2 className="font-display text-xl font-medium text-ink-900">
                       {gift.title}
                     </h2>

@@ -1,23 +1,15 @@
 import type { GardenManifest } from "@/lib/garden/types";
+import { getChapterSettingsMap } from "@/lib/owner/design-settings";
 
 /**
- * Placeholder-only 15-landmark garden manifest.
- * Structured so Phase 4+ can load chapter metadata and discoveries
- * from Supabase without changing the garden navigation components.
+ * 17-landmark garden manifest.
+ * Code owns chapter order, group structure, contentStatus, and unlock rules.
+ * Safe display overrides (displayTitle, displaySubtitle, isVisible) load
+ * from `public.chapter_settings` when that migration is applied.
  */
 export async function getGardenManifest(): Promise<GardenManifest> {
-  return {
-    greetingEyebrow: "welcome, my love",
-    title: "Our Garden",
-    subtitle:
-      "Follow the path to the moments we've saved. Keep an eye out for hidden blooms along the way.",
-    groupMarkers: [
-      { group: "Our Story", desktopPos: { xPct: 50, yPct: 2 } },
-      { group: "Just for Fun", desktopPos: { xPct: 50, yPct: 21 } },
-      { group: "Love & Surprises", desktopPos: { xPct: 50, yPct: 63 } },
-      { group: "Birthday Celebration", desktopPos: { xPct: 50, yPct: 83 } },
-    ],
-    chapters: [
+  const { map: settingsMap } = await getChapterSettingsMap();
+  const baseChapters: GardenManifest["chapters"] = [
       // OUR STORY
       {
         slug: "relationship-timeline",
@@ -246,7 +238,38 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         placeholderNote:
           "[Placeholder — Interactive proposal finale.]",
       },
+    ];
+
+  const chapters = baseChapters
+    .map((chapter) => {
+      const override = settingsMap.get(chapter.slug);
+      if (!override) return chapter;
+      return {
+        ...chapter,
+        title: override.displayTitle ?? chapter.title,
+        subtitle: override.displaySubtitle ?? chapter.subtitle,
+      };
+    })
+    .filter((chapter) => {
+      const override = settingsMap.get(chapter.slug);
+      if (!override) return true;
+      // Ready sequential chapters remain visible to preserve progression integrity
+      // unless explicitly hidden; preview/planned chapters can be hidden safely.
+      return override.isVisible;
+    });
+
+  return {
+    greetingEyebrow: "welcome, my love",
+    title: "Our Garden",
+    subtitle:
+      "Follow the path to the moments we've saved. Keep an eye out for hidden blooms along the way.",
+    groupMarkers: [
+      { group: "Our Story", desktopPos: { xPct: 50, yPct: 2 } },
+      { group: "Just for Fun", desktopPos: { xPct: 28, yPct: 21 } },
+      { group: "Love & Surprises", desktopPos: { xPct: 66, yPct: 60 } },
+      { group: "Birthday Celebration", desktopPos: { xPct: 74, yPct: 85 } },
     ],
+    chapters,
     hiddenDiscoveries: [
       {
         id: "bloom-mint",

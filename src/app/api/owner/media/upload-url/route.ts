@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import {
   MAX_PHOTO_BYTES,
   PHOTO_SIZE_ERROR,
@@ -21,10 +21,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * and never comes from the browser. Overwrite is disabled.
  */
 export async function POST(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-upload-url" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

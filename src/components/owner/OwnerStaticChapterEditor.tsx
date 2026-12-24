@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Eye,
+  GitCompare,
   History,
   Plus,
   RotateCcw,
@@ -14,7 +15,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
+import { OwnerRevisionDiffModal } from "@/components/owner/OwnerRevisionDiffModal";
 import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
+import { ConfettiFireworksExperience } from "@/components/story/ConfettiFireworksExperience";
 import { LovePuzzleExperience } from "@/components/story/LovePuzzleExperience";
 import { OpenWhenLettersExperience } from "@/components/story/OpenWhenLettersExperience";
 import { OurConstellationExperience } from "@/components/story/OurConstellationExperience";
@@ -22,7 +25,12 @@ import { PhotoPuzzleExperience } from "@/components/story/PhotoPuzzleExperience"
 import { ScratchCardsExperience } from "@/components/story/ScratchCardsExperience";
 import { SurpriseWheelExperience } from "@/components/story/SurpriseWheelExperience";
 import { TreasureHuntExperience } from "@/components/story/TreasureHuntExperience";
+import { VirtualGiftsExperience } from "@/components/story/VirtualGiftsExperience";
 import type { BirthdayCakeContent } from "@/lib/adventures/birthday-cake-data";
+import type {
+  ConfettiFireworksContent,
+  VirtualGiftsContent,
+} from "@/lib/adventures/planned-chapters-data";
 import type {
   LovePuzzleContent,
   OpenWhenLettersContent,
@@ -101,6 +109,8 @@ export function OwnerStaticChapterEditor({
   const [draftVersion, setDraftVersion] = useState<number>(0);
   const [isSampleContent, setIsSampleContent] = useState<boolean>(true);
   const [hasPublishedVersion, setHasPublishedVersion] = useState<boolean>(false);
+  const [publishedPayload, setPublishedPayload] = useState<AnyChapterPayload | null>(null);
+  const [showDiff, setShowDiff] = useState<boolean>(false);
   const [migrationPending, setMigrationPending] = useState<boolean>(false);
   const [versions, setVersions] = useState<ChapterVersionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -128,6 +138,7 @@ export function OwnerStaticChapterEditor({
         ok?: boolean;
         migrationPending?: boolean;
         draft?: AnyChapterPayload;
+        published?: AnyChapterPayload | null;
         draftVersion?: number;
         isSampleContent?: boolean;
         hasPublishedVersion?: boolean;
@@ -142,6 +153,7 @@ export function OwnerStaticChapterEditor({
       setMigrationPending(Boolean(data.migrationPending));
       const nextDraft = data.draft ?? getDefaultChapterContent(slug);
       setPayload(nextDraft);
+      setPublishedPayload(data.published ?? null);
       setDraftVersion(data.draftVersion ?? 0);
       setIsSampleContent(Boolean(data.isSampleContent ?? true));
       setHasPublishedVersion(Boolean(data.hasPublishedVersion));
@@ -1262,6 +1274,234 @@ export function OwnerStaticChapterEditor({
           </div>
         );
       }
+      case "virtual-gifts": {
+        const d = payload as VirtualGiftsContent;
+        return (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Eyebrow">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.eyebrow}
+                  onChange={(e) => updatePayload({ ...d, eyebrow: e.target.value })}
+                />
+              </Field>
+              <Field label="Title">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.title}
+                  onChange={(e) => updatePayload({ ...d, title: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Intro">
+              <textarea
+                rows={2}
+                className={TEXTAREA_CLASS}
+                value={d.intro}
+                onChange={(e) => updatePayload({ ...d, intro: e.target.value })}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Completed Title">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.completedTitle}
+                  onChange={(e) =>
+                    updatePayload({ ...d, completedTitle: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Completed Message">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.completedLine}
+                  onChange={(e) =>
+                    updatePayload({ ...d, completedLine: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rose-500">
+                  Gift Boxes ({d.gifts.length}/6)
+                </p>
+                {d.gifts.length < 6 ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePayload({
+                        ...d,
+                        gifts: [
+                          ...d.gifts,
+                          {
+                            id: `gift-${Date.now()}`,
+                            ribbonLabel: "New Ribbon",
+                            title: "New Gift",
+                            message: "Write your gift note here.",
+                            tone: "blush",
+                            isSample: false,
+                          },
+                        ],
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-400/30 bg-white px-3 py-1 text-xs font-semibold text-rose-600"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Gift
+                  </button>
+                ) : null}
+              </div>
+              {d.gifts.map((gift, idx) => (
+                <div
+                  key={gift.id}
+                  className="space-y-2 rounded-2xl border border-rose-400/20 bg-cream-50/80 p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-rose-600">
+                      Gift {idx + 1}
+                    </span>
+                    {d.gifts.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePayload({
+                            ...d,
+                            gifts: d.gifts.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="cursor-pointer text-xs text-rose-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      value={gift.ribbonLabel}
+                      onChange={(e) => {
+                        const next = [...d.gifts];
+                        next[idx] = { ...gift, ribbonLabel: e.target.value, isSample: false };
+                        updatePayload({ ...d, gifts: next });
+                      }}
+                      placeholder="Ribbon label"
+                      className={INPUT_CLASS}
+                    />
+                    <input
+                      type="text"
+                      value={gift.title}
+                      onChange={(e) => {
+                        const next = [...d.gifts];
+                        next[idx] = { ...gift, title: e.target.value, isSample: false };
+                        updatePayload({ ...d, gifts: next });
+                      }}
+                      placeholder="Gift title"
+                      className={INPUT_CLASS}
+                    />
+                    <select
+                      value={gift.tone}
+                      onChange={(e) => {
+                        const next = [...d.gifts];
+                        next[idx] = {
+                          ...gift,
+                          tone: e.target.value as "blush" | "peach" | "rose",
+                          isSample: false,
+                        };
+                        updatePayload({ ...d, gifts: next });
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="blush">Blush</option>
+                      <option value="peach">Peach</option>
+                      <option value="rose">Rose</option>
+                    </select>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={gift.message}
+                    onChange={(e) => {
+                      const next = [...d.gifts];
+                      next[idx] = { ...gift, message: e.target.value, isSample: false };
+                      updatePayload({ ...d, gifts: next });
+                    }}
+                    placeholder="Gift message"
+                    className={TEXTAREA_CLASS}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      case "confetti-fireworks": {
+        const d = payload as ConfettiFireworksContent;
+        return (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Eyebrow">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.eyebrow}
+                  onChange={(e) => updatePayload({ ...d, eyebrow: e.target.value })}
+                />
+              </Field>
+              <Field label="Title">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.title}
+                  onChange={(e) => updatePayload({ ...d, title: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Intro">
+              <textarea
+                rows={2}
+                className={TEXTAREA_CLASS}
+                value={d.intro}
+                onChange={(e) => updatePayload({ ...d, intro: e.target.value })}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Launch Button Label">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.launchLabel}
+                  onChange={(e) => updatePayload({ ...d, launchLabel: e.target.value })}
+                />
+              </Field>
+              <Field label="Celebration Title">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.celebrationTitle}
+                  onChange={(e) =>
+                    updatePayload({ ...d, celebrationTitle: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            <Field label="Celebration Message">
+              <textarea
+                rows={2}
+                className={TEXTAREA_CLASS}
+                value={d.celebrationLine}
+                onChange={(e) =>
+                  updatePayload({ ...d, celebrationLine: e.target.value })
+                }
+              />
+            </Field>
+          </div>
+        );
+      }
     }
   };
 
@@ -1289,6 +1529,14 @@ export function OwnerStaticChapterEditor({
         return (
           <OpenWhenLettersExperience
             content={payload as OpenWhenLettersContent}
+          />
+        );
+      case "virtual-gifts":
+        return <VirtualGiftsExperience content={payload as VirtualGiftsContent} />;
+      case "confetti-fireworks":
+        return (
+          <ConfettiFireworksExperience
+            content={payload as ConfettiFireworksContent}
           />
         );
       case "birthday-cake":
@@ -1336,6 +1584,14 @@ export function OwnerStaticChapterEditor({
             >
               <Eye className="h-3.5 w-3.5" />
               {showPreview ? "Hide Preview" : "Preview Draft"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDiff(true)}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/30 bg-white px-4 py-2 text-xs font-semibold text-ink-800"
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              Compare Changes
             </button>
             <button
               type="button"
@@ -1398,6 +1654,14 @@ export function OwnerStaticChapterEditor({
           {renderPreview()}
         </GlassCard>
       ) : null}
+
+      <OwnerRevisionDiffModal
+        open={showDiff}
+        title={chapter?.title ?? slug}
+        published={publishedPayload}
+        draft={payload}
+        onClose={() => setShowDiff(false)}
+      />
 
       <GlassCard className="p-6">
         {loading ? (

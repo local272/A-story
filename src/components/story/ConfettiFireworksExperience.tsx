@@ -73,12 +73,28 @@ export function ConfettiFireworksExperience({
             handleLaunchButton();
           }
         }}
-        className="relative h-72 w-full cursor-pointer overflow-hidden rounded-[2rem] border border-rose-400/25 bg-[radial-gradient(circle_at_50%_20%,#fff7f4_0%,#fce6ee_52%,#f6d1dd_100%)] shadow-[0_24px_55px_-22px_rgba(159,59,92,0.22)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:h-84"
+        className="relative h-72 w-full cursor-pointer overflow-hidden rounded-[2rem] border border-rose-400/30 bg-[radial-gradient(circle_at_50%_20%,#fff8f5_0%,#fce7ef_50%,#f5cfe0_100%)] shadow-[0_24px_55px_-22px_rgba(159,59,92,0.24)] ring-1 ring-inset ring-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:h-84"
       >
-        {/* Soft ambient horizon glow */}
+        {/* Soft ambient horizon glow without heavy mobile blur */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 left-1/2 h-40 w-80 -translate-x-1/2 rounded-full bg-warm-200/55 blur-3xl"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-[radial-gradient(ellipse_at_50%_100%,rgba(240,185,150,0.45)_0%,transparent_72%)]"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[18%] top-[22%] h-1.5 w-1.5 rounded-full bg-rose-400/45"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[22%] top-[28%] h-1.5 w-1.5 rounded-full bg-warm-300/65"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[32%] top-[16%] h-1 w-1 rounded-full bg-rose-500/35"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[35%] top-[18%] h-1 w-1 rounded-full bg-rose-400/40"
         />
 
         <AnimatePresence>

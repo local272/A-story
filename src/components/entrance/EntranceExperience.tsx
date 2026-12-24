@@ -212,7 +212,7 @@ export function EntranceExperience() {
               />
             </div>
 
-            {/* 6-dot passcode indicator */}
+            {/* 6-heart passcode indicators */}
             <motion.div
               aria-label={`${enteredDigits.length} of ${PASSCODE_LENGTH} digits entered`}
               animate={
@@ -228,14 +228,35 @@ export function EntranceExperience() {
                 return (
                   <motion.span
                     key={slot}
-                    animate={{ scale: filled ? 1.15 : 1 }}
-                    transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                    className={`h-3 w-3 rounded-full border transition-colors ${
+                    data-testid={`passcode-heart-${slot}`}
+                    data-filled={filled ? "true" : "false"}
+                    animate={
+                      prefersReduced
+                        ? { scale: 1 }
+                        : { scale: filled ? 1.14 : 1 }
+                    }
+                    transition={{ type: "spring", stiffness: 340, damping: 16 }}
+                    className={`inline-flex items-center justify-center transition-all duration-200 ${
                       filled
-                        ? "border-rose-400 bg-rose-400 shadow-[0_0_10px_rgba(224,122,154,0.45)]"
-                        : "border-rose-400/35 bg-white/75"
+                        ? "drop-shadow-[0_0_8px_rgba(224,122,154,0.55)]"
+                        : ""
                     }`}
-                  />
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      className="transition-colors duration-200"
+                    >
+                      <path
+                        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                        fill={filled ? "#e07a9a" : "rgba(255, 255, 255, 0.72)"}
+                        stroke={filled ? "#c45478" : "rgba(224, 122, 154, 0.55)"}
+                        strokeWidth="1.75"
+                      />
+                    </svg>
+                  </motion.span>
                 );
               })}
             </motion.div>
@@ -249,10 +270,17 @@ export function EntranceExperience() {
                   disabled={isVerifying}
                   onClick={() => handleDigitPress(digit)}
                   whileHover={
-                    prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+                    prefersReduced || isVerifying ? undefined : { scale: 1.05 }
                   }
-                  whileTap={isVerifying ? undefined : { scale: 0.92 }}
-                  className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/85 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+                  whileTap={
+                    isVerifying
+                      ? undefined
+                      : prefersReduced
+                        ? { scale: 0.96 }
+                        : { scale: 0.92, y: 1.5 }
+                  }
+                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/20 bg-white/88 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition-all duration-150 hover:border-rose-400/45 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(196,84,120,0.3)] active:shadow-[0_4px_12px_-4px_rgba(196,84,120,0.28)] disabled:opacity-60 sm:h-15 sm:w-15"
                 >
                   {digit}
                 </motion.button>
@@ -264,10 +292,17 @@ export function EntranceExperience() {
                 disabled={isVerifying}
                 onClick={() => handleDigitPress("0")}
                 whileHover={
-                  prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+                  prefersReduced || isVerifying ? undefined : { scale: 1.05 }
                 }
-                whileTap={isVerifying ? undefined : { scale: 0.92 }}
-                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/85 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+                whileTap={
+                  isVerifying
+                    ? undefined
+                    : prefersReduced
+                      ? { scale: 0.96 }
+                      : { scale: 0.92, y: 1.5 }
+                }
+                transition={{ duration: 0.14, ease: "easeOut" }}
+                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/20 bg-white/88 font-sans text-lg font-medium text-ink-900 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.16)] transition-all duration-150 hover:border-rose-400/45 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(196,84,120,0.3)] active:shadow-[0_4px_12px_-4px_rgba(196,84,120,0.28)] disabled:opacity-60 sm:h-15 sm:w-15"
               >
                 0
               </motion.button>
@@ -277,10 +312,17 @@ export function EntranceExperience() {
                 onClick={handleBackspace}
                 aria-label="Delete last digit"
                 whileHover={
-                  prefersReduced || isVerifying ? undefined : { scale: 1.06 }
+                  prefersReduced || isVerifying ? undefined : { scale: 1.05 }
                 }
-                whileTap={isVerifying ? undefined : { scale: 0.92 }}
-                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/15 bg-white/75 text-ink-700 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.12)] transition hover:border-rose-400/35 hover:bg-white disabled:opacity-60 sm:h-15 sm:w-15"
+                whileTap={
+                  isVerifying
+                    ? undefined
+                    : prefersReduced
+                      ? { scale: 0.96 }
+                      : { scale: 0.92, y: 1.5 }
+                }
+                transition={{ duration: 0.14, ease: "easeOut" }}
+                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-rose-400/20 bg-white/78 text-ink-700 shadow-[0_6px_18px_-6px_rgba(159,59,92,0.12)] transition-all duration-150 hover:border-rose-400/45 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(196,84,120,0.26)] active:shadow-[0_4px_12px_-4px_rgba(196,84,120,0.24)] disabled:opacity-60 sm:h-15 sm:w-15"
               >
                 <Delete className="h-4 w-4" />
               </motion.button>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import {
   extractMediaPathsFromPayload,
   isMediaPathInUse,
@@ -54,6 +55,7 @@ export async function GET(request: Request) {
     folderParam === "memories" || folderParam === "timeline" ? folderParam : "all";
   const usageFilter =
     filterParam === "used" || filterParam === "unused" ? filterParam : "all";
+  const searchQuery = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
   const [memoriesFilesRes, timelineFilesRes, timelineRowsRes, memoryRowsRes, chapterRowsRes] =
     await Promise.all([
@@ -197,8 +199,16 @@ export async function GET(request: Request) {
   const usedCount = totalCount - unusedCount;
 
   const filtered = rawEntries.filter((entry) => {
-    if (usageFilter === "used") return entry.usedBy.length > 0;
-    if (usageFilter === "unused") return entry.usedBy.length === 0;
+    if (usageFilter === "used" && entry.usedBy.length === 0) return false;
+    if (usageFilter === "unused" && entry.usedBy.length > 0) return false;
+    if (searchQuery) {
+      const inName = entry.name.toLowerCase().includes(searchQuery);
+      const inPath = entry.path.toLowerCase().includes(searchQuery);
+      const inRefs = entry.usedBy.some((u) =>
+        u.title.toLowerCase().includes(searchQuery),
+      );
+      if (!inName && !inPath && !inRefs) return false;
+    }
     return true;
   });
 
@@ -261,13 +271,9 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-delete" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

@@ -83,6 +83,19 @@ interface HealthResponse {
     ok: boolean;
     detail: string;
   };
+  brokenReferences?: {
+    checked: boolean;
+    totalReferenced: number;
+    brokenCount: number;
+    brokenPaths: string[];
+  };
+}
+
+function formatAspectRatio(w: number, h: number): string {
+  if (!w || !h) return "";
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const d = gcd(w, h);
+  return `${Math.round(w / d)}:${Math.round(h / d)}`;
 }
 
 export function OwnerMediaLibrary() {
@@ -92,8 +105,13 @@ export function OwnerMediaLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
+  const [replacingPath, setReplacingPath] = useState<string | null>(null);
+  const [dimensions, setDimensions] = useState<
+    Record<string, { w: number; h: number }>
+  >({});
   const [filter, setFilter] = useState<"all" | "unused" | "used">("all");
   const [folder, setFolder] = useState<"all" | "memories" | "timeline">("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -102,6 +120,7 @@ export function OwnerMediaLibrary() {
       targetPage: number,
       targetFilter: "all" | "unused" | "used",
       targetFolder: "all" | "memories" | "timeline",
+      targetQuery = searchQuery,
     ) => {
       setLoading(true);
       setError(null);
@@ -112,6 +131,7 @@ export function OwnerMediaLibrary() {
           filter: targetFilter,
           folder: targetFolder,
         });
+        if (targetQuery.trim()) params.set("q", targetQuery.trim());
         const res = await fetch(`/api/owner/media/library?${params.toString()}`);
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -136,7 +156,7 @@ export function OwnerMediaLibrary() {
         setLoading(false);
       }
     },
-    [],
+    [searchQuery],
   );
 
   useEffect(() => {
@@ -147,6 +167,7 @@ export function OwnerMediaLibrary() {
       filter,
       folder,
     });
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
     fetch(`/api/owner/media/library?${params.toString()}`)
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as {
@@ -178,7 +199,56 @@ export function OwnerMediaLibrary() {
     return () => {
       active = false;
     };
-  }, [filter, folder, page]);
+  }, [filter, folder, page, searchQuery]);
+
+  const handleReplace = async (asset: MediaAsset, file: File) => {
+    setReplacingPath(asset.path);
+    setError(null);
+    setStatus(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("folder", asset.folder);
+      const upRes = await fetch("/api/owner/media", {
+        method: "POST",
+        body: form,
+      });
+      const upData = (await upRes.json().catch(() => null)) as {
+        ok?: boolean;
+        path?: string;
+        error?: string;
+      } | null;
+      if (!upRes.ok || !upData?.ok || !upData.path) {
+        setError(upData?.error ?? "Replacement upload failed.");
+        return;
+      }
+
+      const swapRes = await fetch("/api/owner/media/replace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oldPath: asset.path, newPath: upData.path }),
+      });
+      const swapData = (await swapRes.json().catch(() => null)) as {
+        ok?: boolean;
+        updatedTimeline?: number;
+        updatedMemories?: number;
+        updatedChapters?: number;
+        error?: string;
+      } | null;
+      if (!swapRes.ok || !swapData?.ok) {
+        setError(swapData?.error ?? "Uploaded replacement, but reference swap failed.");
+        return;
+      }
+      setStatus(
+        `Replaced "${asset.name}" across ${swapData.updatedTimeline ?? 0} timeline, ${swapData.updatedMemories ?? 0} memories, and ${swapData.updatedChapters ?? 0} chapters.`,
+      );
+      await loadAssets(page, filter, folder, searchQuery);
+    } catch {
+      setError("Network error while replacing image.");
+    } finally {
+      setReplacingPath(null);
+    }
+  };
 
   const handleDelete = async (asset: MediaAsset) => {
     if (deletingPath || asset.usedBy.length > 0) return;
@@ -272,19 +342,32 @@ export function OwnerMediaLibrary() {
             ))}
           </div>
 
-          <select
-            value={folder}
-            onChange={(e) => {
-              setPage(1);
-              setFolder(e.target.value as "all" | "memories" | "timeline");
-            }}
-            aria-label="Filter media by folder"
-            className="rounded-full border border-rose-400/25 bg-cream-50 px-3.5 py-1.5 text-xs font-medium text-ink-900"
-          >
-            <option value="all">All folders</option>
-            <option value="memories">Memories</option>
-            <option value="timeline">Timeline</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setPage(1);
+                setSearchQuery(e.target.value);
+              }}
+              placeholder="Search filename or usage…"
+              aria-label="Search media library"
+              className="rounded-full border border-rose-400/25 bg-cream-50 px-3.5 py-1.5 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none"
+            />
+            <select
+              value={folder}
+              onChange={(e) => {
+                setPage(1);
+                setFolder(e.target.value as "all" | "memories" | "timeline");
+              }}
+              aria-label="Filter media by folder"
+              className="rounded-full border border-rose-400/25 bg-cream-50 px-3.5 py-1.5 text-xs font-medium text-ink-900"
+            >
+              <option value="all">All folders</option>
+              <option value="memories">Memories</option>
+              <option value="timeline">Timeline</option>
+            </select>
+          </div>
         </div>
 
         {summary && summary.signedUrlFailures > 0 ? (
@@ -346,6 +429,18 @@ export function OwnerMediaLibrary() {
                       <img
                         src={asset.signedUrl}
                         alt={asset.name}
+                        onLoad={(e) => {
+                          const img = e.currentTarget;
+                          if (img.naturalWidth && img.naturalHeight) {
+                            setDimensions((prev) => ({
+                              ...prev,
+                              [asset.path]: {
+                                w: img.naturalWidth,
+                                h: img.naturalHeight,
+                              },
+                            }));
+                          }
+                        }}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -368,6 +463,9 @@ export function OwnerMediaLibrary() {
                       {asset.sizeBytes
                         ? `${Math.round(asset.sizeBytes / 1024)} KB`
                         : "Size unknown"}
+                      {dimensions[asset.path]
+                        ? ` · ${dimensions[asset.path].w}×${dimensions[asset.path].h} (${formatAspectRatio(dimensions[asset.path].w, dimensions[asset.path].h)})`
+                        : ""}
                     </p>
                     {inUse ? (
                       <ul className="mt-1 space-y-0.5 text-[11px] text-ink-700">
@@ -385,19 +483,33 @@ export function OwnerMediaLibrary() {
                     )}
                   </div>
 
-                  <div className="mt-3 pt-2">
+                  <div className="mt-3 flex gap-2 pt-2">
+                    <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-full border border-rose-400/30 bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 transition hover:bg-cream-100">
+                      {replacingPath === asset.path ? "Replacing…" : "Replace"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        disabled={replacingPath === asset.path}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) void handleReplace(asset, file);
+                        }}
+                      />
+                    </label>
                     <button
                       type="button"
                       disabled={inUse || deletingPath === asset.path}
                       onClick={() => void handleDelete(asset)}
-                      className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-400/30 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-blush-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-400/30 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-blush-100 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       {inUse
-                        ? "In Use (Protected)"
+                        ? "Protected"
                         : deletingPath === asset.path
                           ? "Deleting…"
-                          : "Delete Unused"}
+                          : "Delete"}
                     </button>
                   </div>
                 </GlassCard>
@@ -559,6 +671,31 @@ export function OwnerSystemHealth() {
               <p className="mt-2 text-xs text-ink-500">
                 Signed URL probe: {health.mediaSampleCheck.detail}
               </p>
+            ) : null}
+            {health.brokenReferences ? (
+              <div className="mt-2 text-xs">
+                <p
+                  className={
+                    health.brokenReferences.brokenCount > 0
+                      ? "font-semibold text-rose-600"
+                      : "text-ink-600"
+                  }
+                >
+                  Reference scan:{" "}
+                  {health.brokenReferences.checked
+                    ? `${health.brokenReferences.brokenCount} broken of ${health.brokenReferences.totalReferenced} referenced paths`
+                    : "Not completed"}
+                </p>
+                {health.brokenReferences.brokenPaths.length > 0 ? (
+                  <ul className="mt-1 list-disc pl-4 text-[11px] text-rose-600">
+                    {health.brokenReferences.brokenPaths.map((p) => (
+                      <li key={p}>
+                        <code>{p}</code>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ) : null}
           </GlassCard>
 

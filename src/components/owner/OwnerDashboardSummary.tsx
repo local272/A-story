@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
   Layers,
 } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
+import type { PersistedActivityRow } from "@/lib/owner/activity-log";
 import {
   OWNER_CHAPTER_REGISTRY,
   evaluateChapterReadiness,
@@ -106,19 +108,102 @@ export function OwnerDashboardSummary({
     (r) => r.report.level === "attention" || r.report.level === "sample",
   );
 
+  const [liveHealth, setLiveHealth] = useState<{
+    ok: boolean;
+    dbConnected: boolean;
+    storagePrivate: boolean;
+    brokenCount: number;
+  } | null>(null);
+  const [persistedActivity, setPersistedActivity] = useState<
+    PersistedActivityRow[]
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/owner/health").then((r) => r.json().catch(() => null)),
+      fetch("/api/owner/activity?page=1&pageSize=6").then((r) =>
+        r.json().catch(() => null),
+      ),
+    ])
+      .then(([healthData, actData]) => {
+        if (!active) return;
+        if (healthData && typeof healthData.ok === "boolean") {
+          setLiveHealth({
+            ok: Boolean(healthData.ok),
+            dbConnected: Boolean(healthData.database?.connected),
+            storagePrivate: Boolean(
+              healthData.storage?.accessible && healthData.storage?.isPrivate,
+            ),
+            brokenCount: Number(healthData.brokenReferences?.brokenCount ?? 0),
+          });
+        }
+        if (actData?.ok && Array.isArray(actData.entries)) {
+          setPersistedActivity(actData.entries);
+        }
+      })
+      .catch(() => {
+        // Non-blocking dashboard enrichment
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const guestReadyCount = readinessReports.filter(
+    (r) => r.report.guestAccessible && r.report.contentPublished,
+  ).length;
+  const failedPersistedCount = persistedActivity.filter((e) =>
+    e.summary.startsWith("[FAILED]"),
+  ).length;
+
   return (
     <div className="space-y-6">
       <GlassCard variant="rose" className="p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
-          Owner Studio Overview
+          Owner Control Centre
         </p>
         <h2 className="mt-2 font-display text-2xl font-medium text-ink-900 sm:text-3xl">
           {readyCount} of {OWNER_CHAPTER_REGISTRY.length} Chapters Ready
         </h2>
         <p className="mt-2 text-sm text-ink-700">
-          Manage your live content, inspect all 15 chapters, preview responsive
-          guest states, and verify birthday readiness from one place.
+          Manage live content, inspect all {OWNER_CHAPTER_REGISTRY.length}{" "}
+          chapters, preview responsive guest states, and monitor system health.
         </p>
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-4">
+          <div className="rounded-2xl border border-rose-400/20 bg-white/80 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-ink-900">
+              {guestReadyCount} Guest-Live
+            </p>
+            <p className="text-[11px] text-ink-600">
+              Published &amp; guest-accessible
+            </p>
+          </div>
+          <div className="rounded-2xl border border-rose-400/20 bg-white/80 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-ink-900">
+              {liveHealth
+                ? liveHealth.dbConnected && liveHealth.storagePrivate
+                  ? "System Healthy"
+                  : "Attention Needed"
+                : "Checking…"}
+            </p>
+            <p className="text-[11px] text-ink-600">
+              DB &amp; private Storage
+            </p>
+          </div>
+          <div className="rounded-2xl border border-rose-400/20 bg-white/80 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-ink-900">
+              {liveHealth ? `${liveHealth.brokenCount} Broken Refs` : "Scanning…"}
+            </p>
+            <p className="text-[11px] text-ink-600">Media integrity</p>
+          </div>
+          <div className="rounded-2xl border border-rose-400/20 bg-white/80 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-ink-900">
+              {failedPersistedCount} Recent Failures
+            </p>
+            <p className="text-[11px] text-ink-600">Latest audit entries</p>
+          </div>
+        </div>
       </GlassCard>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -255,9 +340,37 @@ export function OwnerDashboardSummary({
               View all
             </button>
           </div>
-          {recentActivity.length === 0 ? (
+          {persistedActivity.length > 0 ? (
+            <ul className="mt-3 space-y-2">
+              {persistedActivity.slice(0, 4).map((entry) => {
+                const isFailed = entry.summary.startsWith("[FAILED]");
+                return (
+                  <li
+                    key={entry.id}
+                    className={`rounded-2xl border px-3.5 py-2 text-xs ${
+                      isFailed
+                        ? "border-rose-500/35 bg-rose-50/80 text-rose-700"
+                        : "border-rose-400/15 bg-cream-50/80 text-ink-700"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-rose-600">
+                        {entry.area} · {entry.action}
+                      </span>
+                      {entry.ownerEmail ? (
+                        <span className="text-[10px] text-ink-500">
+                          {entry.ownerEmail}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 truncate">{entry.summary}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : recentActivity.length === 0 ? (
             <p className="mt-3 text-xs text-ink-500">
-              No actions recorded in this session yet.
+              No actions recorded yet.
             </p>
           ) : (
             <ul className="mt-3 space-y-2">

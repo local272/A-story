@@ -203,7 +203,7 @@ export function LoveQuizExperience({
               </div>
             </div>
 
-            <div className="glass-panel relative overflow-hidden rounded-[28px] p-5 sm:p-7">
+            <div className="relative overflow-hidden rounded-[28px] border border-rose-400/25 bg-[#fffcf9]/95 p-5 shadow-[0_20px_44px_-20px_rgba(196,84,120,0.28)] sm:p-7">
               <HeartBurst bursts={bursts} />
 
               <h3 className="font-display text-2xl font-medium leading-snug text-ink-900 sm:text-[28px]">
@@ -228,14 +228,18 @@ export function LoveQuizExperience({
                         prefersReduced ? { opacity: 0 } : { opacity: 0, x: -10 }
                       }
                       animate={{ opacity: 1, x: 0 }}
+                      whileHover={
+                        prefersReduced || revealed ? undefined : { scale: 1.01 }
+                      }
+                      whileTap={revealed ? undefined : { scale: 0.985 }}
                       transition={{
-                        duration: prefersReduced ? 0.15 : 0.3,
-                        delay: prefersReduced ? 0 : optionIndex * 0.05,
+                        duration: prefersReduced ? 0.15 : 0.28,
+                        delay: prefersReduced ? 0 : optionIndex * 0.045,
                         ease,
                       }}
-                      className={`flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 disabled:cursor-default ${
+                      className={`flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 disabled:cursor-default ${
                         showRight
-                          ? "border-rose-400/60 bg-white text-ink-900 shadow-[0_10px_28px_-16px_rgba(196,84,120,0.55)]"
+                          ? "border-rose-400/65 bg-white text-ink-900 shadow-[0_12px_30px_-14px_rgba(196,84,120,0.58)] ring-1 ring-rose-300/60"
                           : showWrong
                             ? "border-rose-400/25 bg-cream-100/80 text-ink-500"
                             : revealed
@@ -289,8 +293,9 @@ export function LoveQuizExperience({
                 ) : null}
               </div>
 
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-ink-500/80">
+              <div className="mt-4 flex flex-col gap-3 border-t border-rose-400/15 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="inline-flex w-fit items-center gap-1.5 rounded-full border border-rose-300/35 bg-blush-50/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-600">
+                  <Heart className="h-3 w-3 fill-rose-400 text-rose-400" aria-hidden="true" />
                   {score} correct so far
                 </p>
                 <AnimatePresence initial={false}>

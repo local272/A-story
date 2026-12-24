@@ -4,11 +4,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
 } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
 import { Sparkles } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { AmbientParticles } from "@/components/design-system/AmbientParticles";
@@ -31,10 +38,16 @@ import {
   getGuestProgressionSnapshot,
   getServerGuestProgressionSnapshot,
   getUnlockedGuestChapters,
+  readGuestProgression,
   recordViewedReason,
   saveGuestProgression,
   subscribeGuestProgression,
 } from "@/lib/garden/progression";
+import {
+  resolveGlobalDesignPresentation,
+  type ChapterDesignMetadata,
+  type GlobalDesignSettings,
+} from "@/lib/owner/design-tokens";
 import type { StoryContentBundle } from "@/lib/story/types";
 
 interface GardenExperienceProps {
@@ -42,6 +55,8 @@ interface GardenExperienceProps {
   storyContent: StoryContentBundle;
   role: "guest" | "owner";
   chapter13CapabilityAvailable?: boolean;
+  globalDesign?: GlobalDesignSettings;
+  chapterDesignMap?: Record<string, ChapterDesignMetadata>;
 }
 
 // Keyed by chapter slug so guests who only see ready chapters still get the
@@ -58,8 +73,15 @@ export function GardenExperience({
   storyContent,
   role,
   chapter13CapabilityAvailable = false,
+  globalDesign,
+  chapterDesignMap,
 }: GardenExperienceProps) {
-  const prefersReduced = useReducedMotion();
+  const globalPresentation = useMemo(
+    () => resolveGlobalDesignPresentation(globalDesign),
+    [globalDesign],
+  );
+  const systemPrefersReduced = useReducedMotion();
+  const prefersReduced = systemPrefersReduced || globalPresentation.reducedMotion === true;
   const [arriving, setArriving] = useState(true);
   const [showReturnToCupid, setShowReturnToCupid] = useState(false);
 
@@ -76,6 +98,56 @@ export function GardenExperience({
   const [activeChapter, setActiveChapter] = useState<ChapterNodeData | null>(
     null,
   );
+  const [entryCurtain, setEntryCurtain] = useState<"idle" | "black" | "emerge">(
+    "idle",
+  );
+  const curtainTimersRef = useRef<number[]>([]);
+  const clearCurtainTimers = useCallback(() => {
+    for (const id of curtainTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    curtainTimersRef.current = [];
+  }, []);
+  useEffect(() => () => clearCurtainTimers(), [clearCurtainTimers]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      clearCurtainTimers();
+      setEntryCurtain("idle");
+      setActiveChapter(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [clearCurtainTimers]);
+
+  const handleOpenChapter = useCallback(
+    (chapter: ChapterNodeData) => {
+      clearCurtainTimers();
+      if (typeof window !== "undefined") {
+        window.history.pushState({ chapter: chapter.slug }, "");
+      }
+      const reduced =
+        Boolean(prefersReduced) ||
+        (typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      if (reduced) {
+        setEntryCurtain("idle");
+        setActiveChapter(chapter);
+        return;
+      }
+
+      setEntryCurtain("black");
+      const tSwap = window.setTimeout(() => {
+        setActiveChapter(chapter);
+        setEntryCurtain("emerge");
+      }, 560);
+      const tSettle = window.setTimeout(() => {
+        setEntryCurtain("idle");
+      }, 1150);
+      curtainTimersRef.current = [tSwap, tSettle];
+    },
+    [clearCurtainTimers, prefersReduced],
+  );
   const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
   const guestProgression = useSyncExternalStore(
     subscribeGuestProgression,
@@ -87,6 +159,15 @@ export function GardenExperience({
     chapter13CapabilityAvailable,
   );
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
+  const activationInFlightRef = useRef(false);
+  const isMountedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -103,27 +184,28 @@ export function GardenExperience({
   useEffect(() => {
     if (role !== "guest" || !capabilityAvailable) return;
 
-    let active = true;
-
     const applyAndActivate = async () => {
       setCapabilityError(null);
-      const current = getGuestProgressionSnapshot();
-      const next = applyChapter13SpecialSkip(current, CHAPTER_13_SLUG);
+      const persistedBefore = readGuestProgression();
+      const next = applyChapter13SpecialSkip(persistedBefore, CHAPTER_13_SLUG);
       const persisted =
-        next !== current
+        next !== persistedBefore
           ? saveGuestProgression(next)
-          : current.chapter13SpecialSkip
+          : persistedBefore.chapter13SpecialSkip
             ? true
-            : saveGuestProgression(current);
+            : saveGuestProgression(persistedBefore);
 
       if (!persisted) {
-        if (active) {
+        if (isMountedRef.current) {
           setCapabilityError(
             "Could not save your birthday surprise. Please try again.",
           );
         }
         return;
       }
+
+      if (activationInFlightRef.current) return;
+      activationInFlightRef.current = true;
 
       try {
         const response = await fetch("/api/entrance/birthday-path/activate", {
@@ -134,18 +216,22 @@ export function GardenExperience({
           error?: string;
         } | null;
 
-        if (!active) return;
-
         if (response.ok && data?.ok) {
-          setCapabilityAvailable(false);
-          setCapabilityError(null);
+          if (isMountedRef.current) {
+            setCapabilityAvailable(false);
+            setCapabilityError(null);
+          }
         } else {
-          setCapabilityError(
-            "Could not finish opening your birthday surprise. Please try again.",
-          );
+          activationInFlightRef.current = false;
+          if (isMountedRef.current) {
+            setCapabilityError(
+              "Could not finish opening your birthday surprise. Please try again.",
+            );
+          }
         }
       } catch {
-        if (active) {
+        activationInFlightRef.current = false;
+        if (isMountedRef.current) {
           setCapabilityError(
             "Could not finish opening your birthday surprise. Please try again.",
           );
@@ -154,10 +240,6 @@ export function GardenExperience({
     };
 
     void applyAndActivate();
-
-    return () => {
-      active = false;
-    };
   }, [role, capabilityAvailable]);
 
   const handleDiscover = useCallback((discovery: HiddenDiscovery) => {
@@ -223,9 +305,11 @@ export function GardenExperience({
       // Return now only closes the chapter. It does not mark the chapter
       // completed for guests. Completion comes only from each chapter's own
       // completion event.
+      clearCurtainTimers();
+      setEntryCurtain("idle");
       setActiveChapter(null);
     },
-    [],
+    [clearCurtainTimers],
   );
 
   const handleReturnToCupidConfirm = useCallback(() => {
@@ -265,8 +349,12 @@ export function GardenExperience({
     [pathChapters],
   );
 
-  return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-hidden bg-cream-50 text-ink-900">
+  const innerContent = (
+    <div
+      className="relative flex min-h-dvh flex-col overflow-x-hidden bg-cream-50 text-ink-900"
+      style={globalPresentation.styleVars as CSSProperties}
+      {...globalPresentation.dataAttributes}
+    >
       <AmbientParticles />
 
       {/* Luminous arrival veil after passing the secret gate */}
@@ -296,12 +384,72 @@ export function GardenExperience({
         ) : null}
       </AnimatePresence>
 
+      {/* Unified 4-stage cinematic chapter-entry transition */}
+      <AnimatePresence>
+        {entryCurtain !== "idle" && !prefersReduced ? (
+          <motion.div
+            key="chapter-entry-curtain"
+            aria-hidden="true"
+            data-entry-stage={entryCurtain}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: entryCurtain === "black" ? 1 : 0 }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: entryCurtain === "black" ? 0.22 : 0.48,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="pointer-events-none fixed inset-0 z-50 overflow-hidden bg-[#0d060a]"
+          >
+            {entryCurtain === "emerge" ? (
+              <div className="relative flex h-full w-full items-center justify-center">
+                <motion.span
+                  initial={{ scale: 0.5, opacity: 0.85 }}
+                  animate={{ scale: 2.2, opacity: 0 }}
+                  transition={{ duration: 0.52, ease: "easeOut" }}
+                  className="h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(243,173,197,0.65)_0%,rgba(251,224,204,0.32)_52%,transparent_75%)]"
+                />
+                {[
+                  { id: "c1", x: -46, y: -32, rot: -20 },
+                  { id: "c2", x: 52, y: -24, rot: 22 },
+                  { id: "c3", x: -24, y: 42, rot: -14 },
+                  { id: "c4", x: 38, y: 36, rot: 18 },
+                ].map((petal) => (
+                  <motion.svg
+                    key={petal.id}
+                    width="12"
+                    height="15"
+                    viewBox="0 0 20 25"
+                    fill="none"
+                    initial={{ x: 0, y: 0, opacity: 0.9, scale: 0.7 }}
+                    animate={{
+                      x: petal.x,
+                      y: petal.y - 18,
+                      opacity: 0,
+                      scale: 1,
+                      rotate: petal.rot,
+                    }}
+                    transition={{ duration: 0.5, ease: "easeOut" }}
+                    className="absolute"
+                  >
+                    <path
+                      d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
+                      fill="rgba(243, 173, 197, 0.82)"
+                    />
+                  </motion.svg>
+                ))}
+              </div>
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait">
         {activeChapter ? (
           <GardenChapterShell
             key={`chapter-${activeChapter.slug}`}
             chapter={activeChapter}
             storyContent={storyContent}
+            chapterDesign={chapterDesignMap?.[activeChapter.slug]}
             onReturn={handleChapterReturn}
             onChapterCompleted={handleChapterCompleted}
             ownerPreview={role !== "guest"}
@@ -429,7 +577,7 @@ export function GardenExperience({
                   >
                     <GardenChapterNode
                       chapter={chapter}
-                      onSelect={setActiveChapter}
+                      onSelect={handleOpenChapter}
                       delayIndex={idx}
                       isPreview={
                         role === "owner" && chapter.contentStatus !== "ready"
@@ -501,7 +649,7 @@ export function GardenExperience({
                       <div className={alignClass}>
                         <GardenChapterNode
                           chapter={chapter}
-                          onSelect={setActiveChapter}
+                          onSelect={handleOpenChapter}
                           delayIndex={idx}
                           isPreview={
                             role === "owner" &&
@@ -609,5 +757,11 @@ export function GardenExperience({
         ) : null}
       </AnimatePresence>
     </div>
+  );
+
+  return globalPresentation.reducedMotion ? (
+    <MotionConfig reducedMotion="always">{innerContent}</MotionConfig>
+  ) : (
+    innerContent
   );
 }

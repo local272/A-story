@@ -47,7 +47,7 @@ export function GardenChapterNode({
         }}
         className="group relative flex min-h-[48px] min-w-[10rem] cursor-default flex-col items-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-cream-50"
       >
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-rose-400/30 bg-blush-100/95 ring-4 ring-cream-50/75 shadow-[0_12px_26px_-12px_rgba(196,84,120,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-sm">
+        <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-rose-400/30 bg-blush-100/95 ring-4 ring-cream-50/75 shadow-[0_12px_26px_-12px_rgba(196,84,120,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] md:backdrop-blur-sm">
           <span className="font-display text-lg font-semibold text-rose-600/90 sm:text-xl">
             {chapter.order}
           </span>
@@ -86,20 +86,20 @@ export function GardenChapterNode({
     >
       {/* Glowing botanical crest */}
       <div
-        className={`relative flex h-20 w-20 items-center justify-center rounded-full border backdrop-blur-sm transition-shadow duration-300 sm:h-22 sm:w-22 ${crestToneClass}`}
+        className={`relative flex h-20 w-20 items-center justify-center rounded-full border transition-shadow duration-300 sm:h-22 sm:w-22 md:backdrop-blur-sm ${crestToneClass}`}
       >
-        {isCurrent && !prefersReduced ? (
-          <motion.span
+        {isCurrent ? (
+          <span
             aria-hidden="true"
-            animate={{ scale: [1, 1.14, 1], opacity: [0.55, 0.9, 0.55] }}
-            transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-            className="pointer-events-none absolute -inset-2.5 rounded-full bg-blush-200/70 blur-md"
+            className="node-bloom pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.75)_0%,rgba(251,224,204,0.38)_48%,transparent_72%)]"
           />
         ) : (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-2 rounded-full blur-md transition-transform duration-500 group-hover:scale-110 ${
-              completed ? "bg-warm-200/60" : "bg-blush-200/45"
+            className={`pointer-events-none absolute -inset-2.5 rounded-full transition-transform duration-500 group-hover:scale-110 ${
+              completed
+                ? "bg-[radial-gradient(circle,rgba(251,224,204,0.65)_0%,transparent_70%)]"
+                : "bg-[radial-gradient(circle,rgba(250,208,223,0.48)_0%,transparent_70%)]"
             }`}
           />
         )}
@@ -134,7 +134,7 @@ export function GardenChapterNode({
 
       {/* Chapter title & subtitle pill */}
       <div
-        className={`mt-2.5 rounded-2xl border bg-cream-50/95 px-3.5 py-1.5 shadow-[0_8px_20px_-10px_rgba(159,59,92,0.22)] backdrop-blur-sm ${
+        className={`mt-2.5 rounded-2xl border bg-cream-50/95 px-3.5 py-1.5 shadow-[0_8px_20px_-10px_rgba(159,59,92,0.22)] md:backdrop-blur-sm ${
           isCurrent
             ? "border-rose-400/35"
             : completed

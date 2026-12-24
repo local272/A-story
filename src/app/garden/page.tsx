@@ -14,6 +14,11 @@ import {
   hashGuestBirthdayPathCapability,
   hashGuestBirthdayPathSession,
 } from "@/lib/entrance/guest-birthday-path-capability";
+import {
+  getChapterSettingsMap,
+  getPublishedDesignSettings,
+  type ChapterDesignMetadata,
+} from "@/lib/owner/design-settings";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 async function getChapter13CapabilityAvailable(): Promise<boolean> {
@@ -47,12 +52,20 @@ async function getChapter13CapabilityAvailable(): Promise<boolean> {
 
 async function ProtectedGardenContent() {
   const session = await requireGuestOrOwnerSession();
-  const [manifest, storyContent] = await Promise.all([
-    getGardenManifest(),
-    session.role === "owner"
-      ? getOwnerStoryContent()
-      : getPublishedStoryContent(),
-  ]);
+  const [manifest, storyContent, designResult, chapterSettingsResult] =
+    await Promise.all([
+      getGardenManifest(),
+      session.role === "owner"
+        ? getOwnerStoryContent()
+        : getPublishedStoryContent(),
+      getPublishedDesignSettings(),
+      getChapterSettingsMap(),
+    ]);
+
+  const chapterDesignMap: Record<string, ChapterDesignMetadata> = {};
+  for (const [slug, record] of chapterSettingsResult.map.entries()) {
+    chapterDesignMap[slug] = record.design;
+  }
 
   const chapter13CapabilityAvailable =
     session.role === "guest" ? await getChapter13CapabilityAvailable() : false;
@@ -63,6 +76,8 @@ async function ProtectedGardenContent() {
       storyContent={storyContent}
       role={session.role}
       chapter13CapabilityAvailable={chapter13CapabilityAvailable}
+      globalDesign={designResult.settings}
+      chapterDesignMap={chapterDesignMap}
     />
   );
 }

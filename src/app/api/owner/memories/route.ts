@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import {
   isMediaPathInUse,
   isMediaReservedForDeletion,
@@ -18,10 +18,9 @@ const MAX_DESCRIPTION_LENGTH = 4000;
 const MAX_DATE_LENGTH = 100;
 
 export async function POST(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "memories-create" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -144,10 +143,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "memories-update" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -324,10 +322,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "memories-delete" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

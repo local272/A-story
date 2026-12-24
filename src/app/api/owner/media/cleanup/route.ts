@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { isMediaPathInUse } from "@/lib/media/path-usage";
 import { verifyUploadToken } from "@/lib/media/upload-token";
 import { recordOwnerActivity } from "@/lib/owner/activity-log";
@@ -13,10 +13,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * uses is never removed. Repeating this call is safe.
  */
 export async function POST(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-cleanup" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

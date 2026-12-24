@@ -74,6 +74,10 @@ ALTER TABLE public.quiz_content ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_options ENABLE ROW LEVEL SECURITY;
 
+REVOKE ALL ON TABLE public.quiz_content FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.quiz_questions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.quiz_options FROM PUBLIC, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Atomic functions
 -- ---------------------------------------------------------------------------

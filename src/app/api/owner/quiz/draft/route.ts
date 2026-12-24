@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
@@ -54,13 +55,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "quiz-draft" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

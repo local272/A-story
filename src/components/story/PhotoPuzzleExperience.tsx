@@ -330,10 +330,18 @@ export function PhotoPuzzleExperience({
                     />
                   </div>
 
-                  <div className="relative rounded-[26px] border border-white/80 bg-white/45 p-2 shadow-[0_24px_60px_-34px_rgba(159,59,92,0.5)] backdrop-blur-sm">
+                  <div className="relative rounded-[26px] border border-rose-300/35 bg-[#fffdfb]/95 p-2.5 shadow-[0_24px_56px_-26px_rgba(159,59,92,0.42)]">
+                    {completed ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-4 -z-10 rounded-[34px] bg-[radial-gradient(circle,rgba(250,208,223,0.55)_0%,rgba(251,224,204,0.32)_52%,transparent_75%)]"
+                      />
+                    ) : null}
                     <div
                       key={`board-${runId}`}
-                      className="relative grid aspect-square w-full grid-cols-3 grid-rows-3"
+                      className={`relative grid aspect-square w-full grid-cols-3 grid-rows-3 transition-all duration-700 ${
+                        completed ? "overflow-hidden rounded-2xl shadow-[0_12px_32px_-12px_rgba(196,84,120,0.45)]" : ""
+                      }`}
                     >
                       {Array.from({ length: TOTAL }).map((_, slotId) => {
                         const filled = placed[slotId];
@@ -365,7 +373,14 @@ export function PhotoPuzzleExperience({
                             }`}
                           >
                             {filled ? (
-                              <span
+                              <motion.span
+                                initial={
+                                  prefersReduced
+                                    ? false
+                                    : { opacity: 0.72, scale: 0.92 }
+                                }
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ duration: 0.28, ease }}
                                 className="absolute inset-0"
                                 style={{
                                   backgroundImage: `url(${content.photoSrc})`,
@@ -387,32 +402,37 @@ export function PhotoPuzzleExperience({
                         );
                       })}
 
+                      {completed ? (
+                        <motion.img
+                          src={content.photoSrc}
+                          alt=""
+                          aria-hidden="true"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ duration: prefersReduced ? 0.18 : 0.65, ease }}
+                          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                        />
+                      ) : null}
+
                       {completed && !prefersReduced ? (
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-0 overflow-visible"
                         >
-                          {Array.from({ length: 12 }).map((_, index) => (
-                            <motion.span
+                          {Array.from({ length: 8 }).map((_, index) => (
+                            <span
                               key={`heart-${runId}-${index}`}
-                              className="absolute bottom-2"
+                              className="heart-rise absolute bottom-3"
                               style={{
-                                left: `${8 + ((index * 17) % 84)}%`,
-                                width: 10 + (index % 4) * 4,
-                                height: 10 + (index % 4) * 4,
-                              }}
-                              initial={{ opacity: 0, y: 12, x: 0 }}
-                              animate={{
-                                opacity: [0, 0.7, 0],
-                                y: -150,
-                                x: (index % 2 === 0 ? 1 : -1) * 18,
-                              }}
-                              transition={{
-                                duration: 2.6 + (index % 3) * 0.4,
-                                delay: (index % 5) * 0.15,
-                                repeat: Infinity,
-                                repeatDelay: 0.6,
-                                ease: "easeOut",
+                                left: `${10 + ((index * 19) % 80)}%`,
+                                width: 10 + (index % 3) * 3,
+                                height: 10 + (index % 3) * 3,
+                                ["--heart-duration" as string]: `${3.2 + (index % 3) * 0.5}s`,
+                                ["--heart-delay" as string]: `${(index % 4) * 0.28}s`,
+                                ["--heart-drift" as string]: `${(index % 2 === 0 ? 1 : -1) * 14}px`,
+                                ["--heart-rise" as string]: "-120px",
+                                ["--heart-rot" as string]: `${(index % 2 === 0 ? 1 : -1) * 14}deg`,
+                                ["--heart-peak" as string]: 0.65,
                               }}
                             >
                               <svg
@@ -422,7 +442,7 @@ export function PhotoPuzzleExperience({
                               >
                                 <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                               </svg>
-                            </motion.span>
+                            </span>
                           ))}
                         </div>
                       ) : null}

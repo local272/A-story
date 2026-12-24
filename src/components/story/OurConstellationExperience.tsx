@@ -17,17 +17,10 @@ const COMPLETION_DELAY_MS = 700;
 const STAR_GLYPH_PATH =
   "M12 1.8 14 9.9 22.2 12 14 14.1 12 22.2 10 14.1 1.8 12 10 9.9Z";
 
-const NEBULA_GLOWS = [
-  "left-[-10%] top-[-12%] h-[70%] w-[70%] bg-[#7d3652]",
-  "right-[-14%] top-[18%] h-[62%] w-[62%] bg-[#5c2b40]",
-  "bottom-[-16%] left-[18%] h-[60%] w-[60%] bg-[#9f4a67]",
-  "bottom-[12%] right-[10%] h-[45%] w-[45%] bg-[#c87d65]/60",
-];
-
-/** Deterministic math keeps server and client stars identical. */
+/** Deterministic non-linear hash keeps server and client stars identical without diagonal lattice rows. */
 function pseudoRandom(index: number, salt: number): number {
-  const value = ((index + 1) * 9301 + salt * 49297) % 233280;
-  return value / 233280;
+  const value = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
 }
 
 const SKY_STARS = Array.from({ length: 54 }, (_, index) => ({
@@ -184,75 +177,52 @@ export function OurConstellationExperience({
 
   return (
     <div className="relative flex min-h-[calc(100dvh-11rem)] w-full flex-col justify-center overflow-hidden py-6">
-      {/* Romantic rose-plum twilight sky */}
+      {/* Romantic rose-plum twilight sky with lightweight CSS aurora & starfield */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-8%,#4a2436_0%,#2d1521_44%,#170a11_100%)]" />
-        {NEBULA_GLOWS.map((nebula) => (
-          <div
-            key={nebula}
-            className={`absolute rounded-full opacity-25 blur-3xl ${nebula}`}
-          />
-        ))}
+        <div
+          className="absolute inset-0 opacity-55"
+          style={{
+            background:
+              "radial-gradient(40rem 28rem at 18% 18%, rgba(159, 74, 103, 0.36), transparent 70%), " +
+              "radial-gradient(36rem 26rem at 84% 34%, rgba(125, 54, 82, 0.34), transparent 70%), " +
+              "radial-gradient(34rem 24rem at 52% 88%, rgba(200, 125, 101, 0.25), transparent 72%)",
+          }}
+        />
         {SKY_STARS.map((star) => (
-          <motion.span
+          <span
             key={star.id}
-            className="absolute rounded-full bg-cream-50"
+            className="ambient-drift absolute rounded-full bg-cream-50"
             style={{
               left: `${star.x}%`,
               top: `${star.y}%`,
               width: star.size,
               height: star.size,
+              opacity: star.opacity,
+              ["--drift-duration" as string]: `${star.duration * 2}s`,
+              ["--drift-delay" as string]: `${star.delay}s`,
+              ["--drift-x" as string]: "0px",
+              ["--drift-rot" as string]: "0deg",
             }}
-            initial={{ opacity: star.opacity }}
-            animate={
-              prefersReduced
-                ? { opacity: star.opacity }
-                : { opacity: [star.opacity, 1, star.opacity] }
-            }
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : {
-                    duration: star.duration,
-                    delay: star.delay,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }
-            }
           />
         ))}
         {DRIFT_PARTICLES.map((particle) => (
-          <motion.span
+          <span
             key={particle.id}
-            className="absolute rounded-full bg-blush-300"
+            className="ambient-drift absolute rounded-full bg-blush-300/70"
             style={{
               left: `${particle.x}%`,
               top: `${particle.y}%`,
               width: particle.size,
               height: particle.size,
+              ["--drift-duration" as string]: `${particle.duration}s`,
+              ["--drift-delay" as string]: `${particle.delay}s`,
+              ["--drift-x" as string]: "4px",
+              ["--drift-rot" as string]: "0deg",
             }}
-            initial={{ opacity: 0.15 }}
-            animate={
-              prefersReduced
-                ? { opacity: 0.25 }
-                : {
-                    opacity: [0.12, 0.45, 0.12],
-                    y: [0, -particle.drift, 0],
-                  }
-            }
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : {
-                    duration: particle.duration,
-                    delay: particle.delay,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }
-            }
           />
         ))}
       </div>
@@ -260,14 +230,14 @@ export function OurConstellationExperience({
       <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {content.isSampleContent ? (
-            <p className="flex w-fit items-center gap-2 rounded-full border border-blush-200/25 bg-cream-50/10 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-blush-100/85 backdrop-blur-sm">
+            <p className="flex w-fit items-center gap-2 rounded-full border border-blush-200/30 bg-[#2b1522]/85 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-blush-100/90">
               <Sparkles className="h-3 w-3 text-warm-200" />
               Temporary sample constellation
             </p>
           ) : (
             <span />
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blush-200/20 bg-cream-50/10 px-3.5 py-1.5 text-[11px] font-medium text-blush-100/90 backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blush-200/25 bg-[#2b1522]/85 px-3.5 py-1.5 text-[11px] font-medium text-blush-100/95">
             <Sparkles className="h-3 w-3 text-warm-200" />
             {activated.length} / {total} stars lit
           </span>
@@ -292,15 +262,15 @@ export function OurConstellationExperience({
               initial={{ opacity: 0, scale: 0.92 }}
               animate={
                 prefersReduced
-                  ? { opacity: 0.75, scale: 1 }
-                  : { opacity: [0.5, 0.85, 0.5], scale: 1 }
+                  ? { opacity: 0.78, scale: 1 }
+                  : { opacity: [0.55, 0.88, 0.55], scale: 1 }
               }
               transition={
                 prefersReduced
                   ? { duration: 0.25 }
-                  : { duration: 3.2, repeat: Infinity, ease: "easeInOut" }
+                  : { duration: 3.4, repeat: Infinity, ease: "easeInOut" }
               }
-              className="pointer-events-none absolute inset-[-10%] rounded-full bg-[radial-gradient(circle_at_center,rgba(243,173,197,0.34)_0%,rgba(251,224,204,0.14)_45%,transparent_70%)]"
+              className="pointer-events-none absolute inset-[-12%] rounded-full bg-[radial-gradient(circle_at_center,rgba(243,173,197,0.38)_0%,rgba(251,224,204,0.18)_48%,transparent_72%)]"
             />
           ) : null}
 

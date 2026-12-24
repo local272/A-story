@@ -367,11 +367,11 @@ export function SurpriseWheelExperience({
                 <motion.span
                   key="wheel-landing-glow"
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(251,233,239,0.72)_0%,rgba(251,233,239,0)_68%)]"
+                  className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.78)_0%,rgba(251,224,204,0.42)_48%,transparent_72%)]"
                   initial={{ opacity: 0, scale: 0.92 }}
-                  animate={{ opacity: 1, scale: 1 }}
+                  animate={{ opacity: [0.72, 1, 0.82], scale: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.6, ease }}
+                  transition={{ duration: 1.4, ease }}
                 />
                 <motion.span
                   key="wheel-landing-ring"
@@ -601,11 +601,11 @@ export function SurpriseWheelExperience({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
                 transition={{ duration: fadeDuration, ease }}
-                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center sm:p-8"
+                className="relative overflow-hidden rounded-[32px] border border-warm-300/45 bg-[#fffaf6]/95 p-6 text-center shadow-[0_22px_50px_-24px_rgba(196,84,120,0.28)] sm:p-8"
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-blush-200/45 blur-3xl"
+                  className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.55)_0%,transparent_70%)]"
                 />
                 <div className="relative">
                   <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">

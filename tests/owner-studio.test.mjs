@@ -294,3 +294,344 @@ test("Chapter 16 placeholder and Chapter 17 proposal remain planned and gate com
   assert.doesNotMatch(ch16, /onCompleted/);
   assert.match(ch17, /handleAcceptYes[\s\S]*?onCompleted\?\.\(CHAPTER_SLUG\)/);
 });
+
+test("saveGuestProgression updates cache only after durable localStorage write and recovers on retry", async () => {
+  const prog = await import("../src/lib/garden/progression.ts");
+  const store = new Map();
+  let failWrites = true;
+
+  const mockStorage = {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      if (failWrites && key === "ascu:guest-progression:v1") {
+        const err = new Error("Simulated storage quota exceeded");
+        err.name = "QuotaExceededError";
+        throw err;
+      }
+      store.set(key, String(value));
+    },
+  };
+
+  const origWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: mockStorage,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    // Seed last-known persisted snapshot
+    failWrites = false;
+    assert.equal(prog.saveGuestProgression(prog.EMPTY_GUEST_PROGRESSION), true);
+    assert.equal(prog.getGuestProgressionSnapshot().chapter13SpecialSkip, false);
+
+    // Test B: QuotaExceededError must not poison cache or report success
+    failWrites = true;
+    const skipped = prog.applyChapter13SpecialSkip(
+      prog.getGuestProgressionSnapshot(),
+      "birthday-cake",
+    );
+    assert.equal(prog.saveGuestProgression(skipped), false);
+    assert.equal(prog.getGuestProgressionSnapshot().chapter13SpecialSkip, false);
+    assert.equal(
+      JSON.parse(store.get("ascu:guest-progression:v1")).chapter13SpecialSkip,
+      false,
+    );
+
+    // Test A / Retry: once storage recovers, write succeeds and cache matches localStorage
+    failWrites = false;
+    assert.equal(prog.saveGuestProgression(skipped), true);
+    assert.equal(prog.getGuestProgressionSnapshot().chapter13SpecialSkip, true);
+    assert.equal(
+      JSON.parse(store.get("ascu:guest-progression:v1")).chapter13SpecialSkip,
+      true,
+    );
+  } finally {
+    globalThis.window = origWindow;
+  }
+});
+
+test("GardenExperience checks durable progression and guards against Strict Mode duplicate activation", () => {
+  const garden = readProjectFile("src/components/garden/GardenExperience.tsx");
+  assert.match(garden, /const persistedBefore = readGuestProgression\(\)/);
+  assert.match(garden, /if \(!persisted\)[\s\S]*?return;[\s\S]*?activationInFlightRef\.current/);
+  assert.match(garden, /if \(activationInFlightRef\.current\) return;/);
+});
+
+test("All mutating /api/owner/* routes enforce requireOwnerMutationGuard (CSRF, owner auth, rate limit)", async () => {
+  const apiGuard = readProjectFile("src/lib/owner/api-guard.ts");
+  assert.match(apiGuard, /isSameOriginRequest/);
+  assert.match(apiGuard, /requireOwnerApiUser/);
+  assert.match(apiGuard, /status:\s*403/);
+  assert.match(apiGuard, /status:\s*401/);
+  assert.match(apiGuard, /status:\s*429/);
+
+  const mutatingRoutes = [
+    "src/app/api/owner/timeline/route.ts",
+    "src/app/api/owner/memories/route.ts",
+    "src/app/api/owner/reasons/route.ts",
+    "src/app/api/owner/quiz/draft/route.ts",
+    "src/app/api/owner/quiz/publish/route.ts",
+    "src/app/api/owner/quiz/restore/route.ts",
+    "src/app/api/owner/chapters/[slug]/route.ts",
+    "src/app/api/owner/chapters/[slug]/publish/route.ts",
+    "src/app/api/owner/chapters/[slug]/restore/route.ts",
+    "src/app/api/owner/media/route.ts",
+    "src/app/api/owner/media/upload-url/route.ts",
+    "src/app/api/owner/media/confirm/route.ts",
+    "src/app/api/owner/media/cleanup/route.ts",
+    "src/app/api/owner/media/library/route.ts",
+  ];
+
+  for (const rel of mutatingRoutes) {
+    const src = readProjectFile(rel);
+    assert.match(src, /requireOwnerMutationGuard/, `${rel} must call requireOwnerMutationGuard`);
+  }
+
+  // Behavioral check: cross-origin POST must be rejected by same-origin guard
+  const { getAllowedOriginsForRequest, isSameOriginRequest } = await import(
+    "../src/lib/birthday/security.ts"
+  );
+  const crossOriginReq = new Request("http://127.0.0.1:3000/api/owner/timeline", {
+    method: "POST",
+    headers: {
+      host: "127.0.0.1:3000",
+      origin: "https://evil.example",
+    },
+  });
+  const allowed = getAllowedOriginsForRequest(crossOriginReq, "http://127.0.0.1:3000");
+  assert.equal(isSameOriginRequest(crossOriginReq, allowed), false);
+
+  const sameOriginReq = new Request("http://127.0.0.1:3000/api/owner/timeline", {
+    method: "POST",
+    headers: {
+      host: "127.0.0.1:3000",
+      origin: "http://127.0.0.1:3000",
+    },
+  });
+  assert.equal(isSameOriginRequest(sameOriginReq, allowed), true);
+});
+
+test("OwnerStudio organizes navigation into the six Control Centre sections", () => {
+  const studio = readProjectFile("src/components/owner/OwnerStudio.tsx");
+  for (const label of [
+    "Overview",
+    "Chapters & Design",
+    "Content Studio",
+    "Media Library",
+    "Guest & Birthday Preview",
+    "System & Audit",
+  ]) {
+    assert.match(studio, new RegExp(label.replace("&", "\\&")));
+  }
+});
+
+test("recordOwnerFailure sanitizes secrets and prefixes [FAILED] without breaking append-only constraints", async () => {
+  const { recordOwnerFailure } = await import("../src/lib/owner/activity-log.ts");
+  let inserted = null;
+  const fakeAdmin = {
+    from() {
+      return {
+        insert(row) {
+          inserted = row;
+          return Promise.resolve({ error: null });
+        },
+      };
+    },
+  };
+  const res = await recordOwnerFailure(fakeAdmin, {
+    ownerId: "owner-1",
+    ownerEmail: "owner@example.com",
+    action: "publish",
+    area: "chapter",
+    entityType: "chapter_content",
+    entityId: "story-quiz",
+    reason: "Publish failed with token=sk_secret_1234567890",
+  });
+  assert.equal(res.logged, true);
+  assert.ok(inserted.summary.startsWith("[FAILED] "));
+  assert.equal(inserted.summary.includes("sk_secret_"), false);
+  assert.match(inserted.summary, /\[redacted\]/);
+});
+
+test("Design settings validation enforces allowlisted blush-pink tokens and rejects arbitrary fields", async () => {
+  const ds = await import("../src/lib/owner/design-tokens.ts");
+  const okGlobal = ds.validateGlobalDesignSettings({
+    palettePreset: "warm-petal",
+    typographyPairing: "editorial-serif",
+    cardStyle: "rose-tinted",
+  });
+  assert.equal(okGlobal.ok, true);
+
+  const badGlobal = ds.validateGlobalDesignSettings({
+    palettePreset: "classic-blush",
+    customCss: "body { background: black; }",
+  });
+  assert.equal(badGlobal.ok, false);
+
+  const badChapter = ds.validateChapterDesignMetadata({
+    themeVariant: "blush-warm",
+    script: "alert(1)",
+  });
+  assert.equal(badChapter.ok, false);
+
+  const settingsRoute = readProjectFile("src/app/api/owner/chapters/[slug]/settings/route.ts");
+  const designRoute = readProjectFile("src/app/api/owner/design/route.ts");
+  assert.match(settingsRoute, /requireOwnerMutationGuard/);
+  assert.match(designRoute, /requireOwnerMutationGuard/);
+
+  const sql = readProjectFile("supabase/migrations/20261224100000_site_design_settings.sql");
+  assert.match(sql, /REVOKE ALL ON TABLE public\.site_design_settings FROM PUBLIC, anon, authenticated/);
+});
+
+test("Chapters 12 and 14 have owner-editable CMS schemas, editors, and sample fixture protection", () => {
+  const schemas = readProjectFile("src/lib/owner/chapter-schemas.ts");
+  const registry = readProjectFile("src/lib/owner/chapter-registry.ts");
+  const editor = readProjectFile("src/components/owner/OwnerStaticChapterEditor.tsx");
+  const shell = readProjectFile("src/components/garden/GardenChapterShell.tsx");
+  const preview = readProjectFile("src/components/owner/OwnerPreviewStudio.tsx");
+  const mig = readProjectFile("supabase/migrations/20261224100100_chapter_content_ch12_ch14.sql");
+
+  assert.match(schemas, /"virtual-gifts"/);
+  assert.match(schemas, /"confetti-fireworks"/);
+  assert.match(schemas, /Virtual Gift\(s\) still match the sample fixture messages/);
+  assert.match(schemas, /Confetti & Fireworks celebration message still matches the sample fixture/);
+
+  assert.match(registry, /slug:\s*"virtual-gifts"[\s\S]*?editorWorkspace:\s*"virtual-gifts"/);
+  assert.match(registry, /slug:\s*"confetti-fireworks"[\s\S]*?editorWorkspace:\s*"confetti-fireworks"/);
+
+  assert.match(editor, /case "virtual-gifts":/);
+  assert.match(editor, /case "confetti-fireworks":/);
+  assert.match(shell, /staticChapters\?\.\["virtual-gifts"\]/);
+  assert.match(shell, /staticChapters\?\.\["confetti-fireworks"\]/);
+  assert.match(preview, /staticChapterDrafts\?\.\["virtual-gifts"\]/);
+  assert.match(preview, /staticChapterDrafts\?\.\["confetti-fireworks"\]/);
+  assert.match(mig, /'virtual-gifts'/);
+  assert.match(mig, /'confetti-fireworks'/);
+});
+
+test("Media path usage checks chapter_settings & site_design_settings and replace swaps safely", async () => {
+  const { replaceMediaPathInPayload } = await import("../src/lib/media/path-usage.ts");
+  const sample = {
+    photoSrc: "memories/old.png",
+    nested: [{ imagePath: "memories/old.png" }, { imagePath: "memories/keep.png" }],
+  };
+  const swapped = replaceMediaPathInPayload(sample, "memories/old.png", "memories/new.png");
+  assert.equal(swapped.changed, true);
+  assert.equal(swapped.updated.photoSrc, "memories/new.png");
+  assert.equal(swapped.updated.nested[0].imagePath, "memories/new.png");
+  assert.equal(swapped.updated.nested[1].imagePath, "memories/keep.png");
+
+  const pathUsageSrc = readProjectFile("src/lib/media/path-usage.ts");
+  assert.match(pathUsageSrc, /from\("chapter_settings"\)/);
+  assert.match(pathUsageSrc, /from\("site_design_settings"\)/);
+
+  const replaceRoute = readProjectFile("src/app/api/owner/media/replace/route.ts");
+  assert.match(replaceRoute, /requireOwnerMutationGuard/);
+  assert.match(replaceRoute, /isMediaReservedForDeletion/);
+});
+
+test("Revision diff modal and PreviewStudio include comparison, reduced-motion & isolated reset", () => {
+  const diffModal = readProjectFile("src/components/owner/OwnerRevisionDiffModal.tsx");
+  assert.match(diffModal, /computeRevisionDiff/);
+  assert.match(diffModal, /Currently Published/);
+  assert.match(diffModal, /Draft Value/);
+
+  const staticEditor = readProjectFile("src/components/owner/OwnerStaticChapterEditor.tsx");
+  assert.match(staticEditor, /OwnerRevisionDiffModal/);
+  assert.match(staticEditor, /Compare Changes/);
+
+  const preview = readProjectFile("src/components/owner/OwnerPreviewStudio.tsx");
+  assert.match(preview, /Reduced Motion/);
+  assert.match(preview, /Reset Isolated Test Session/);
+  assert.doesNotMatch(preview, /localStorage\.(setItem|getItem|removeItem|clear)/);
+});
+
+test("Blocker A: Ch 12 & 14 SQL RPCs accept new slugs, validate payloads, and preserve service_role-only grants", () => {
+  const mig = readProjectFile("supabase/migrations/20261224100100_chapter_content_ch12_ch14.sql");
+  assert.match(mig, /CREATE OR REPLACE FUNCTION public\.save_chapter_draft\(/);
+  assert.match(mig, /CREATE OR REPLACE FUNCTION public\.publish_chapter_content\(/);
+  assert.match(mig, /'virtual-gifts'/);
+  assert.match(mig, /'confetti-fireworks'/);
+  assert.match(mig, /ARRAY\['clues', 'cards', 'segments', 'stars', 'envelopes', 'gifts'\]/);
+  assert.match(mig, /ELSIF p_chapter_slug = 'virtual-gifts' THEN/);
+  assert.match(mig, /ELSIF p_chapter_slug = 'confetti-fireworks' THEN/);
+  assert.match(mig, /SECURITY DEFINER[\s\S]*?SET search_path = public, pg_temp/);
+  assert.match(mig, /REVOKE EXECUTE ON FUNCTION public\.save_chapter_draft\(text, integer, jsonb, boolean\) FROM PUBLIC, anon, authenticated/);
+  assert.match(mig, /GRANT EXECUTE ON FUNCTION public\.save_chapter_draft\(text, integer, jsonb, boolean\) TO service_role/);
+  assert.match(mig, /REVOKE EXECUTE ON FUNCTION public\.publish_chapter_content\(text, integer\) FROM PUBLIC, anon, authenticated/);
+  assert.match(mig, /GRANT EXECUTE ON FUNCTION public\.publish_chapter_content\(text, integer\) TO service_role/);
+});
+
+test("Blocker B: Guest rendering consumes published global and per-chapter design tokens safely", async () => {
+  const ds = await import("../src/lib/owner/design-tokens.ts");
+
+  const validGlobal = ds.resolveGlobalDesignPresentation({
+    palettePreset: "warm-petal",
+    typographyPairing: "editorial-serif",
+    backgroundTreatment: "warm-linen",
+    cardStyle: "rose-tinted",
+    decorativeAccent: "hearts-and-petals",
+    animationIntensity: "reduced",
+  });
+  assert.equal(validGlobal.resolved.palettePreset, "warm-petal");
+  assert.equal(validGlobal.styleVars["--rose-500"], "#c2536b");
+  assert.equal(validGlobal.dataAttributes["data-design-palette"], "warm-petal");
+  assert.equal(validGlobal.reducedMotion, true);
+
+  const invalidGlobal = ds.resolveGlobalDesignPresentation({
+    palettePreset: "neon-hacker",
+    customCss: "body{display:none}",
+  });
+  assert.equal(invalidGlobal.resolved.palettePreset, "classic-blush");
+  assert.equal(invalidGlobal.styleVars["--rose-500"], "#c45478");
+  assert.equal(invalidGlobal.reducedMotion, false);
+
+  const missingChapter = ds.resolveChapterDesignPresentation(undefined);
+  assert.deepEqual(missingChapter.styleVars, {});
+  assert.equal(missingChapter.reducedMotion, null);
+
+  const validChapter = ds.resolveChapterDesignPresentation({
+    themeVariant: "blush-warm",
+    backgroundTint: "warm-peach",
+    motionSetting: "reduced",
+  });
+  assert.equal(validChapter.styleVars["--background"], "#fff1eb");
+  assert.equal(validChapter.dataAttributes["data-chapter-theme"], "blush-warm");
+  assert.equal(validChapter.reducedMotion, true);
+
+  const layout = readProjectFile("src/app/layout.tsx");
+  const gardenPage = readProjectFile("src/app/garden/page.tsx");
+  const gardenExp = readProjectFile("src/components/garden/GardenExperience.tsx");
+  const chapterShell = readProjectFile("src/components/garden/GardenChapterShell.tsx");
+
+  assert.match(layout, /getPublishedDesignSettings/);
+  assert.match(layout, /resolveGlobalDesignPresentation/);
+  assert.match(gardenPage, /getPublishedDesignSettings/);
+  assert.match(gardenPage, /getChapterSettingsMap/);
+  assert.match(gardenExp, /resolveGlobalDesignPresentation/);
+  assert.match(chapterShell, /resolveChapterDesignPresentation/);
+  assert.match(chapterShell, /PROTECTED_CHAPTER_SLUGS/);
+});
+
+test("Blocker C: Atomic media replacement RPC covers all 5 tables and route enforces transactional swap", () => {
+  const mig = readProjectFile("supabase/migrations/20261224100200_atomic_media_replace.sql");
+  assert.match(mig, /CREATE OR REPLACE FUNCTION public\.jsonb_replace_media_path/);
+  assert.match(mig, /CREATE OR REPLACE FUNCTION public\.replace_media_path/);
+  assert.match(mig, /pg_advisory_xact_lock/);
+  assert.match(mig, /media_deletion_reservations/);
+  assert.match(mig, /UPDATE public\.timeline_events/);
+  assert.match(mig, /UPDATE public\.memories/);
+  assert.match(mig, /UPDATE public\.chapter_content[\s\S]*?status IN \('draft', 'published', 'archived'\)/);
+  assert.match(mig, /UPDATE public\.chapter_settings/);
+  assert.match(mig, /UPDATE public\.site_design_settings/);
+  assert.match(mig, /REVOKE EXECUTE ON FUNCTION public\.replace_media_path\(text, text\) FROM PUBLIC, anon, authenticated/);
+  assert.match(mig, /GRANT EXECUTE ON FUNCTION public\.replace_media_path\(text, text\) TO service_role/);
+
+  const route = readProjectFile("src/app/api/owner/media/replace/route.ts");
+  assert.match(route, /\.rpc\("replace_media_path"/);
+  assert.match(route, /isMediaReservedForDeletion\(admin, oldPath\)/);
+  assert.match(route, /isMediaReservedForDeletion\(admin, newPath\)/);
+});

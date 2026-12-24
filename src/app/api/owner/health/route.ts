@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
+import { extractMediaPathsFromPayload } from "@/lib/media/path-usage";
+import { isValidStoryMediaPath } from "@/lib/media/storage-path";
 import { STORY_MEDIA_BUCKET } from "@/lib/story/data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -202,13 +204,66 @@ export async function GET() {
     };
   }
 
+  // Full broken-reference scan across timeline_events, memories, and chapter_content
+  const referencedPaths = new Set<string>();
+  for (const row of timelineRows) {
+    if (typeof row.image_path === "string" && row.image_path.trim()) {
+      referencedPaths.add(row.image_path.trim());
+    }
+  }
+  for (const row of memoryRows) {
+    if (typeof row.image_path === "string" && row.image_path.trim()) {
+      referencedPaths.add(row.image_path.trim());
+    }
+  }
+  if (chapterTableState === "ready") {
+    const { data: chapterRows } = await admin
+      .from("chapter_content")
+      .select("payload")
+      .in("status", ["draft", "published"]);
+    for (const row of chapterRows ?? []) {
+      for (const p of extractMediaPathsFromPayload(row.payload)) {
+        if (isValidStoryMediaPath(p)) {
+          referencedPaths.add(p);
+        }
+      }
+    }
+  }
+
+  const allPaths = Array.from(referencedPaths).sort();
+  const brokenPaths: string[] = [];
+  let brokenCheckCompleted = false;
+
+  if (allPaths.length === 0) {
+    brokenCheckCompleted = true;
+  } else if (!bucketRes.error) {
+    brokenCheckCompleted = true;
+    for (let i = 0; i < allPaths.length; i += 50) {
+      const batch = allPaths.slice(i, i + 50);
+      const { data: signedBatch, error: batchErr } = await admin.storage
+        .from(STORY_MEDIA_BUCKET)
+        .createSignedUrls(batch, 60);
+      if (batchErr || !signedBatch) {
+        brokenCheckCompleted = false;
+        break;
+      }
+      for (let j = 0; j < batch.length; j += 1) {
+        const entry = signedBatch[j];
+        if (!entry || entry.error || !entry.signedUrl) {
+          brokenPaths.push(batch[j]);
+        }
+      }
+    }
+  }
+
   return NextResponse.json({
     ok:
       dbErrors.length === 0 &&
       permissionFailures.length === 0 &&
       !bucketRes.error &&
       Boolean(bucketRes.data ? !bucketRes.data.public : false) &&
-      mediaSampleCheck.ok,
+      mediaSampleCheck.ok &&
+      (!brokenCheckCompleted || brokenPaths.length === 0),
     checkedAt: new Date().toISOString(),
     config,
     database: {
@@ -260,5 +315,11 @@ export async function GET() {
       quizHasDraft: quizRows.some((r) => r.status === "draft"),
     },
     mediaSampleCheck,
+    brokenReferences: {
+      checked: brokenCheckCompleted,
+      totalReferenced: allPaths.length,
+      brokenCount: brokenPaths.length,
+      brokenPaths: brokenPaths.slice(0, 20),
+    },
   });
 }

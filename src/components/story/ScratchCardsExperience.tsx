@@ -167,31 +167,52 @@ export function ScratchCardsExperience({
                         delay: prefersReduced ? 0 : index * 0.06,
                         ease,
                       }}
-                      className={`relative min-h-[160px] cursor-pointer rounded-[24px] border p-5 text-left transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 disabled:cursor-default ${
+                      className={`relative min-h-[160px] cursor-pointer overflow-hidden rounded-[24px] border p-5 text-left transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 disabled:cursor-default ${
                         isRevealed
-                          ? "border-rose-400/25 bg-white/80 shadow-[0_14px_34px_-22px_rgba(159,59,92,0.4)]"
-                          : "border-rose-400/20 bg-gradient-to-br from-blush-200 via-rose-200 to-warm-200 shadow-[0_14px_34px_-22px_rgba(159,59,92,0.45)] hover:brightness-105"
+                          ? "border-dashed border-rose-400/40 bg-[#fffdfb]/95 shadow-[0_16px_38px_-20px_rgba(159,59,92,0.34)]"
+                          : "border-rose-400/30 bg-gradient-to-br from-blush-200 via-warm-100 to-rose-200 shadow-[0_14px_34px_-22px_rgba(159,59,92,0.42)] hover:brightness-105"
                       }`}
                     >
                       {!isRevealed ? (
-                        <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                          <span className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-white/40 text-rose-600">
-                            <Sparkles className="h-4 w-4" />
-                          </span>
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-600">
-                            Card {index + 1}
-                          </span>
-                          <span className="text-xs text-rose-600/80">
-                            Tap to reveal
-                          </span>
-                        </div>
+                        <>
+                          {!prefersReduced ? (
+                            <motion.span
+                              aria-hidden="true"
+                              initial={{ x: "-120%" }}
+                              animate={{ x: "220%" }}
+                              transition={{
+                                duration: 2.8,
+                                delay: index * 0.45,
+                                repeat: Infinity,
+                                repeatDelay: 3.4,
+                                ease: "easeInOut",
+                              }}
+                              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+                            />
+                          ) : null}
+                          <div className="relative flex h-full flex-col items-center justify-center gap-2 text-center">
+                            <span className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-white/40 text-rose-600">
+                              <Sparkles className="h-4 w-4" />
+                            </span>
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-600">
+                              Card {index + 1}
+                            </span>
+                            <span className="text-xs text-rose-600/80">
+                              Tap to reveal
+                            </span>
+                          </div>
+                        </>
                       ) : (
                         <AnimatePresence initial={false}>
                           <motion.div
                             key={`revealed-${runId}-${index}`}
-                            initial={{ opacity: 0, y: prefersReduced ? 0 : 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: prefersReduced ? 0.15 : 0.35, ease }}
+                            initial={
+                              prefersReduced
+                                ? { opacity: 0 }
+                                : { opacity: 0, scale: 0.96, y: 6 }
+                            }
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            transition={{ duration: prefersReduced ? 0.15 : 0.38, ease }}
                             className="flex h-full flex-col justify-between"
                           >
                             <p className="font-sans text-sm leading-relaxed text-ink-700">
@@ -224,8 +245,12 @@ export function ScratchCardsExperience({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: prefersReduced ? 0.2 : 0.5, ease }}
-                    className="mt-6 rounded-[26px] border border-rose-400/25 bg-white/80 p-5 text-center shadow-[0_20px_50px_-30px_rgba(159,59,92,0.5)] backdrop-blur-md"
+                    className="relative mt-6 overflow-hidden rounded-[26px] border border-rose-400/30 bg-white/88 p-5 text-center shadow-[0_22px_54px_-26px_rgba(159,59,92,0.45)] sm:backdrop-blur-md"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-12 left-1/2 h-32 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.55)_0%,rgba(251,224,204,0.28)_55%,transparent_75%)]"
+                    />
                     <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                       {content.completedEyebrow}
                     </p>

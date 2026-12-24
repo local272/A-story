@@ -93,10 +93,13 @@ export function writeGuestProgression(state: GuestProgressionState): boolean {
 
 export function saveGuestProgression(state: GuestProgressionState): boolean {
   const next = sanitizeState(state);
-  cachedGuestProgression = next;
   const persisted = writeGuestProgression(next);
+  if (!persisted) {
+    return false;
+  }
+  cachedGuestProgression = next;
   emitGuestProgressionChange();
-  return persisted;
+  return true;
 }
 
 export function getGuestProgressionSnapshot(): GuestProgressionState {

@@ -92,8 +92,16 @@ export function RelationshipTimelineExperience({
   return (
     <div className="relative mx-auto w-full max-w-3xl py-4">
       {/* Organic central connecting stem */}
-      <div
+      <motion.div
         aria-hidden="true"
+        initial={prefersReduced ? false : { scaleY: 0, opacity: 0.4 }}
+        whileInView={{ scaleY: 1, opacity: 1 }}
+        viewport={{ once: true, amount: 0.05 }}
+        transition={{
+          duration: prefersReduced ? 0 : 0.85,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        style={{ transformOrigin: "top" }}
         className="absolute bottom-6 left-5 top-6 w-0.5 rounded-full bg-gradient-to-b from-blush-200 via-rose-400/55 to-warm-200 md:left-1/2 md:-translate-x-1/2"
       />
 
@@ -131,29 +139,32 @@ export function RelationshipTimelineExperience({
                 <span className="h-2 w-2 rounded-full bg-rose-400" />
               </span>
 
-              <div className="glass-panel-rose rounded-3xl p-5 sm:p-6">
+              <div className="relative rounded-3xl border border-rose-400/25 bg-[#fffcf8]/95 p-5 shadow-[0_18px_38px_-18px_rgba(159,59,92,0.24)] sm:p-6">
                 <div
-                  className={`flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-rose-500 ${
+                  className={`flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-rose-500 ${
                     isEven ? "md:justify-end" : "md:justify-start"
                   }`}
                 >
+                  <span className="rounded-full border border-rose-300/35 bg-blush-50/80 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-rose-600">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
                   <CalendarHeart className="h-3.5 w-3.5" />
                   <span>{item.eventDate}</span>
                 </div>
 
-                <h2 className="mt-2 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
+                <h2 className="mt-2.5 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
                   {item.title}
                 </h2>
 
                 {item.imageUrl ? (
-                  <div className="mt-4 overflow-hidden rounded-2xl border border-rose-400/20 bg-white/80 p-1.5 shadow-sm">
+                  <div className="mt-4 overflow-hidden rounded-2xl border border-rose-300/35 bg-[#fffaf4] p-2 pb-3 shadow-[0_14px_30px_-16px_rgba(120,45,70,0.28)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.title}
                       loading="lazy"
                       decoding="async"
-                      className="aspect-[4/3] w-full rounded-xl object-cover"
+                      className="aspect-[4/3] w-full rounded-xl object-cover transition-transform duration-700 ease-out hover:scale-[1.02]"
                     />
                   </div>
                 ) : item.isPlaceholder ? (
@@ -178,7 +189,31 @@ export function RelationshipTimelineExperience({
 
       {/* End-of-stem romantic closing bloom */}
       <div className="relative mt-10 flex justify-center">
-        <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-cream-50/95 px-5 py-2 text-xs font-medium text-rose-600 shadow-[0_10px_24px_-12px_rgba(159,59,92,0.25)]">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-4 h-16 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.45)_0%,transparent_72%)]"
+        />
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="20"
+          viewBox="0 0 20 25"
+          fill="none"
+          className={`pointer-events-none mr-2 self-center opacity-75 ${
+            prefersReduced ? "" : "ambient-drift"
+          }`}
+          style={{
+            ["--drift-duration" as string]: "9s",
+            ["--drift-x" as string]: "-6px",
+            ["--drift-rot" as string]: "-18deg",
+          }}
+        >
+          <path
+            d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
+            fill="rgba(243, 173, 197, 0.72)"
+          />
+        </svg>
+        <div className="relative inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-cream-50/95 px-5 py-2 text-xs font-medium text-rose-600 shadow-[0_10px_24px_-12px_rgba(159,59,92,0.25)]">
           <Sparkles className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
           <span>
             {lastPublishedIndex >= 0
@@ -186,6 +221,27 @@ export function RelationshipTimelineExperience({
               : "More milestones will bloom here soon"}
           </span>
         </div>
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="18"
+          viewBox="0 0 20 25"
+          fill="none"
+          className={`pointer-events-none ml-2 self-center opacity-70 ${
+            prefersReduced ? "" : "ambient-drift"
+          }`}
+          style={{
+            ["--drift-duration" as string]: "10.5s",
+            ["--drift-delay" as string]: "1.2s",
+            ["--drift-x" as string]: "6px",
+            ["--drift-rot" as string]: "16deg",
+          }}
+        >
+          <path
+            d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
+            fill="rgba(240, 185, 150, 0.72)"
+          />
+        </svg>
       </div>
     </div>
   );

@@ -108,21 +108,46 @@ function EnvelopeCard({
       whileTap={opened ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 320, damping: 22 }}
     >
-      {/* Card body */}
+      {/* Card body with 3D perspective for flap rotation */}
       <div
-        className={`relative h-28 w-44 sm:h-32 sm:w-52 rounded-2xl bg-white/96 shadow-[0_16px_36px_-16px_rgba(159,59,92,0.32)] backdrop-blur-sm transition-shadow duration-300 ${
+        style={{ perspective: "900px" }}
+        className={`relative h-28 w-44 sm:h-32 sm:w-52 rounded-2xl bg-gradient-to-b from-cream-50 to-blush-100/75 shadow-[0_16px_36px_-16px_rgba(159,59,92,0.32)] sm:backdrop-blur-sm transition-shadow duration-300 ${
           opened ? "shadow-[0_8px_20px_-10px_rgba(196,84,120,0.25)]" : ""
         }`}
       >
+        {/* 3D CSS Top Flap */}
+        <motion.div
+          aria-hidden="true"
+          style={{
+            transformOrigin: "50% 0%",
+            transformStyle: "preserve-3d",
+            clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+          }}
+          animate={{
+            rotateX:
+              opened || phase === "opening" || phase === "open"
+                ? -155
+                : phase === "lifting"
+                  ? -22
+                  : 0,
+            opacity: opened || phase === "open" ? 0.35 : 0.92,
+          }}
+          transition={{
+            duration: reduced ? 0.16 : 0.42,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-14 rounded-t-2xl bg-gradient-to-b from-blush-200/85 to-rose-200/65"
+        />
+
         {/* Front face */}
         <motion.div
           className="absolute inset-0 rounded-2xl"
           style={{ transformOrigin: "50% 100%", backfaceVisibility: "hidden" }}
           animate={opened ? {} : {
             transform: phase === "opening"
-              ? "rotateX(-28deg) translateY(8px) scale(1.02)"
+              ? "translateY(-4px) scale(1.03)"
               : phase === "lifting"
-                ? "scale(1.04) translateY(-6px)"
+                ? "scale(1.03) translateY(-6px)"
                 : "none",
           }}
           transition={{ duration: reduced ? 0.18 : 0.35, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
@@ -159,14 +184,14 @@ function EnvelopeCard({
             {opened ? "opened" : "sealed"}
           </p>
 
-          {/* Inner content when open */}
+          {/* Inner letter emergence when open */}
           <AnimatePresence initial={false}>
             {opened && phase === "open" ? (
               <motion.div
                 key={`inner-${id}`}
-                initial={{ opacity: 0, rotateX: 28 }}
-                animate={{ opacity: 1, rotateX: 0 }}
-                transition={{ duration: reduced ? 0.18 : 0.32, ease: "easeOut" }}
+                initial={{ opacity: 0, y: reduced ? 0 : 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduced ? 0.18 : 0.38, ease: [0.22, 1, 0.36, 1] }}
                 className="absolute inset-0 overflow-hidden rounded-2xl bg-gradient-to-b from-amber-50 to-cream-100"
               >
                 <div className="h-full w-full border-l border-r border-rose-200/40 px-3 py-3">
@@ -325,7 +350,7 @@ export function OpenWhenLettersExperience({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
             transition={{ duration: prefersReduced ? 0.18 : 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
-            className="relative overflow-hidden rounded-[36px] p-6 sm:p-10"
+            className="relative overflow-hidden rounded-[36px] border border-warm-300/40 p-6 shadow-[0_22px_52px_-26px_rgba(159,59,92,0.28)] sm:p-10"
             style={{
               background: "radial-gradient(120% 80% at 50% -10%, #fff5ee 0%, #fde8e0 40%, #f5d3c8 100%)",
             }}
@@ -337,7 +362,6 @@ export function OpenWhenLettersExperience({
               <div
                 aria-hidden="true"
                 className="absolute inset-0 rounded-[36px] bg-gradient-to-b from-white/40 via-transparent to-transparent"
-                style={{ backdropFilter: "blur(2px)" }}
               />
               <svg
                 className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.18]"
@@ -488,10 +512,14 @@ export function OpenWhenLettersExperience({
             className="mx-auto my-auto max-w-xl"
             style={LETTER_SPREAD}
           >
-            {/* Paper fold shadow */}
+            {/* Candlelit paper texture & fold shadow */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-amber-400/10 to-transparent"
+              className="pointer-events-none absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_50%_18%,rgba(251,224,204,0.45)_0%,transparent_65%)]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-amber-400/12 to-transparent"
             />
 
             <div className="relative">

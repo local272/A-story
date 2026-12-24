@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -12,10 +12,9 @@ function isValidIsoTimestamp(value: string): boolean {
 }
 
 export async function PUT(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "reasons-upsert" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -204,10 +203,9 @@ export async function PUT(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "reasons-reorder" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -281,10 +279,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "reasons-delete" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {

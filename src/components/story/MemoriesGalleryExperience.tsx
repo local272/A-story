@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,6 +28,7 @@ function MemoryPhoto({
   emphasis?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   if (!item.imageUrl || failed) {
     return (
@@ -47,10 +48,11 @@ function MemoryPhoto({
       alt={frameTitle(item)}
       loading="lazy"
       decoding="async"
+      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      className={`w-auto max-w-full rounded-xl object-contain ${
-        emphasis ? "max-h-[460px]" : "max-h-[360px]"
-      }`}
+      className={`w-auto max-w-full rounded-xl object-contain transition-all duration-500 ease-out ${
+        loaded ? "scale-100 opacity-100" : "scale-[0.985] opacity-0"
+      } ${emphasis ? "max-h-[460px]" : "max-h-[360px]"}`}
     />
   );
 }
@@ -71,10 +73,10 @@ function KeepsakeFrame({
 
   const frameBody = (
     <>
-      <div className="flex w-full items-center justify-center overflow-hidden rounded-xl bg-cream-100/80">
+      <div className="flex w-full items-center justify-center overflow-hidden rounded-xl bg-cream-100/70 ring-1 ring-rose-400/15">
         <MemoryPhoto item={item} emphasis={emphasis} />
       </div>
-      <div className="mt-3 px-1 text-center">
+      <div className="mt-3.5 px-2 text-center">
         <p
           className={`font-display font-medium leading-snug text-ink-900 ${
             emphasis ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
@@ -83,7 +85,7 @@ function KeepsakeFrame({
           {caption}
         </p>
         {item.memoryDate ? (
-          <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-rose-500/80">
+          <p className="mt-1.5 text-[11px] uppercase tracking-[0.2em] text-rose-500/85">
             {item.memoryDate}
           </p>
         ) : null}
@@ -94,7 +96,7 @@ function KeepsakeFrame({
   if (!onOpen) {
     return (
       <div
-        className={`${widthClass} min-w-[220px] rounded-2xl border border-rose-400/20 bg-white/92 p-3 pb-4 shadow-[0_16px_36px_-18px_rgba(159,59,92,0.28)]`}
+        className={`${widthClass} min-w-[220px] rounded-2xl border border-rose-300/30 bg-[#fffdfb] p-3.5 pb-5 shadow-[0_22px_48px_-20px_rgba(120,45,70,0.28),0_0_24px_-12px_rgba(251,224,204,0.4)]`}
       >
         {frameBody}
       </div>
@@ -106,7 +108,7 @@ function KeepsakeFrame({
       type="button"
       onClick={onOpen}
       aria-label={`Open photograph: ${caption}`}
-      className={`${widthClass} min-w-[220px] cursor-pointer rounded-2xl border border-rose-400/20 bg-white/92 p-3 pb-4 text-left shadow-[0_16px_36px_-18px_rgba(159,59,92,0.28)] transition hover:-translate-y-1 hover:border-rose-400/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
+      className={`${widthClass} min-w-[220px] cursor-pointer rounded-2xl border border-rose-300/30 bg-[#fffdfb] p-3.5 pb-5 text-left shadow-[0_22px_48px_-20px_rgba(120,45,70,0.28),0_0_24px_-12px_rgba(251,224,204,0.4)] transition-all duration-300 hover:-translate-y-1 hover:border-rose-400/50 hover:shadow-[0_28px_52px_-20px_rgba(120,45,70,0.34)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
     >
       {frameBody}
     </button>
@@ -264,16 +266,18 @@ export function MemoriesGalleryExperience({
 
   return (
     <>
-      <motion.div
-        key={scene}
-        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: prefersReduced ? 0 : 0.45,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        className="mx-auto flex w-full max-w-5xl flex-col items-center"
-      >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={scene}
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+          transition={{
+            duration: prefersReduced ? 0.15 : 0.42,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="mx-auto flex w-full max-w-5xl flex-col items-center"
+        >
         {/* Subtle 4-scene progression dots */}
         <div
           aria-label={`Scene ${scene} of 4`}
@@ -331,7 +335,15 @@ export function MemoriesGalleryExperience({
             <p className="font-sans text-xs uppercase tracking-[0.22em] text-rose-500/80">
               The photographs together.
             </p>
-            <KeepsakeFrame item={anchorItem} emphasis />
+            <div className="relative flex justify-center">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(251,224,204,0.45)_0%,rgba(250,208,223,0.22)_50%,transparent_75%)]"
+              />
+              <div className="relative">
+                <KeepsakeFrame item={anchorItem} emphasis />
+              </div>
+            </div>
             {supportItems.length > 0 ? (
               <div className="flex w-full flex-wrap items-start justify-center gap-6 sm:gap-8">
                 {supportItems.map((item, idx) => (
@@ -391,59 +403,76 @@ export function MemoriesGalleryExperience({
             ) : null}
           </div>
         ) : null}
-      </motion.div>
+        </motion.div>
+      </AnimatePresence>
 
       {/* Immersive Photograph Lightbox */}
-      {activeItem ? (
-        <motion.div
-          key="memory-lightbox"
-          initial={prefersReduced ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: prefersReduced ? 0 : 0.25 }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeItem.title || activeItem.caption || "Photograph"}
-          onClick={() => setSelectedIndex(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/55 p-4 backdrop-blur-md sm:p-8"
-        >
+      <AnimatePresence>
+        {activeItem ? (
           <motion.div
-            initial={
-              prefersReduced ? false : { opacity: 0, scale: 0.94 }
-            }
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-rose-400/25 bg-cream-50 p-4 shadow-2xl sm:p-6"
+            key="memory-lightbox"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReduced ? 0.12 : 0.25 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeItem.title || activeItem.caption || "Photograph"}
+            onClick={() => setSelectedIndex(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/55 p-4 sm:p-8 sm:backdrop-blur-sm"
           >
-            <button
-              type="button"
-              onClick={() => setSelectedIndex(null)}
-              aria-label="Close photograph"
-              className="absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white/90 text-ink-700 shadow-sm transition hover:text-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+            <motion.div
+              initial={
+                prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.95 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }
+              }
+              transition={{ duration: prefersReduced ? 0.12 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-rose-400/25 bg-cream-50 p-4 shadow-[0_32px_72px_-20px_rgba(70,35,50,0.45)] sm:p-6"
             >
-              <X className="h-5 w-5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIndex(null)}
+                aria-label="Close photograph"
+                className="absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white/90 text-ink-700 shadow-sm transition hover:text-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              >
+                <X className="h-5 w-5" />
+              </button>
 
-            <div className="relative flex max-h-[62dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-cream-100">
-              {activeItem.imageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={activeItem.imageUrl}
-                  alt={activeItem.caption || activeItem.title || "Memory"}
-                  className="max-h-[62dvh] w-auto rounded-2xl object-contain"
-                />
-              ) : (
-                <div className="flex aspect-[4/3] w-full flex-col items-center justify-center p-8 text-center text-ink-500">
-                  <ImageIcon
-                    className="mb-2 h-10 w-10 text-rose-400/70"
-                    aria-hidden="true"
-                  />
-                  <p className="text-xs uppercase tracking-[0.2em]">
-                    {activeItem.title}
-                  </p>
-                </div>
-              )}
-            </div>
+              <div className="relative flex max-h-[62dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-cream-100">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeItem.id}
+                    initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: prefersReduced ? 0.1 : 0.22 }}
+                    className="flex w-full items-center justify-center"
+                  >
+                    {activeItem.imageUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={activeItem.imageUrl}
+                        alt={activeItem.caption || activeItem.title || "Memory"}
+                        className="max-h-[62dvh] w-auto rounded-2xl object-contain"
+                      />
+                    ) : (
+                      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center p-8 text-center text-ink-500">
+                        <ImageIcon
+                          className="mb-2 h-10 w-10 text-rose-400/70"
+                          aria-hidden="true"
+                        />
+                        <p className="text-xs uppercase tracking-[0.2em]">
+                          {activeItem.title}
+                        </p>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
             <div className="mt-4 text-center">
               {activeItem.memoryDate ? (
@@ -487,6 +516,7 @@ export function MemoriesGalleryExperience({
           </motion.div>
         </motion.div>
       ) : null}
+      </AnimatePresence>
     </>
   );
 }

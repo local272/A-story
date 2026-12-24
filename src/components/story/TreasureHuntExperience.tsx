@@ -53,7 +53,7 @@ function SealedMap({ label, reduced }: { label: string; reduced: boolean }) {
     <div className="relative mx-auto w-full max-w-[330px]">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[-14%] rounded-full bg-warm-200/50 blur-3xl"
+        className="pointer-events-none absolute inset-[-14%] rounded-full bg-[radial-gradient(circle,rgba(251,224,204,0.68)_0%,rgba(250,208,223,0.28)_50%,transparent_72%)]"
       />
       <motion.div
         role="img"
@@ -169,7 +169,15 @@ function SealedMap({ label, reduced }: { label: string; reduced: boolean }) {
             </g>
 
             {/* Wax seal */}
-            <g transform="translate(258 201)">
+            <motion.g
+              transform="translate(258 201)"
+              animate={reduced ? undefined : { scale: [1, 1.06, 1] }}
+              transition={
+                reduced
+                  ? undefined
+                  : { duration: 3.4, repeat: Infinity, ease: "easeInOut" }
+              }
+            >
               <circle r="26" fill="url(#treasure-map-seal)" />
               <circle
                 r="20"
@@ -182,7 +190,7 @@ function SealedMap({ label, reduced }: { label: string; reduced: boolean }) {
                 <path d={HEART_PATH} />
               </g>
               <circle r="26" fill="none" stroke="#8d3452" strokeWidth="1.4" />
-            </g>
+            </motion.g>
           </g>
         </svg>
       </motion.div>
@@ -195,7 +203,7 @@ function TreasureChest({ reduced }: { reduced: boolean }) {
     <div className="relative mx-auto h-44 w-56 sm:h-52 sm:w-64">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-2 top-2 h-32 rounded-full bg-warm-200/70 blur-2xl"
+        className="pointer-events-none absolute inset-x-0 top-0 h-36 rounded-full bg-[radial-gradient(circle,rgba(251,224,204,0.75)_0%,rgba(250,208,223,0.32)_55%,transparent_75%)]"
       />
       <svg viewBox="0 0 240 200" className="relative h-full w-full" aria-hidden="true">
         <defs>
@@ -531,11 +539,11 @@ export function TreasureHuntExperience({
               </div>
             </div>
 
-            <div className="glass-panel-rose relative overflow-hidden rounded-[28px] p-5 sm:p-7">
+            <div className="relative overflow-hidden rounded-[28px] border border-warm-300/45 bg-[#fffaf2]/95 p-5 shadow-[0_20px_46px_-22px_rgba(159,59,92,0.26)] sm:p-7">
               <HeartBurst bursts={bursts} />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-warm-200/50 blur-3xl"
+                className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,224,204,0.65)_0%,transparent_70%)]"
               />
 
               <div className="relative">

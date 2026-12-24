@@ -442,34 +442,29 @@ export function LovePuzzleExperience({
 
   return (
     <div className="relative w-full overflow-hidden">
-      {/* Warm blush atmosphere */}
+      {/* Warm blush atmosphere (radial gradients for smooth mobile GPU) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="absolute -left-16 top-10 h-64 w-64 rounded-full bg-[#ffd9e4]/70 blur-3xl" />
-        <div className="absolute -right-20 top-1/3 h-72 w-72 rounded-full bg-[#ffc9d6]/60 blur-3xl" />
-        <div className="absolute bottom-[-10%] left-1/3 h-72 w-72 rounded-full bg-[#ffe3d5]/60 blur-3xl" />
-        {prefersReduced ? null : (
-          <motion.div
-            className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.55),transparent_65%)]"
-            animate={{ opacity: [0.5, 0.85, 0.5] }}
-            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          />
-        )}
-      </div>
+        style={{
+          background:
+            "radial-gradient(24rem 24rem at 12% 16%, rgba(255, 217, 228, 0.55), transparent 70%), " +
+            "radial-gradient(26rem 26rem at 88% 42%, rgba(255, 201, 214, 0.48), transparent 70%), " +
+            "radial-gradient(26rem 24rem at 45% 92%, rgba(255, 227, 213, 0.52), transparent 70%)",
+        }}
+      />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col px-4 pb-8 pt-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {content.isSampleContent ? (
-            <p className="flex w-fit items-center gap-2 rounded-full border border-rose-400/25 bg-white/70 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-rose-600 backdrop-blur-sm">
+            <p className="flex w-fit items-center gap-2 rounded-full border border-rose-400/25 bg-white/88 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-rose-600">
               <Sparkles className="h-3 w-3 text-rose-400" />
               Temporary sample puzzle
             </p>
           ) : (
             <span />
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/25 bg-white/70 px-3.5 py-1.5 text-[11px] font-medium text-rose-600 backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/25 bg-white/88 px-3.5 py-1.5 text-[11px] font-medium text-rose-600">
             <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
             {placedCount} / {TOTAL} {content.placedLabel}
           </span>
@@ -483,7 +478,7 @@ export function LovePuzzleExperience({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
               transition={{ duration: fadeDuration, ease }}
-              className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-white/70 bg-white/70 px-5 py-8 text-center shadow-[0_28px_70px_-40px_rgba(159,59,92,0.55)] backdrop-blur-md sm:px-9 sm:py-10"
+              className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-rose-300/35 bg-white/92 px-5 py-8 text-center shadow-[0_26px_60px_-32px_rgba(159,59,92,0.45)] sm:px-9 sm:py-10"
             >
               <SealedHeart reduced={prefersReduced} />
               <p className="mt-5 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
@@ -593,6 +588,28 @@ export function LovePuzzleExperience({
                       >
                         <PuzzleArtwork />
                       </svg>
+
+                      {completed ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 z-20 m-auto h-[62%] w-[62%] drop-shadow-[0_0_12px_rgba(240,185,150,0.85)]"
+                        >
+                          <motion.path
+                            d={HEART_PATH}
+                            fill="none"
+                            stroke="#fff5ee"
+                            strokeWidth="1.2"
+                            strokeLinecap="round"
+                            initial={{ pathLength: prefersReduced ? 1 : 0, opacity: 0 }}
+                            animate={{ pathLength: 1, opacity: 0.92 }}
+                            transition={{
+                              duration: prefersReduced ? 0.2 : 1.05,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                          />
+                        </svg>
+                      ) : null}
 
                       {BOARD_PIECES.map((piece) => {
                         const filled = Boolean(placed[piece.id]);

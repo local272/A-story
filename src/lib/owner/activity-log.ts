@@ -101,3 +101,18 @@ export async function recordOwnerActivity(
     return { logged: false };
   }
 }
+
+/**
+ * Record a failed Owner operation using existing append-only schema constraints.
+ * Sanitizes and prefixes summary with `[FAILED]` so failures can be filtered
+ * without exposing secrets, tokens, or credentials.
+ */
+export async function recordOwnerFailure(
+  admin: SupabaseClient,
+  entry: Omit<OwnerActivityLogInput, "summary"> & { reason: string },
+): Promise<{ logged: boolean; migrationPending?: boolean }> {
+  return recordOwnerActivity(admin, {
+    ...entry,
+    summary: `[FAILED] ${entry.reason}`,
+  });
+}

@@ -25,6 +25,10 @@ export async function GET(request: Request) {
   const pageSizeParam = Number(url.searchParams.get("pageSize") ?? String(DEFAULT_PAGE_SIZE));
   const area = url.searchParams.get("area")?.trim() || "";
   const action = url.searchParams.get("action")?.trim() || "";
+  const q = url.searchParams.get("q")?.trim() || "";
+  const status = url.searchParams.get("status")?.trim() || "";
+  const dateFrom = url.searchParams.get("from")?.trim() || "";
+  const dateTo = url.searchParams.get("to")?.trim() || "";
 
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
   const pageSize =
@@ -48,6 +52,21 @@ export async function GET(request: Request) {
   }
   if (action && action !== "all") {
     query = query.eq("action", action);
+  }
+  if (status === "failed") {
+    query = query.ilike("summary", "[FAILED]%");
+  }
+  if (q) {
+    const safeQ = q.replace(/[%_,()]/g, " ").trim().slice(0, 80);
+    if (safeQ) {
+      query = query.ilike("summary", `%${safeQ}%`);
+    }
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    query = query.gte("created_at", `${dateFrom}T00:00:00.000Z`);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    query = query.lte("created_at", `${dateTo}T23:59:59.999Z`);
   }
 
   const { data, error, count } = await query;

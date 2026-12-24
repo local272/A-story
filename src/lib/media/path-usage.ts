@@ -4,7 +4,7 @@ export interface MediaUsageDetail {
   inUse: boolean;
   checked: boolean;
   sources: Array<{
-    type: "timeline" | "memory" | "chapter";
+    type: "timeline" | "memory" | "chapter" | "settings";
     id: string;
     title: string;
   }>;
@@ -67,6 +67,45 @@ export function payloadReferencesMediaPath(
 }
 
 /**
+ * Recursively replace exact media path matches in `photoSrc`, `imagePath`,
+ * and `imageSrc` fields within a JSON payload.
+ */
+export function replaceMediaPathInPayload<T>(
+  payload: T,
+  oldPath: string,
+  newPath: string,
+): { updated: T; changed: boolean } {
+  let changed = false;
+
+  const walk = (node: unknown): unknown => {
+    if (!node || typeof node !== "object") return node;
+    if (Array.isArray(node)) {
+      return node.map((item) => walk(item));
+    }
+    const record = node as Record<string, unknown>;
+    const copy: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(record)) {
+      if (
+        (MEDIA_PAYLOAD_KEYS as readonly string[]).includes(key) &&
+        typeof val === "string" &&
+        val.trim() === oldPath
+      ) {
+        copy[key] = newPath;
+        changed = true;
+      } else if (val && typeof val === "object") {
+        copy[key] = walk(val);
+      } else {
+        copy[key] = val;
+      }
+    }
+    return copy;
+  };
+
+  const updated = walk(payload) as T;
+  return { updated, changed };
+}
+
+/**
  * Server-only check: does any database row still reference this storage path?
  *
  * Checks:
@@ -81,14 +120,17 @@ export async function checkMediaPathUsage(
   admin: SupabaseClient,
   path: string,
 ): Promise<MediaUsageDetail> {
-  const [timeline, memories, chapters] = await Promise.all([
-    admin.from("timeline_events").select("id, title").eq("image_path", path),
-    admin.from("memories").select("id, title, caption").eq("image_path", path),
-    admin
-      .from("chapter_content")
-      .select("id, chapter_slug, status, payload")
-      .in("status", ["draft", "published", "archived"]),
-  ]);
+  const [timeline, memories, chapters, chapterSettings, siteDesign] =
+    await Promise.all([
+      admin.from("timeline_events").select("id, title").eq("image_path", path),
+      admin.from("memories").select("id, title, caption").eq("image_path", path),
+      admin
+        .from("chapter_content")
+        .select("id, chapter_slug, status, payload")
+        .in("status", ["draft", "published", "archived"]),
+      admin.from("chapter_settings").select("chapter_slug, metadata"),
+      admin.from("site_design_settings").select("id, settings").eq("id", "global"),
+    ]);
 
   if (timeline.error || memories.error) {
     return {
@@ -113,6 +155,36 @@ export async function checkMediaPathUsage(
       sources: [],
       error:
         chapters.error.message || "Could not verify chapter CMS references.",
+    };
+  }
+
+  const chapterSettingsMissing = isMissingRelationError(
+    chapterSettings.error,
+    "chapter_settings",
+  );
+  if (chapterSettings.error && !chapterSettingsMissing) {
+    return {
+      inUse: true,
+      checked: false,
+      sources: [],
+      error:
+        chapterSettings.error.message ||
+        "Could not verify chapter settings media references.",
+    };
+  }
+
+  const siteDesignMissing = isMissingRelationError(
+    siteDesign.error,
+    "site_design_settings",
+  );
+  if (siteDesign.error && !siteDesignMissing) {
+    return {
+      inUse: true,
+      checked: false,
+      sources: [],
+      error:
+        siteDesign.error.message ||
+        "Could not verify global design settings media references.",
     };
   }
 
@@ -141,6 +213,30 @@ export async function checkMediaPathUsage(
           type: "chapter",
           id: `${String(row.chapter_slug)}:${String(row.status)}:${String(row.id)}`,
           title: `${String(row.chapter_slug)} (${String(row.status)})`,
+        });
+      }
+    }
+  }
+
+  if (!chapterSettingsMissing) {
+    for (const row of chapterSettings.data ?? []) {
+      if (payloadReferencesMediaPath(row.metadata, path)) {
+        sources.push({
+          type: "settings",
+          id: `chapter_settings:${String(row.chapter_slug)}`,
+          title: `Chapter settings (${String(row.chapter_slug)})`,
+        });
+      }
+    }
+  }
+
+  if (!siteDesignMissing) {
+    for (const row of siteDesign.data ?? []) {
+      if (payloadReferencesMediaPath(row.settings, path)) {
+        sources.push({
+          type: "settings",
+          id: `site_design_settings:${String(row.id)}`,
+          title: "Global design settings",
         });
       }
     }

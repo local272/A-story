@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Eye, Monitor, Smartphone, Sparkles } from "lucide-react";
+import { MotionConfig } from "framer-motion";
+import { Eye, Monitor, RotateCcw, Smartphone, Sparkles } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
 import { GardenChapterNode } from "@/components/garden/GardenChapterNode";
 import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
@@ -98,9 +99,11 @@ function buildSimulatedNode(
  */
 function ResponsivePreviewFrame({
   viewport,
+  reducedMotion,
   children,
 }: {
   viewport: PreviewViewport;
+  reducedMotion: boolean;
   children: React.ReactNode;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -131,12 +134,18 @@ function ResponsivePreviewFrame({
 
       const root = doc.createElement("div");
       root.id = "owner-preview-portal-root";
+      if (reducedMotion) {
+        const rmStyle = doc.createElement("style");
+        rmStyle.textContent =
+          "*, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }";
+        doc.head.appendChild(rmStyle);
+      }
       doc.body.appendChild(root);
       setMountNode(root);
     };
 
     setupIframe();
-  }, [viewport]);
+  }, [reducedMotion, viewport]);
 
   if (viewport === "desktop") {
     return (
@@ -189,6 +198,7 @@ export function OwnerPreviewStudio({
   );
   const [viewport, setViewport] = useState<PreviewViewport>("desktop");
   const [includeDrafts, setIncludeDrafts] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   // Strictly isolated in-memory progression simulator — never touches localStorage.
   const [simCompletedCount, setSimCompletedCount] = useState<number>(1);
@@ -271,6 +281,18 @@ export function OwnerPreviewStudio({
                 />
                 Simulate Chapter 13 Special Access
               </label>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSimCompletedCount(0);
+                  setSimCh13Skip(false);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-blush-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Isolated Test Session
+              </button>
             </div>
 
             <div className="relative space-y-4">
@@ -445,9 +467,27 @@ export function OwnerPreviewStudio({
           />
         );
       case "virtual-gifts":
-        return <VirtualGiftsExperience />;
+        return (
+          <VirtualGiftsExperience
+            content={
+              includeDrafts
+                ? storyContent.staticChapterDrafts?.["virtual-gifts"] ??
+                  storyContent.staticChapters?.["virtual-gifts"]
+                : storyContent.staticChapters?.["virtual-gifts"]
+            }
+          />
+        );
       case "confetti-fireworks":
-        return <ConfettiFireworksExperience />;
+        return (
+          <ConfettiFireworksExperience
+            content={
+              includeDrafts
+                ? storyContent.staticChapterDrafts?.["confetti-fireworks"] ??
+                  storyContent.staticChapters?.["confetti-fireworks"]
+                : storyContent.staticChapters?.["confetti-fireworks"]
+            }
+          />
+        );
       case "final-birthday-message":
         return <FinalBirthdayMessageExperience />;
       case "future-chapter":
@@ -507,6 +547,16 @@ export function OwnerPreviewStudio({
               />
               Include Drafts ({includeDrafts ? "Draft + Published" : "Published Only"})
             </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 px-2 text-xs font-medium text-ink-700">
+              <input
+                type="checkbox"
+                checked={reducedMotion}
+                onChange={(e) => setReducedMotion(e.target.checked)}
+                className="h-4 w-4 accent-rose-500"
+              />
+              Reduced Motion
+            </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -538,8 +588,10 @@ export function OwnerPreviewStudio({
         </div>
       </GlassCard>
 
-      <ResponsivePreviewFrame viewport={viewport}>
-        {renderChapterPreview()}
+      <ResponsivePreviewFrame viewport={viewport} reducedMotion={reducedMotion}>
+        <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>
+          {renderChapterPreview()}
+        </MotionConfig>
       </ResponsivePreviewFrame>
     </div>
   );

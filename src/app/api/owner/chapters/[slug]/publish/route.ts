@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { isValidStoryMediaPath } from "@/lib/media/storage-path";
 import { recordOwnerActivity } from "@/lib/owner/activity-log";
 import {
@@ -16,10 +16,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ slug: string }> },
 ) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "chapter-publish" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const { slug } = await context.params;
   if (!isCmsManagedChapterSlug(slug)) {

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireOwnerApiUser } from "@/lib/auth/guards";
+import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import {
   MAX_PHOTO_BYTES,
   PHOTO_SIZE_ERROR,
@@ -15,10 +15,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
 export async function POST(request: Request) {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-upload" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
@@ -115,11 +114,10 @@ export async function POST(request: Request) {
  * or `/api/owner/media/cleanup` (signed unconfirmed uploads), both of which
  * enforce shared-media reference checks and strict path validation.
  */
-export async function DELETE() {
-  const owner = await requireOwnerApiUser();
-  if (!owner) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+export async function DELETE(request: Request) {
+  const guard = await requireOwnerMutationGuard(request, { scope: "media-delete" });
+  if (!guard.ok) return guard.response;
+  const { owner } = guard;
 
   return NextResponse.json(
     {

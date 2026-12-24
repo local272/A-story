@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
 import {
   HeartBurst,
@@ -36,11 +36,20 @@ export function GardenHiddenBloom({
   isDiscovered,
   onDiscover,
 }: GardenHiddenBloomProps) {
-  const prefersReduced = useReducedMotion();
   const [animating, setAnimating] = useState(false);
   const [showWhisper, setShowWhisper] = useState(false);
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const burstId = useRef(0);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
 
   const handleTap = useCallback(() => {
     onDiscover(discovery);
@@ -50,61 +59,58 @@ export function GardenHiddenBloom({
     const id = ++burstId.current;
     setBursts((prev) => [...prev.slice(-3), { id, x: 50, y: 50 }]);
 
-    window.setTimeout(() => {
+    const tAnim = window.setTimeout(() => {
       setAnimating(false);
     }, 650);
 
-    window.setTimeout(() => {
+    const tBurst = window.setTimeout(() => {
       setBursts((prev) => prev.filter((b) => b.id !== id));
     }, 950);
+
+    timersRef.current.push(tAnim, tBurst);
   }, [discovery, isDiscovered, onDiscover]);
+
+  const idleDriftStyle = {
+    "--drift-duration": "5.5s",
+    "--drift-x": "0px",
+    "--drift-rot": "3deg",
+  } as CSSProperties;
 
   return (
     <div className="relative inline-flex flex-col items-center">
       <div className="relative">
-        <HeartBurst bursts={bursts} />
+        {bursts.length > 0 ? <HeartBurst bursts={bursts} /> : null}
 
-        <motion.button
-          type="button"
-          onClick={handleTap}
-          aria-label={`Touch ${discovery.label}`}
-          aria-expanded={showWhisper}
-          animate={
-            prefersReduced
-              ? undefined
-              : animating
-                ? getTapAnimation(discovery.animation)
-                : {
-                    y: [0, -4, 0],
-                    rotate: [0, 3, -3, 0],
-                  }
-          }
-          transition={
-            animating
-              ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-              : { duration: 5.5, repeat: Infinity, ease: "easeInOut" }
-          }
-          whileHover={prefersReduced ? undefined : { scale: 1.14 }}
-          whileTap={{ scale: 0.9 }}
-          className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
-        >
-          {isDiscovered ? (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full bg-blush-200/70 blur-md"
+        <div style={idleDriftStyle} className={animating ? "" : "ambient-drift"}>
+          <motion.button
+            type="button"
+            onClick={handleTap}
+            aria-label={`Touch ${discovery.label}`}
+            aria-expanded={showWhisper}
+            animate={animating ? getTapAnimation(discovery.animation) : undefined}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            whileHover={{ scale: 1.14 }}
+            whileTap={{ scale: 0.9 }}
+            className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+          >
+            {isDiscovered ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-blush-200/70 blur-md"
+              />
+            ) : null}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={discovery.flowerSrc}
+              alt=""
+              width={40}
+              height={40}
+              decoding="async"
+              draggable={false}
+              className="relative h-10 w-10 select-none object-contain"
             />
-          ) : null}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={discovery.flowerSrc}
-            alt=""
-            width={40}
-            height={40}
-            decoding="async"
-            draggable={false}
-            className="relative h-10 w-10 select-none object-contain"
-          />
-        </motion.button>
+          </motion.button>
+        </div>
       </div>
 
       <AnimatePresence>
