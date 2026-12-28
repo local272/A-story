@@ -1,8 +1,21 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const COUNT = 90;
+const subscribeNothing = () => () => {};
+
+/** True only after hydration, so the first client render matches the server. */
+function useHydratedReducedMotion() {
+  const prefersReduced = useReducedMotion();
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+  return hydrated && (prefersReduced ?? false);
+}
 
 function createParticles() {
   return Array.from({ length: COUNT }, (_, i) => {
@@ -34,7 +47,7 @@ function createParticles() {
 const particles = createParticles();
 
 export default function ParticleHeart() {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useHydratedReducedMotion();
 
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[360px]">

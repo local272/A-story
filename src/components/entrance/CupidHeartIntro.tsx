@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ParticleHeart from "@/components/design-system/ParticleHeart";
 
@@ -105,8 +105,21 @@ interface CupidHeartIntroProps {
   onComplete: () => void;
 }
 
-export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
+const subscribeNothing = () => () => {};
+
+/** True only after hydration, so the first client render matches the server. */
+function useHydratedReducedMotion() {
   const prefersReduced = useReducedMotion();
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+  return hydrated && (prefersReduced ?? false);
+}
+
+export function CupidHeartIntro({ onComplete }: CupidHeartIntroProps) {
+  const prefersReduced = useHydratedReducedMotion();
   const [phase, setPhase] = useState<IntroPhase>("aim");
   const [pull, setPull] = useState<Point>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
