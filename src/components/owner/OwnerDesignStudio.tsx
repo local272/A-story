@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Palette, Save, Sparkles } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
+import { analyzeChangeImpact } from "@/lib/owner/change-impact";
 import { OWNER_CHAPTER_REGISTRY } from "@/lib/owner/chapter-registry";
 import {
   ANIMATION_INTENSITIES,
@@ -14,17 +15,22 @@ import {
   CHAPTER_MOTION_SETTINGS,
   CHAPTER_THEME_VARIANTS,
   CHAPTER_TYPOGRAPHY_VARIANTS,
+  CONTENT_WIDTHS,
   DECORATIVE_ACCENTS,
   DEFAULT_CHAPTER_DESIGN_METADATA,
   DEFAULT_GLOBAL_DESIGN_SETTINGS,
   PALETTE_PRESETS,
   TYPOGRAPHY_PAIRINGS,
+  VISUAL_EFFECTS,
   type ChapterDesignMetadata,
   type GlobalDesignSettings,
 } from "@/lib/owner/design-tokens";
 
 const DESIGN_CHAPTERS = OWNER_CHAPTER_REGISTRY.filter(
-  (c) => c.slug !== "future-chapter" && c.slug !== "will-you-marry-me",
+  (c) =>
+    c.slug !== "birthday-cake" &&
+    c.slug !== "future-chapter" &&
+    c.slug !== "will-you-marry-me",
 );
 
 const PALETTE_SWATCHES: Record<
@@ -61,6 +67,9 @@ export function OwnerDesignStudio() {
   );
   const [chapterMigrationPending, setChapterMigrationPending] = useState(false);
   const [reducedMotionPreview, setReducedMotionPreview] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">(
+    "desktop",
+  );
   const [savingGlobal, setSavingGlobal] = useState(false);
   const [savingChapter, setSavingChapter] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -208,15 +217,35 @@ export function OwnerDesignStudio() {
 
       {/* Live Preview Swatch */}
       <GlassCard className="p-6">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-500">
-          <Sparkles className="h-3.5 w-3.5" />
-          Live Token Preview ({reducedMotionPreview ? "Reduced Motion" : globalSettings.animationIntensity})
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-500">
+            <Sparkles className="h-3.5 w-3.5" />
+            Live Token Preview ({reducedMotionPreview ? "Reduced Motion" : globalSettings.animationIntensity} · {globalSettings.contentWidth ?? "balanced"} · {globalSettings.visualEffect ?? "soft-glow"})
+          </div>
+          <div className="flex items-center gap-1.5">
+            {(["desktop", "mobile"] as const).map((vp) => (
+              <button
+                key={vp}
+                type="button"
+                onClick={() => setPreviewViewport(vp)}
+                className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold capitalize transition ${
+                  previewViewport === vp
+                    ? "bg-rose-500 text-cream-50"
+                    : "border border-rose-400/25 bg-cream-50 text-ink-700"
+                }`}
+              >
+                {vp === "mobile" ? "Mobile (390px)" : "Desktop"}
+              </button>
+            ))}
+          </div>
         </div>
         <div
-          className="mt-3 rounded-3xl border border-rose-400/25 p-6 transition"
+          className={`mt-3 rounded-3xl border border-rose-400/25 p-6 transition ${
+            previewViewport === "mobile" ? "mx-auto max-w-[390px]" : ""
+          }`}
           style={{ background: activePalette.bg }}
         >
-          <div className="max-w-md rounded-2xl border border-rose-400/25 bg-white/85 p-5 shadow-sm backdrop-blur-sm">
+          <div className="mx-auto max-w-md rounded-2xl border border-rose-400/25 bg-white/85 p-5 shadow-sm backdrop-blur-sm">
             <p
               className="text-[11px] font-semibold uppercase tracking-[0.2em]"
               style={{ color: activePalette.accent }}
@@ -228,10 +257,31 @@ export function OwnerDesignStudio() {
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-700">
               Typography: {globalSettings.typographyPairing} · Accent:{" "}
-              {globalSettings.decorativeAccent}
+              {globalSettings.decorativeAccent} · Width:{" "}
+              {globalSettings.contentWidth ?? "balanced"} · Effects:{" "}
+              {globalSettings.visualEffect ?? "soft-glow"}
             </p>
           </div>
         </div>
+      </GlassCard>
+
+      {/* Change Impact Analyser Summary */}
+      <GlassCard className="p-5">
+        {(() => {
+          const impact = analyzeChangeImpact({ kind: "global-design" });
+          return (
+            <div className="space-y-1.5 text-xs">
+              <p className="font-semibold uppercase tracking-[0.16em] text-rose-500">
+                Change Impact Preview · {impact.impactLevel.toUpperCase()} IMPACT
+              </p>
+              <p className="text-ink-800">{impact.summary}</p>
+              <p className="text-[11px] text-ink-500">
+                Affects: {impact.affectedChapters.join(", ")} · Scope:{" "}
+                {impact.viewportScope}
+              </p>
+            </div>
+          );
+        })()}
       </GlassCard>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -370,6 +420,46 @@ export function OwnerDesignStudio() {
                 {ANIMATION_INTENSITIES.map((a) => (
                   <option key={a} value={a}>
                     {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs font-medium text-ink-700">
+              Spacing &amp; Content Width
+              <select
+                value={globalSettings.contentWidth ?? "balanced"}
+                onChange={(e) =>
+                  setGlobalSettings((prev) => ({
+                    ...prev,
+                    contentWidth: e.target.value as GlobalDesignSettings["contentWidth"],
+                  }))
+                }
+                className="mt-1 w-full rounded-2xl border border-rose-400/25 bg-cream-50 px-3 py-2 text-xs text-ink-900"
+              >
+                {CONTENT_WIDTHS.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs font-medium text-ink-700">
+              Visual Effects
+              <select
+                value={globalSettings.visualEffect ?? "soft-glow"}
+                onChange={(e) =>
+                  setGlobalSettings((prev) => ({
+                    ...prev,
+                    visualEffect: e.target.value as GlobalDesignSettings["visualEffect"],
+                  }))
+                }
+                className="mt-1 w-full rounded-2xl border border-rose-400/25 bg-cream-50 px-3 py-2 text-xs text-ink-900"
+              >
+                {VISUAL_EFFECTS.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
                   </option>
                 ))}
               </select>

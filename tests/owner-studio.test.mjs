@@ -635,3 +635,187 @@ test("Blocker C: Atomic media replacement RPC covers all 5 tables and route enfo
   assert.match(route, /isMediaReservedForDeletion\(admin, oldPath\)/);
   assert.match(route, /isMediaReservedForDeletion\(admin, newPath\)/);
 });
+
+test("Chapters 15, 16, and 17 are owner-editable, guarded, and exclude Chapter 13", async () => {
+  const ps = await import("../src/lib/owner/planned-chapter-schemas.ts");
+
+  assert.equal(ps.isPlannedEditableSlug("final-birthday-message"), true);
+  assert.equal(ps.isPlannedEditableSlug("future-chapter"), true);
+  assert.equal(ps.isPlannedEditableSlug("will-you-marry-me"), true);
+  assert.equal(ps.isPlannedEditableSlug("birthday-cake"), false);
+
+  const badCh15 = ps.validatePlannedChapterPayload("final-birthday-message", {
+    ...ps.DEFAULT_FINAL_BIRTHDAY_MESSAGE,
+    paragraphs: [],
+  });
+  assert.equal(badCh15.ok, false);
+
+  const sampleCheck15 = ps.checkPlannedChapterPublishReadiness(
+    "final-birthday-message",
+    { ...ps.DEFAULT_FINAL_BIRTHDAY_MESSAGE, isSampleContent: false },
+  );
+  assert.equal(sampleCheck15.ok, false);
+
+  const validCh16 = ps.validatePlannedChapterPayload("future-chapter", {
+    eyebrow: "next chapter",
+    title: "Our Next Adventure",
+    description: "Custom future chapter description.",
+    badgeLabel: "Soon",
+    isSampleContent: false,
+  });
+  assert.equal(validCh16.ok, true);
+  assert.equal(
+    ps.checkPlannedChapterPublishReadiness("future-chapter", validCh16.data).ok,
+    true,
+  );
+
+  const validCh17 = ps.validatePlannedChapterPayload("will-you-marry-me", {
+    ...ps.DEFAULT_PROPOSAL_CONTENT,
+    intro: "Custom heartfelt proposal note.",
+    isSampleContent: false,
+  });
+  assert.equal(validCh17.ok, true);
+  assert.equal(
+    ps.checkPlannedChapterPublishReadiness("will-you-marry-me", validCh17.data).ok,
+    true,
+  );
+
+  const apiRoute = readProjectFile("src/app/api/owner/planned-chapters/[slug]/route.ts");
+  assert.match(apiRoute, /requireOwnerApiUser/);
+  assert.match(apiRoute, /requireOwnerMutationGuard/);
+  assert.match(apiRoute, /isPlannedEditableSlug/);
+
+  const designSettings = readProjectFile("src/lib/owner/design-settings.ts");
+  assert.match(designSettings, /plannedChapters/);
+  const designRoute = readProjectFile("src/app/api/owner/design/route.ts");
+  assert.match(designRoute, /plannedChapters/);
+
+  const shell = readProjectFile("src/components/garden/GardenChapterShell.tsx");
+  assert.match(shell, /storyContent\.plannedChapters\?\.\["final-birthday-message"\]/);
+  assert.match(shell, /storyContent\.plannedChapters\?\.\["future-chapter"\]/);
+  assert.match(shell, /storyContent\.plannedChapters\?\.\["will-you-marry-me"\]/);
+
+  const chapterManager = readProjectFile("src/components/owner/OwnerChapterManager.tsx");
+  assert.match(chapterManager, /chapter\.slug === "birthday-cake"/);
+  assert.match(chapterManager, /Protected Chapter/);
+});
+
+test("Owner Control Centre 3.0: Global search, quality checker, design tokens, and Ch 13 exclusion", async () => {
+  const { searchOwnerContent } = await import("../src/lib/owner/content-search.ts");
+  const { runContentQualityCheck } = await import("../src/lib/owner/content-quality.ts");
+  const ds = await import("../src/lib/owner/design-tokens.ts");
+
+  const searchRes = searchOwnerContent(
+    {
+      timeline: [
+        {
+          id: "t1",
+          title: "First Coffee",
+          eventDate: "2024-01-01",
+          description: "Warm latte",
+          isPublished: true,
+        },
+      ],
+      memories: [],
+      reasons: [],
+      quiz: null,
+      staticChapters: {
+        "birthday-cake": { finaleTitle: "First Coffee" },
+        "virtual-gifts": { title: "First Coffee Gift" },
+      },
+      plannedChapterDrafts: {
+        "will-you-marry-me": { intro: "First Coffee Forever" },
+      },
+    },
+    "First Coffee",
+  );
+  assert.ok(searchRes.some((r) => r.chapterSlug === "relationship-timeline" && r.status === "published"));
+  assert.ok(searchRes.some((r) => r.chapterSlug === "virtual-gifts" && r.status === "published"));
+  assert.ok(searchRes.some((r) => r.chapterSlug === "will-you-marry-me" && r.status === "draft"));
+  assert.equal(searchRes.some((r) => r.chapterSlug === "birthday-cake"), false);
+
+  const quality = runContentQualityCheck({
+    timeline: [],
+    memories: [],
+    reasons: [
+      { id: "r1", reasonNumber: 1, title: "A", message: "Same", isPublished: true },
+      { id: "r2", reasonNumber: 2, title: "B", message: "Same", isPublished: true },
+    ],
+    quiz: null,
+    hasPublishedQuiz: false,
+    brokenMediaPaths: ["memories/broken.png"],
+  });
+  assert.equal(quality.checkedChapters, 16);
+  assert.ok(quality.errorCount >= 2);
+  assert.ok(quality.issues.some((i) => i.category === "duplicate-content"));
+  assert.equal(quality.issues.some((i) => i.chapterSlug === "birthday-cake"), false);
+
+  const designPres = ds.resolveGlobalDesignPresentation({
+    contentWidth: "airy",
+    visualEffect: "floating-petals",
+  });
+  assert.equal(designPres.styleVars["--design-max-width"], "74rem");
+  assert.equal(designPres.dataAttributes["data-design-effect"], "floating-petals");
+
+  const studio = readProjectFile("src/components/owner/OwnerStudio.tsx");
+  assert.match(studio, /OwnerGlobalSearch/);
+  assert.match(studio, /OwnerPublishingCommandCentre/);
+  assert.match(studio, /OwnerJourneySimulator/);
+  assert.match(studio, /OwnerQualityChecker/);
+
+  const designStudio = readProjectFile("src/components/owner/OwnerDesignStudio.tsx");
+  assert.match(designStudio, /c\.slug !== "birthday-cake"/);
+});
+
+test("Owner Control Centre 3.0 Prompt 2: Impact analyser, checklist, workspace prefs, Visual QA Lab, and diff types", async () => {
+  const { analyzeChangeImpact } = await import("../src/lib/owner/change-impact.ts");
+  const { buildReleaseChecklist } = await import("../src/lib/owner/release-checklist.ts");
+  const { validateOwnerWorkspacePreferences } = await import("../src/lib/owner/workspace-prefs.ts");
+
+  const globalImpact = analyzeChangeImpact({ kind: "global-design" });
+  assert.equal(globalImpact.impactLevel, "high");
+  assert.equal(globalImpact.viewportScope, "desktop-and-mobile");
+
+  const mediaImpact = analyzeChangeImpact({
+    kind: "media-replace",
+    mediaUsageCount: 3,
+    affectedMediaPaths: ["memories/a.png"],
+  });
+  assert.equal(mediaImpact.disruptsPublishedContent, true);
+
+  const checklist = buildReleaseChecklist({
+    timeline: [{ imagePath: null, imageUrl: null, isPublished: true }],
+    memories: [{ imagePath: "memories/a.png", imageUrl: "https://signed.example/a.png", isPublished: true }],
+    reasons: Array.from({ length: 10 }, () => ({ isPublished: true })),
+    hasPublishedQuiz: true,
+  });
+  assert.equal(checklist.totalChapters, 16);
+  assert.equal(checklist.items.some((i) => i.slug === "birthday-cake"), false);
+  assert.ok(checklist.averageScorePct > 0);
+
+  const prefsCheck = validateOwnerWorkspacePreferences({
+    favoriteChapters: ["relationship-timeline", "birthday-cake"],
+    preferredViewport: "tablet-768",
+    publishingReminders: ["Check puzzle photo"],
+  });
+  assert.equal(prefsCheck.ok, true);
+  assert.deepEqual(prefsCheck.data.favoriteChapters, ["relationship-timeline"]);
+  assert.equal(prefsCheck.data.preferredViewport, "tablet-768");
+
+  const wsRoute = readProjectFile("src/app/api/owner/workspace/route.ts");
+  assert.match(wsRoute, /requireOwnerApiUser/);
+  assert.match(wsRoute, /requireOwnerMutationGuard/);
+
+  const studio = readProjectFile("src/components/owner/OwnerStudio.tsx");
+  assert.match(studio, /OwnerVisualQaLab/);
+  assert.match(studio, /OwnerReleaseChecklist/);
+  assert.match(studio, /OwnerWorkspacePanel/);
+
+  const staticEditor = readProjectFile("src/components/owner/OwnerStaticChapterEditor.tsx");
+  assert.match(staticEditor, /Compare Selected/);
+  assert.match(staticEditor, /compareLeftId/);
+  assert.match(staticEditor, /compareRightId/);
+
+  const chapterGetRoute = readProjectFile("src/app/api/owner/chapters/[slug]/route.ts");
+  assert.match(chapterGetRoute, /payload:\s*r\.payload/);
+});

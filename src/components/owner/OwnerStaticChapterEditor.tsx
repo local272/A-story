@@ -54,6 +54,7 @@ interface ChapterVersionItem {
   id: string;
   version: number;
   status: string;
+  payload?: AnyChapterPayload | null;
   isSampleContent: boolean;
   publishedAt: string | null;
   updatedAt: string | null;
@@ -111,6 +112,8 @@ export function OwnerStaticChapterEditor({
   const [hasPublishedVersion, setHasPublishedVersion] = useState<boolean>(false);
   const [publishedPayload, setPublishedPayload] = useState<AnyChapterPayload | null>(null);
   const [showDiff, setShowDiff] = useState<boolean>(false);
+  const [compareLeftId, setCompareLeftId] = useState<string>("published");
+  const [compareRightId, setCompareRightId] = useState<string>("current-draft");
   const [migrationPending, setMigrationPending] = useState<boolean>(false);
   const [versions, setVersions] = useState<ChapterVersionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -1655,13 +1658,51 @@ export function OwnerStaticChapterEditor({
         </GlassCard>
       ) : null}
 
-      <OwnerRevisionDiffModal
-        open={showDiff}
-        title={chapter?.title ?? slug}
-        published={publishedPayload}
-        draft={payload}
-        onClose={() => setShowDiff(false)}
-      />
+      {(() => {
+        const resolveCompareSide = (
+          sideId: string,
+        ): { label: string; value: unknown | null; note?: string } => {
+          if (sideId === "current-draft") {
+            return {
+              label: `Current Draft (v${draftVersion})`,
+              value: payload,
+            };
+          }
+          if (sideId === "published") {
+            return {
+              label: "Currently Published",
+              value: publishedPayload,
+            };
+          }
+          const found = versions.find((v) => v.id === sideId);
+          if (!found) {
+            return { label: "Selected Version", value: null };
+          }
+          const ts = found.publishedAt ?? found.updatedAt;
+          return {
+            label: `v${found.version} (${found.status})`,
+            value: found.payload ?? null,
+            note: ts ? new Date(ts).toLocaleString() : undefined,
+          };
+        };
+        const leftSide = resolveCompareSide(compareLeftId);
+        const rightSide = resolveCompareSide(compareRightId);
+        const noteParts = [leftSide.note, rightSide.note].filter(Boolean);
+        return (
+          <OwnerRevisionDiffModal
+            open={showDiff}
+            title={chapter?.title ?? slug}
+            published={leftSide.value}
+            draft={rightSide.value}
+            leftLabel={leftSide.label}
+            rightLabel={rightSide.label}
+            metadataNote={
+              noteParts.length > 0 ? noteParts.join(" vs ") : undefined
+            }
+            onClose={() => setShowDiff(false)}
+          />
+        );
+      })()}
 
       <GlassCard className="p-6">
         {loading ? (
@@ -1687,11 +1728,49 @@ export function OwnerStaticChapterEditor({
 
       {versions.length > 0 ? (
         <GlassCard className="p-6">
-          <div className="flex items-center gap-2 text-rose-500">
-            <History className="h-4 w-4" />
-            <h3 className="font-display text-xl font-medium text-ink-900">
-              Version History
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-rose-500">
+              <History className="h-4 w-4" />
+              <h3 className="font-display text-xl font-medium text-ink-900">
+                Version History
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                aria-label="Compare left version"
+                value={compareLeftId}
+                onChange={(e) => setCompareLeftId(e.target.value)}
+                className="rounded-full border border-rose-400/25 bg-cream-50 px-3 py-1.5 text-xs text-ink-900"
+              >
+                <option value="published">Currently Published</option>
+                {versions.map((v) => (
+                  <option key={`l-${v.id}`} value={v.id}>
+                    v{v.version} ({v.status})
+                  </option>
+                ))}
+              </select>
+              <span className="text-ink-500">vs</span>
+              <select
+                aria-label="Compare right version"
+                value={compareRightId}
+                onChange={(e) => setCompareRightId(e.target.value)}
+                className="rounded-full border border-rose-400/25 bg-cream-50 px-3 py-1.5 text-xs text-ink-900"
+              >
+                <option value="current-draft">Current Draft (v{draftVersion})</option>
+                {versions.map((v) => (
+                  <option key={`r-${v.id}`} value={v.id}>
+                    v{v.version} ({v.status})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowDiff(true)}
+                className="cursor-pointer rounded-full bg-rose-500 px-3.5 py-1.5 font-semibold text-cream-50 hover:brightness-105"
+              >
+                Compare Selected
+              </button>
+            </div>
           </div>
           <div className="mt-3 space-y-2">
             {versions.map((v) => (

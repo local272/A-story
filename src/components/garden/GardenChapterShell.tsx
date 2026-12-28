@@ -522,11 +522,16 @@ export function GardenChapterShell({
             content={storyContent.staticChapters?.["confetti-fireworks"]}
           />
         ) : chapter.slug === "final-birthday-message" ? (
-          <FinalBirthdayMessageExperience />
+          <FinalBirthdayMessageExperience
+            content={storyContent.plannedChapters?.["final-birthday-message"]}
+          />
         ) : chapter.slug === "future-chapter" ? (
-          <Chapter16Placeholder />
+          <Chapter16Placeholder
+            content={storyContent.plannedChapters?.["future-chapter"]}
+          />
         ) : chapter.slug === "will-you-marry-me" ? (
           <ProposalExperience
+            content={storyContent.plannedChapters?.["will-you-marry-me"]}
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         ) : !isPhase4Chapter ? (

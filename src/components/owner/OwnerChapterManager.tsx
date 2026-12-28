@@ -291,7 +291,13 @@ export function OwnerChapterManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {chapter.editorWorkspace ? (
+                  {chapter.slug === "birthday-cake" ? (
+                    <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-rose-400/25 bg-blush-100/80 px-4 py-2 text-xs font-semibold text-rose-600">
+                      Protected Chapter
+                    </span>
+                  ) : null}
+
+                  {chapter.editorWorkspace && chapter.slug !== "birthday-cake" ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -315,7 +321,8 @@ export function OwnerChapterManager({
                     </button>
                   ) : null}
 
-                  {chapter.slug !== "future-chapter" &&
+                  {chapter.slug !== "birthday-cake" &&
+                  chapter.slug !== "future-chapter" &&
                   chapter.slug !== "will-you-marry-me" ? (
                     <button
                       type="button"

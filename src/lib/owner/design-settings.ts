@@ -54,7 +54,21 @@ export async function getPublishedDesignSettings(): Promise<{
     };
   }
 
-  const validated = validateGlobalDesignSettings(data?.settings ?? {});
+  const rawSettings =
+    data?.settings &&
+    typeof data.settings === "object" &&
+    !Array.isArray(data.settings)
+      ? (data.settings as Record<string, unknown>)
+      : {};
+  const {
+    plannedChapters: _ignoredPlanned,
+    ownerWorkspace: _ignoredWorkspace,
+    ...designOnly
+  } = rawSettings;
+  void _ignoredPlanned;
+  void _ignoredWorkspace;
+
+  const validated = validateGlobalDesignSettings(designOnly);
   return {
     settings: validated.ok ? validated.data : { ...DEFAULT_GLOBAL_DESIGN_SETTINGS },
     migrationPending: false,

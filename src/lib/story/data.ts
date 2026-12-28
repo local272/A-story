@@ -13,6 +13,10 @@ import {
   getOwnerStaticChapters,
   getPublishedStaticChapters,
 } from "@/lib/story/chapter-content";
+import {
+  getOwnerPlannedChapters,
+  getPublishedPlannedChapters,
+} from "@/lib/owner/planned-chapters-store";
 
 export const STORY_MEDIA_BUCKET = "story-media";
 
@@ -136,13 +140,21 @@ async function fetchStoryBundle(
     updatedAt: row.updated_at ? String(row.updated_at) : null,
   }));
 
-  const [publishedQuiz, ownerQuiz, publishedStatic, ownerStatic] =
-    await Promise.all([
-      getPublishedQuizContent(),
-      publishedOnly ? Promise.resolve(null) : getOwnerQuizContent(),
-      publishedOnly ? getPublishedStaticChapters() : Promise.resolve(null),
-      publishedOnly ? Promise.resolve(null) : getOwnerStaticChapters(),
-    ]);
+  const [
+    publishedQuiz,
+    ownerQuiz,
+    publishedStatic,
+    ownerStatic,
+    publishedPlanned,
+    ownerPlanned,
+  ] = await Promise.all([
+    getPublishedQuizContent(),
+    publishedOnly ? Promise.resolve(null) : getOwnerQuizContent(),
+    publishedOnly ? getPublishedStaticChapters() : Promise.resolve(null),
+    publishedOnly ? Promise.resolve(null) : getOwnerStaticChapters(),
+    publishedOnly ? getPublishedPlannedChapters() : Promise.resolve(null),
+    publishedOnly ? Promise.resolve(null) : getOwnerPlannedChapters(),
+  ]);
 
   const quiz = publishedOnly
     ? (publishedQuiz?.content ?? null)
@@ -169,6 +181,13 @@ async function fetchStoryBundle(
     staticChapterMeta: publishedOnly
       ? publishedStatic?.meta
       : ownerStatic?.meta,
+    plannedChapters: publishedOnly
+      ? publishedPlanned?.chapters
+      : ownerPlanned?.published,
+    plannedChapterDrafts: publishedOnly ? undefined : ownerPlanned?.drafts,
+    plannedChapterMeta: publishedOnly
+      ? publishedPlanned?.meta
+      : ownerPlanned?.meta,
   };
 }
 

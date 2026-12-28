@@ -49,12 +49,35 @@ export async function PUT(request: Request) {
     );
   }
 
+  // Preserve plannedChapters co-stored in site_design_settings.settings
+  const { data: existingRow } = await admin
+    .from("site_design_settings")
+    .select("settings")
+    .eq("id", "global")
+    .maybeSingle();
+
+  const existingSettingsObj =
+    existingRow?.settings &&
+    typeof existingRow.settings === "object" &&
+    !Array.isArray(existingRow.settings)
+      ? (existingRow.settings as Record<string, unknown>)
+      : null;
+  const mergedSettings = {
+    ...validated.data,
+    ...(existingSettingsObj && "plannedChapters" in existingSettingsObj
+      ? { plannedChapters: existingSettingsObj.plannedChapters }
+      : {}),
+    ...(existingSettingsObj && "ownerWorkspace" in existingSettingsObj
+      ? { ownerWorkspace: existingSettingsObj.ownerWorkspace }
+      : {}),
+  };
+
   const { error } = await admin
     .from("site_design_settings")
     .upsert(
       {
         id: "global",
-        settings: validated.data,
+        settings: mergedSettings,
         updated_by: owner.id,
       },
       { onConflict: "id" },

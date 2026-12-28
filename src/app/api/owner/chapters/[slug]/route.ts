@@ -92,6 +92,7 @@ export async function GET(
       id: String(r.id),
       version: Number(r.version),
       status: String(r.status),
+      payload: r.payload ?? null,
       isSampleContent: Boolean(r.is_sample_content),
       publishedAt: r.published_at ? String(r.published_at) : null,
       updatedAt: r.updated_at ? String(r.updated_at) : null,

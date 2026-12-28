@@ -489,11 +489,38 @@ export function OwnerPreviewStudio({
           />
         );
       case "final-birthday-message":
-        return <FinalBirthdayMessageExperience />;
+        return (
+          <FinalBirthdayMessageExperience
+            content={
+              includeDrafts
+                ? storyContent.plannedChapterDrafts?.["final-birthday-message"] ??
+                  storyContent.plannedChapters?.["final-birthday-message"]
+                : storyContent.plannedChapters?.["final-birthday-message"]
+            }
+          />
+        );
       case "future-chapter":
-        return <Chapter16Placeholder />;
+        return (
+          <Chapter16Placeholder
+            content={
+              includeDrafts
+                ? storyContent.plannedChapterDrafts?.["future-chapter"] ??
+                  storyContent.plannedChapters?.["future-chapter"]
+                : storyContent.plannedChapters?.["future-chapter"]
+            }
+          />
+        );
       case "will-you-marry-me":
-        return <ProposalExperience />;
+        return (
+          <ProposalExperience
+            content={
+              includeDrafts
+                ? storyContent.plannedChapterDrafts?.["will-you-marry-me"] ??
+                  storyContent.plannedChapters?.["will-you-marry-me"]
+                : storyContent.plannedChapters?.["will-you-marry-me"]
+            }
+          />
+        );
     }
   };
 

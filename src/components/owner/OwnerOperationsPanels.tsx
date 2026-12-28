@@ -28,7 +28,11 @@ interface MediaAsset {
   sizeBytes: number | null;
   signedUrl: string | null;
   signedUrlError?: boolean;
-  usedBy: Array<{ type: "timeline" | "memory"; id: string; title: string }>;
+  usedBy: Array<{
+    type: "timeline" | "memory" | "chapter" | "chapter_settings" | "site_design";
+    id: string;
+    title: string;
+  }>;
 }
 
 interface MediaLibrarySummary {
@@ -383,6 +387,31 @@ export function OwnerMediaLibrary() {
             folder to inspect specific assets.
           </p>
         ) : null}
+
+        {(() => {
+          const sizeCounts = new Map<number, string[]>();
+          for (const a of assets) {
+            if (a.sizeBytes && a.sizeBytes > 0) {
+              const list = sizeCounts.get(a.sizeBytes) ?? [];
+              list.push(a.name);
+              sizeCounts.set(a.sizeBytes, list);
+            }
+          }
+          const dupGroups = Array.from(sizeCounts.values()).filter(
+            (g) => g.length > 1,
+          );
+          if (dupGroups.length === 0) return null;
+          return (
+            <div className="mt-3 rounded-2xl border border-rose-400/25 bg-cream-50/90 px-4 py-2.5 text-xs text-ink-800">
+              <span className="font-semibold text-rose-600">
+                Duplicate-size candidates detected:
+              </span>{" "}
+              {dupGroups.map((g) => g.join(" & ")).join("; ")}. Consider
+              consolidating with <strong>Replace</strong> before deleting unused
+              copies.
+            </div>
+          );
+        })()}
 
         {status ? (
           <p

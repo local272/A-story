@@ -31,18 +31,32 @@ import {
   OwnerSystemHealth,
 } from "@/components/owner/OwnerOperationsPanels";
 import { OwnerPreviewStudio } from "@/components/owner/OwnerPreviewStudio";
+import { OwnerPlannedChapterEditor } from "@/components/owner/OwnerPlannedChapterEditor";
+import { OwnerGlobalSearch } from "@/components/owner/OwnerGlobalSearch";
+import { OwnerJourneySimulator } from "@/components/owner/OwnerJourneySimulator";
+import { OwnerPublishingCommandCentre } from "@/components/owner/OwnerPublishingCommandCentre";
+import { OwnerQualityChecker } from "@/components/owner/OwnerQualityChecker";
+import { OwnerReleaseChecklist } from "@/components/owner/OwnerReleaseChecklist";
+import { OwnerVisualQaLab } from "@/components/owner/OwnerVisualQaLab";
+import { OwnerWorkspacePanel } from "@/components/owner/OwnerWorkspacePanel";
 import { OwnerQuizEditor } from "@/components/owner/OwnerQuizEditor";
 import { OwnerStaticChapterEditor } from "@/components/owner/OwnerStaticChapterEditor";
 import { APP_ROUTES } from "@/lib/auth/constants";
 import type { ChapterDestinationSlug } from "@/lib/garden/types";
-import type {
-  CmsEditorWorkspace,
-  OwnerActivityEntry,
+import {
+  OWNER_CHAPTER_REGISTRY,
+  type CmsEditorWorkspace,
+  type OwnerActivityEntry,
 } from "@/lib/owner/chapter-registry";
 import {
   isCmsManagedChapterSlug,
   type CmsManagedChapterSlug,
 } from "@/lib/owner/chapter-schemas";
+import {
+  isPlannedEditableSlug,
+  type AnyPlannedChapterPayload,
+  type PlannedEditableSlug,
+} from "@/lib/owner/planned-chapter-schemas";
 import {
   PHOTO_ACCEPT_ATTRIBUTE,
   PHOTO_SIGNATURE_BYTES,
@@ -58,6 +72,8 @@ import type {
 
 type StudioTab =
   | "dashboard"
+  | "global-search"
+  | "workspace-prefs"
   | "chapters"
   | "design-studio"
   | "timeline"
@@ -65,10 +81,15 @@ type StudioTab =
   | "reasons"
   | "quiz"
   | "static-chapter"
+  | "publishing-command"
+  | "release-checklist"
   | "preview"
+  | "visual-qa-lab"
+  | "journey-simulator"
   | "media-library"
   | "system-health"
   | "activity-history"
+  | "quality-checker"
   | "birthday-readiness";
 type MediaFolder = "timeline" | "memories";
 
@@ -120,8 +141,19 @@ export function OwnerStudio({
 }: OwnerStudioProps) {
   const [activeTab, setActiveTab] = useState<StudioTab>("dashboard");
   const [quizDirty, setQuizDirty] = useState(false);
-  const [staticChapterSlug, setStaticChapterSlug] =
-    useState<CmsManagedChapterSlug | null>(null);
+  const [staticChapterSlug, setStaticChapterSlug] = useState<
+    CmsManagedChapterSlug | PlannedEditableSlug | null
+  >(null);
+  const [recentChapters, setRecentChapters] = useState<string[]>([]);
+  const [plannedChapters, setPlannedChapters] = useState(
+    initialContent.plannedChapters,
+  );
+  const [plannedChapterDrafts, setPlannedChapterDrafts] = useState(
+    initialContent.plannedChapterDrafts,
+  );
+  const [plannedChapterMeta, setPlannedChapterMeta] = useState(
+    initialContent.plannedChapterMeta,
+  );
   const [staticChapterDirty, setStaticChapterDirty] = useState(false);
   const [previewTarget, setPreviewTarget] =
     useState<ChapterDestinationSlug | null>(null);
@@ -147,18 +179,13 @@ export function OwnerStudio({
   };
 
   const openEditorWorkspace = (workspace: CmsEditorWorkspace) => {
-    if (
-      workspace === "timeline" ||
-      workspace === "memories" ||
-      workspace === "reasons" ||
-      workspace === "quiz"
-    ) {
-      if (!canLeaveCurrentTab(workspace)) return;
-      setActiveTab(workspace);
-      setStatusMessage(null);
+    if (workspace === "birthday-cake") {
       return;
     }
-    if (isCmsManagedChapterSlug(workspace)) {
+    setRecentChapters((prev) =>
+      [workspace, ...prev.filter((w) => w !== workspace)].slice(0, 6),
+    );
+    if (isCmsManagedChapterSlug(workspace) || isPlannedEditableSlug(workspace)) {
       if (!canLeaveCurrentTab("static-chapter")) return;
       setStaticChapterSlug(workspace);
       setActiveTab("static-chapter");
@@ -995,7 +1022,9 @@ export function OwnerStudio({
     | "system-audit";
 
   const activeSection: NavSectionId =
-    activeTab === "dashboard"
+    activeTab === "dashboard" ||
+    activeTab === "global-search" ||
+    activeTab === "workspace-prefs"
       ? "overview"
       : activeTab === "chapters" || activeTab === "design-studio"
         ? "chapters-design"
@@ -1003,11 +1032,16 @@ export function OwnerStudio({
             activeTab === "memories" ||
             activeTab === "reasons" ||
             activeTab === "quiz" ||
-            activeTab === "static-chapter"
+            activeTab === "static-chapter" ||
+            activeTab === "publishing-command" ||
+            activeTab === "release-checklist"
           ? "content-studio"
           : activeTab === "media-library"
             ? "media-library"
-            : activeTab === "preview" || activeTab === "birthday-readiness"
+            : activeTab === "preview" ||
+                activeTab === "visual-qa-lab" ||
+                activeTab === "birthday-readiness" ||
+                activeTab === "journey-simulator"
               ? "guest-birthday"
               : "system-audit";
 
@@ -1069,7 +1103,45 @@ export function OwnerStudio({
     staticChapters,
     staticChapterDrafts,
     staticChapterMeta,
+    plannedChapters,
+    plannedChapterDrafts,
+    plannedChapterMeta,
   };
+
+  const handlePlannedChapterSync = useCallback(
+    (
+      slug: PlannedEditableSlug,
+      draft: AnyPlannedChapterPayload,
+      published: AnyPlannedChapterPayload | null,
+    ) => {
+      setPlannedChapterDrafts((prev) =>
+        prev ? { ...prev, [slug]: draft } : prev,
+      );
+      if (published) {
+        setPlannedChapters((prev) =>
+          prev ? { ...prev, [slug]: published } : prev,
+        );
+      }
+      setPlannedChapterMeta((prev) =>
+        prev
+          ? {
+              ...prev,
+              [slug]: {
+                state: published ? "published" : "draft-only",
+                draftVersion: (prev[slug]?.draftVersion ?? 0) + 1,
+                publishedVersion: published
+                  ? (prev[slug]?.publishedVersion ?? 1)
+                  : null,
+                isSampleContent: published
+                  ? published.isSampleContent
+                  : draft.isSampleContent,
+              },
+            }
+          : prev,
+      );
+    },
+    [],
+  );
 
   const handleStaticChapterSync = useCallback(
     (
@@ -1166,6 +1238,31 @@ export function OwnerStudio({
           </div>
         </aside>
         <main className="min-w-0 space-y-6">
+          {activeSection === "overview" ? (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
+              {(
+                [
+                  { id: "dashboard", label: "Dashboard" },
+                  { id: "global-search", label: "Global Search" },
+                  { id: "workspace-prefs", label: "Workspace" },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => switchTab(sub.id)}
+                  className={`min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeTab === sub.id
+                      ? "bg-rose-500 text-cream-50 shadow-sm"
+                      : "text-ink-700 hover:bg-blush-100/80"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {activeSection === "chapters-design" ? (
             <div className="flex flex-wrap gap-2 rounded-2xl border border-rose-400/20 bg-white/75 p-2 shadow-sm">
               {(
@@ -1198,6 +1295,8 @@ export function OwnerStudio({
                   { id: "memories", label: "Memories Gallery" },
                   { id: "reasons", label: "Ten Reasons" },
                   { id: "quiz", label: "Chapter 4 Quiz" },
+                  { id: "publishing-command", label: "Publishing Command" },
+                  { id: "release-checklist", label: "Release Checklist" },
                 ] as const
               ).map((sub) => (
                 <button
@@ -1218,6 +1317,39 @@ export function OwnerStudio({
                   Chapter: {staticChapterSlug}
                 </span>
               ) : null}
+              <select
+                aria-label="Jump to chapter editor"
+                value={
+                  activeTab === "static-chapter" && staticChapterSlug
+                    ? staticChapterSlug
+                    : activeTab === "timeline" ||
+                        activeTab === "memories" ||
+                        activeTab === "reasons" ||
+                        activeTab === "quiz"
+                      ? activeTab
+                      : ""
+                }
+                onChange={(e) => {
+                  const val = e.target.value as CmsEditorWorkspace | "";
+                  if (val) openEditorWorkspace(val);
+                }}
+                className="ml-auto min-h-[40px] rounded-xl border border-rose-400/25 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-ink-900 focus:border-rose-400/60 focus:outline-none"
+              >
+                <option value="" disabled>
+                  Jump to any chapter (1–12, 14–17)…
+                </option>
+                {OWNER_CHAPTER_REGISTRY.filter(
+                  (ch) =>
+                    ch.slug !== "birthday-cake" && ch.editorWorkspace !== null,
+                ).map((ch) => (
+                  <option
+                    key={ch.slug}
+                    value={ch.editorWorkspace as CmsEditorWorkspace}
+                  >
+                    Ch {ch.order}: {ch.title}
+                  </option>
+                ))}
+              </select>
             </div>
           ) : null}
 
@@ -1226,6 +1358,8 @@ export function OwnerStudio({
               {(
                 [
                   { id: "preview", label: "Responsive & Guest Preview" },
+                  { id: "visual-qa-lab", label: "Visual QA Lab" },
+                  { id: "journey-simulator", label: "Journey Simulator" },
                   { id: "birthday-readiness", label: "Birthday Readiness" },
                 ] as const
               ).map((sub) => (
@@ -1251,6 +1385,7 @@ export function OwnerStudio({
                 [
                   { id: "system-health", label: "System Health" },
                   { id: "activity-history", label: "Activity History" },
+                  { id: "quality-checker", label: "Quality Checker" },
                 ] as const
               ).map((sub) => (
                 <button
@@ -2015,19 +2150,37 @@ export function OwnerStudio({
       ) : null}
 
       {activeTab === "static-chapter" && staticChapterSlug ? (
-        <OwnerStaticChapterEditor
-          slug={staticChapterSlug}
-          onBack={() => {
-            if (!canLeaveCurrentTab("chapters")) return;
-            setStaticChapterDirty(false);
-            setActiveTab("chapters");
-          }}
-          onDirtyChange={setStaticChapterDirty}
-          onContentSync={handleStaticChapterSync}
-          onActivity={(action, area, detail) => {
-            recordActivity(area, action, detail);
-          }}
-        />
+        isPlannedEditableSlug(staticChapterSlug) ? (
+          <OwnerPlannedChapterEditor
+            key={staticChapterSlug}
+            slug={staticChapterSlug}
+            onBack={() => {
+              if (!canLeaveCurrentTab("chapters")) return;
+              setStaticChapterDirty(false);
+              setActiveTab("chapters");
+            }}
+            onDirtyChange={setStaticChapterDirty}
+            onSaved={handlePlannedChapterSync}
+            onActivity={(action, detail) => {
+              recordActivity("chapter", action, detail);
+            }}
+          />
+        ) : staticChapterSlug !== "birthday-cake" ? (
+          <OwnerStaticChapterEditor
+            key={staticChapterSlug}
+            slug={staticChapterSlug}
+            onBack={() => {
+              if (!canLeaveCurrentTab("chapters")) return;
+              setStaticChapterDirty(false);
+              setActiveTab("chapters");
+            }}
+            onDirtyChange={setStaticChapterDirty}
+            onContentSync={handleStaticChapterSync}
+            onActivity={(action, area, detail) => {
+              recordActivity(area, action, detail);
+            }}
+          />
+        ) : null
       ) : null}
 
       {activeTab === "media-library" ? <OwnerMediaLibrary /> : null}
@@ -2047,6 +2200,63 @@ export function OwnerStudio({
         <OwnerPreviewStudio
           storyContent={liveStoryContent}
           initialTarget={previewTarget}
+        />
+      ) : null}
+
+      {activeTab === "global-search" ? (
+        <OwnerGlobalSearch
+          storyContent={liveStoryContent}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+
+      {activeTab === "publishing-command" ? (
+        <OwnerPublishingCommandCentre
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+
+      {activeTab === "journey-simulator" ? (
+        <OwnerJourneySimulator
+          onOpenPreview={(slug) => {
+            if (!canLeaveCurrentTab("preview")) return;
+            setPreviewTarget(slug);
+            setActiveTab("preview");
+            setStatusMessage(null);
+          }}
+        />
+      ) : null}
+
+      {activeTab === "quality-checker" ? (
+        <OwnerQualityChecker
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+
+      {activeTab === "visual-qa-lab" ? (
+        <OwnerVisualQaLab
+          storyContent={liveStoryContent}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+
+      {activeTab === "release-checklist" ? (
+        <OwnerReleaseChecklist
+          storyContent={liveStoryContent}
+          hasPublishedQuiz={hasPublishedQuiz}
+          onOpenEditor={openEditorWorkspace}
+        />
+      ) : null}
+
+      {activeTab === "workspace-prefs" ? (
+        <OwnerWorkspacePanel
+          recentChapters={recentChapters}
+          onOpenEditor={openEditorWorkspace}
+          onOpenTab={(tab) => switchTab(tab as StudioTab)}
         />
       ) : null}
     </main>

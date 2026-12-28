@@ -35,6 +35,16 @@ export type DecorativeAccent = (typeof DECORATIVE_ACCENTS)[number];
 export const ANIMATION_INTENSITIES = ["gentle", "calm", "reduced"] as const;
 export type AnimationIntensity = (typeof ANIMATION_INTENSITIES)[number];
 
+export const CONTENT_WIDTHS = ["compact", "balanced", "airy"] as const;
+export type ContentWidth = (typeof CONTENT_WIDTHS)[number];
+
+export const VISUAL_EFFECTS = [
+  "soft-glow",
+  "floating-petals",
+  "minimal",
+] as const;
+export type VisualEffect = (typeof VISUAL_EFFECTS)[number];
+
 export interface GlobalDesignSettings {
   palettePreset: PalettePreset;
   typographyPairing: TypographyPairing;
@@ -42,6 +52,8 @@ export interface GlobalDesignSettings {
   cardStyle: CardStyle;
   decorativeAccent: DecorativeAccent;
   animationIntensity: AnimationIntensity;
+  contentWidth?: ContentWidth;
+  visualEffect?: VisualEffect;
 }
 
 export const DEFAULT_GLOBAL_DESIGN_SETTINGS: GlobalDesignSettings = {
@@ -51,6 +63,8 @@ export const DEFAULT_GLOBAL_DESIGN_SETTINGS: GlobalDesignSettings = {
   cardStyle: "frosted-cream",
   decorativeAccent: "botanical-subtle",
   animationIntensity: "gentle",
+  contentWidth: "balanced",
+  visualEffect: "soft-glow",
 };
 
 export const CHAPTER_THEME_VARIANTS = [
@@ -161,6 +175,16 @@ export function validateGlobalDesignSettings(
       raw.animationIntensity,
       ANIMATION_INTENSITIES,
       DEFAULT_GLOBAL_DESIGN_SETTINGS.animationIntensity,
+    ),
+    contentWidth: pickEnum(
+      raw.contentWidth,
+      CONTENT_WIDTHS,
+      DEFAULT_GLOBAL_DESIGN_SETTINGS.contentWidth ?? "balanced",
+    ),
+    visualEffect: pickEnum(
+      raw.visualEffect,
+      VISUAL_EFFECTS,
+      DEFAULT_GLOBAL_DESIGN_SETTINGS.visualEffect ?? "soft-glow",
     ),
   };
 
@@ -289,6 +313,12 @@ const CHAPTER_BG_VARS: Record<
   "warm-peach": { "--background": "#fff1eb" },
 };
 
+const CONTENT_WIDTH_VARS: Record<ContentWidth, Record<string, string>> = {
+  compact: { "--design-max-width": "48rem" },
+  balanced: { "--design-max-width": "64rem" },
+  airy: { "--design-max-width": "74rem" },
+};
+
 export interface ResolvedDesignPresentation<T> {
   resolved: T;
   styleVars: Record<string, string>;
@@ -301,6 +331,8 @@ export function resolveGlobalDesignPresentation(
 ): ResolvedDesignPresentation<GlobalDesignSettings> {
   const checked = validateGlobalDesignSettings(raw);
   const resolved = checked.ok ? checked.data : DEFAULT_GLOBAL_DESIGN_SETTINGS;
+  const widthKey: ContentWidth = resolved.contentWidth ?? "balanced";
+  const effectKey: VisualEffect = resolved.visualEffect ?? "soft-glow";
 
   return {
     resolved,
@@ -308,6 +340,7 @@ export function resolveGlobalDesignPresentation(
       ...PALETTE_CSS_VARS[resolved.palettePreset],
       ...BACKGROUND_TREATMENT_VARS[resolved.backgroundTreatment],
       ...CARD_STYLE_VARS[resolved.cardStyle],
+      ...CONTENT_WIDTH_VARS[widthKey],
     },
     dataAttributes: {
       "data-design-palette": resolved.palettePreset,
@@ -316,6 +349,8 @@ export function resolveGlobalDesignPresentation(
       "data-design-card": resolved.cardStyle,
       "data-design-accent": resolved.decorativeAccent,
       "data-design-motion": resolved.animationIntensity,
+      "data-design-width": widthKey,
+      "data-design-effect": effectKey,
     },
     reducedMotion: resolved.animationIntensity === "reduced",
   };

@@ -439,14 +439,23 @@ export const OWNER_CHAPTER_REGISTRY: readonly OwnerChapterDefinition[] = [
     title: "One Last Birthday Note",
     subtitle: "A birthday note to end the night",
     contentStatus: "planned",
-    contentSource: "placeholder",
-    sourceLocation: "src/lib/garden/data.ts",
-    editability: "planned",
-    editorWorkspace: null,
-    requiresMigrationForCms: true,
-    editableFields: [],
-    mediaDependencies: "Planned",
-    validationSummary: "UI experience built (sample content); awaiting approved CMS schema.",
+    contentSource: "supabase",
+    sourceLocation: "public.site_design_settings (plannedChapters)",
+    editability: "full",
+    editorWorkspace: "final-birthday-message",
+    requiresMigrationForCms: false,
+    editableFields: [
+      "eyebrow",
+      "title",
+      "sealedPrompt",
+      "openLabel",
+      "salutation",
+      "paragraphs",
+      "closingSignature",
+      "replayLabel",
+    ],
+    mediaDependencies: "None (canvas floral illustration)",
+    validationSummary: "Sealed note fields + 1 to 8 paragraphs required; sample copy blocked from publishing.",
     supportsPreview: true,
   },
   {
@@ -456,14 +465,14 @@ export const OWNER_CHAPTER_REGISTRY: readonly OwnerChapterDefinition[] = [
     title: "Something Special Waiting",
     subtitle: "Saved for a chapter yet to come",
     contentStatus: "planned",
-    contentSource: "placeholder",
-    sourceLocation: "src/lib/garden/data.ts",
-    editability: "planned",
-    editorWorkspace: null,
-    requiresMigrationForCms: true,
-    editableFields: [],
-    mediaDependencies: "Placeholder only",
-    validationSummary: "Reserved placeholder only; inaccessible to guests.",
+    contentSource: "supabase",
+    sourceLocation: "public.site_design_settings (plannedChapters)",
+    editability: "full",
+    editorWorkspace: "future-chapter",
+    requiresMigrationForCms: false,
+    editableFields: ["eyebrow", "title", "description", "badgeLabel"],
+    mediaDependencies: "None",
+    validationSummary: "Eyebrow, title, description, and badge label required.",
     supportsPreview: true,
   },
   {
@@ -473,14 +482,25 @@ export const OWNER_CHAPTER_REGISTRY: readonly OwnerChapterDefinition[] = [
     title: "Will You Marry Me?",
     subtitle: "One last question under the stars",
     contentStatus: "planned",
-    contentSource: "placeholder",
-    sourceLocation: "src/lib/adventures/planned-chapters-data.ts",
-    editability: "planned",
-    editorWorkspace: null,
-    requiresMigrationForCms: true,
-    editableFields: [],
+    contentSource: "supabase",
+    sourceLocation: "public.site_design_settings (plannedChapters)",
+    editability: "full",
+    editorWorkspace: "will-you-marry-me",
+    requiresMigrationForCms: false,
+    editableFields: [
+      "eyebrow",
+      "question",
+      "intro",
+      "yesLabel",
+      "noLabel",
+      "noWhisper",
+      "acceptedEyebrow",
+      "acceptedTitle",
+      "acceptedLine",
+      "replayLabel",
+    ],
     mediaDependencies: "None",
-    validationSummary: "Proposal finale UI built (sample copy); awaiting approved CMS schema.",
+    validationSummary: "All prompt and celebration fields required; sample copy blocked from publishing.",
     supportsPreview: true,
   },
 ] as const;
@@ -499,6 +519,33 @@ export function evaluateChapterReadiness(
   const manifestGuestAccessible = chapter.contentStatus === "ready";
 
   if (chapter.contentStatus === "planned") {
+    const plannedSlug =
+      chapter.slug === "final-birthday-message" ||
+      chapter.slug === "future-chapter" ||
+      chapter.slug === "will-you-marry-me"
+        ? chapter.slug
+        : null;
+    if (plannedSlug) {
+      const meta = content.plannedChapterMeta?.[plannedSlug];
+      const hasPublished = meta?.state === "published" && !meta.isSampleContent;
+      return {
+        level: hasPublished ? "attention" : "sample",
+        label: hasPublished ? "Published (Planned Slot)" : "Sample (Planned Slot)",
+        summary: hasPublished
+          ? `Published v${meta?.publishedVersion ?? 1} saved; chapter remains planned in Garden manifest.`
+          : "Editable in Owner Studio; personalize and publish when ready.",
+        blockers: hasPublished
+          ? ["Chapter remains marked planned in Garden manifest."]
+          : ["Using sample copy; personalize and publish in Owner Studio."],
+        contentConfigured: true,
+        contentPublished: hasPublished,
+        guestAccessible: false,
+        isSampleContent: meta?.isSampleContent ?? true,
+        hasPlaceholderImage: false,
+        readyForLaunch: false,
+      };
+    }
+
     return {
       level: "planned",
       label: "Planned",

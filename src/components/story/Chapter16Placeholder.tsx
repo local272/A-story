@@ -2,8 +2,18 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { Sparkles } from "lucide-react";
+import {
+  DEFAULT_FUTURE_CHAPTER_CONTENT,
+  type FutureChapterContent,
+} from "@/lib/owner/planned-chapter-schemas";
 
-export function Chapter16Placeholder() {
+interface Chapter16PlaceholderProps {
+  content?: FutureChapterContent;
+}
+
+export function Chapter16Placeholder({
+  content = DEFAULT_FUTURE_CHAPTER_CONTENT,
+}: Chapter16PlaceholderProps) {
   const prefersReduced = useReducedMotion();
 
   return (
@@ -39,18 +49,18 @@ export function Chapter16Placeholder() {
         </motion.div>
 
         <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-rose-500">
-          saved for later
+          {content.eyebrow}
         </p>
         <h2 className="mt-2 font-display text-3xl font-medium text-ink-900 sm:text-4xl">
-          Something Special Waiting
+          {content.title}
         </h2>
         <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-ink-700">
-          A quiet page in our story, set aside for a moment yet to be written.
+          {content.description}
         </p>
 
         <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-cream-50/90 px-4 py-1.5 text-xs font-medium text-rose-600 shadow-xs">
           <Sparkles className="h-3.5 w-3.5 text-rose-400" />
-          Coming soon
+          {content.badgeLabel}
         </div>
       </motion.div>
     </div>

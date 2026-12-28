@@ -3,6 +3,10 @@ import type {
   StaticChapterContentBundle,
   StaticChapterMetaBundle,
 } from "@/lib/story/chapter-content";
+import type {
+  PlannedChapterContentBundle,
+  PlannedChapterMetaBundle,
+} from "@/lib/owner/planned-chapters-store";
 
 export interface TimelineEventItem {
   id: string;
@@ -51,4 +55,7 @@ export interface StoryContentBundle {
   staticChapters?: StaticChapterContentBundle;
   staticChapterDrafts?: StaticChapterContentBundle;
   staticChapterMeta?: StaticChapterMetaBundle;
+  plannedChapters?: PlannedChapterContentBundle;
+  plannedChapterDrafts?: PlannedChapterContentBundle;
+  plannedChapterMeta?: PlannedChapterMetaBundle;
 }

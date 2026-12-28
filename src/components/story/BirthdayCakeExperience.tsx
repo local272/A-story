@@ -1081,6 +1081,8 @@ function CakeScene({
   const stageRef = useRef<HTMLDivElement>(null);
   const cakeRef = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
+  const celebratedRef = useRef(false);
+  const finaleScheduledRef = useRef(false);
   const completionSignalledRef = useRef(false);
   const autoReturnScheduledRef = useRef(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
@@ -1123,7 +1125,21 @@ function CakeScene({
     };
   }, [measure]);
 
+  const scheduleFinale = useCallback(() => {
+    if (finaleScheduledRef.current) return;
+    finaleScheduledRef.current = true;
+    later(() => setScene("finale"), 4400);
+  }, [later]);
+
+  const scheduleAutoReturn = useCallback(() => {
+    if (autoReturnScheduledRef.current) return;
+    autoReturnScheduledRef.current = true;
+    later(() => onReturn?.(), 9400);
+  }, [later, onReturn]);
+
   const celebrate = useCallback(() => {
+    if (celebratedRef.current) return;
+    celebratedRef.current = true;
     setWished(true);
     clearTimers();
     setBurstSeed((Date.now() % 100000) + 7);
@@ -1135,7 +1151,7 @@ function CakeScene({
       if (ownerPreview) {
         setCompletionError(null);
         // Owner preview never writes guest progression and never auto-returns.
-        later(() => setScene("finale"), 4400);
+        scheduleFinale();
       } else {
         const saved = onCompleted?.(CHAPTER_SLUG);
         if (saved === false) {
@@ -1146,32 +1162,33 @@ function CakeScene({
         } else {
           setCompletionError(null);
           // Let the burst breathe, then settle into the dedication.
-          later(() => setScene("finale"), 4400);
-          if (!autoReturnScheduledRef.current) {
-            autoReturnScheduledRef.current = true;
-            later(() => onReturn?.(), 9400);
-          }
+          scheduleFinale();
+          scheduleAutoReturn();
         }
       }
     } else {
       // Already completed or repeated input: still show the finale.
-      later(() => setScene("finale"), 4400);
+      scheduleFinale();
     }
-  }, [clearTimers, isChapterCompleted, later, onCompleted, onReturn, ownerPreview]);
+  }, [
+    clearTimers,
+    isChapterCompleted,
+    onCompleted,
+    ownerPreview,
+    scheduleAutoReturn,
+    scheduleFinale,
+  ]);
 
   const retryCompletion = useCallback(() => {
     if (ownerPreview) {
       setCompletionError(null);
-      later(() => setScene("finale"), 4400);
+      scheduleFinale();
       return;
     }
     if (isChapterCompleted) {
       setCompletionError(null);
-      later(() => setScene("finale"), 4400);
-      if (!autoReturnScheduledRef.current) {
-        autoReturnScheduledRef.current = true;
-        later(() => onReturn?.(), 9400);
-      }
+      scheduleFinale();
+      scheduleAutoReturn();
       return;
     }
     completionSignalledRef.current = false;
@@ -1184,15 +1201,20 @@ function CakeScene({
     }
     completionSignalledRef.current = true;
     setCompletionError(null);
-    later(() => setScene("finale"), 4400);
-    if (!autoReturnScheduledRef.current) {
-      autoReturnScheduledRef.current = true;
-      later(() => onReturn?.(), 9400);
-    }
-  }, [isChapterCompleted, later, onCompleted, onReturn, ownerPreview]);
+    scheduleFinale();
+    scheduleAutoReturn();
+  }, [
+    isChapterCompleted,
+    onCompleted,
+    ownerPreview,
+    scheduleAutoReturn,
+    scheduleFinale,
+  ]);
 
   const runTimeline = useCallback(() => {
     clearTimers();
+    celebratedRef.current = false;
+    finaleScheduledRef.current = false;
     setWished(false);
     setWishText("");
     setLitIds(new Set());
@@ -1222,17 +1244,18 @@ function CakeScene({
 
   const blowOne = useCallback(
     (id: string) => {
-      if (!canBlow || wished) return;
+      if (!canBlow || wished || !litIds.has(id)) return;
+      const isFinalCandle = litIds.size === 1;
       setLitIds((previous) => {
         if (!previous.has(id)) return previous;
         const next = new Set(previous);
         next.delete(id);
-        if (next.size === 0) celebrate();
         return next;
       });
       setSmokeIds((previous) => (previous.includes(id) ? previous : [...previous, id]));
+      if (isFinalCandle) celebrate();
     },
-    [canBlow, celebrate, wished],
+    [canBlow, celebrate, litIds, wished],
   );
 
   const blowAll = useCallback(() => {
