@@ -29,7 +29,7 @@ export function FinalBirthdayMessageExperience({
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
             transition={{ duration: prefersReduced ? 0.2 : 0.45 }}
-            className="relative mx-auto max-w-2xl overflow-hidden rounded-[2rem] border border-rose-400/25 bg-gradient-to-b from-cream-50/95 via-blush-100/75 to-blush-200/55 p-8 text-center shadow-[0_24px_55px_-22px_rgba(159,59,92,0.22)] backdrop-blur-md sm:p-10"
+            className="vellum-sheet relative mx-auto max-w-2xl overflow-hidden rounded-[2rem] p-8 text-center sm:p-11"
           >
             <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-rose-500">
               {content.eyebrow}
@@ -63,7 +63,7 @@ export function FinalBirthdayMessageExperience({
               openingLine={content.paragraphs[0] ?? ""}
             />
 
-            <article className="relative overflow-hidden rounded-[2rem] border border-rose-400/25 bg-cream-50/95 p-7 text-left shadow-[0_24px_55px_-22px_rgba(159,59,92,0.22)] backdrop-blur-md sm:p-10">
+            <article className="editorial-frame relative overflow-hidden rounded-[2rem] p-7 text-left sm:p-11">
               <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-rose-500">
                 {content.eyebrow}
               </p>

@@ -1175,18 +1175,18 @@ export function OwnerStudio({
   );
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-6 sm:px-8 sm:py-8">
+    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-6 sm:px-8 sm:py-8">
       {/* Studio Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 pb-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-rose-400/30 bg-white/85 text-rose-500 shadow-sm">
+      <header className="silk-panel mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[1.75rem] px-5 py-4 sm:px-7">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/25 bg-cream-50 text-rose-500 shadow-[0_10px_24px_-12px_rgba(196,84,120,0.35)]">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500/85">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500/85">
               Owner Content Studio
             </p>
-            <h1 className="font-display text-2xl font-medium text-ink-900 sm:text-3xl">
+            <h1 className="font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-3xl">
               {ownerName ?? ownerEmail ?? "Verified Owner"}
             </h1>
           </div>
@@ -1195,7 +1195,7 @@ export function OwnerStudio({
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={APP_ROUTES.garden}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-5 py-2 text-sm font-medium text-cream-50 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.45)] transition hover:brightness-105"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-5 py-2 text-sm font-medium text-cream-50 shadow-[0_12px_28px_-10px_rgba(196,84,120,0.48)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
           >
             <Compass className="h-4 w-4" />
             Open Garden
@@ -1214,7 +1214,7 @@ export function OwnerStudio({
           type="button"
           onClick={() => setNavOpen((value) => !value)}
           aria-expanded={navOpen}
-          className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-2xl border border-rose-400/25 bg-white/85 px-4 py-3 text-sm font-semibold text-ink-900 shadow-sm"
+          className="silk-panel inline-flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink-900"
         >
           Workspaces
           <span className="text-xs font-medium text-rose-500">
@@ -1224,7 +1224,7 @@ export function OwnerStudio({
         {navOpen ? (
           <nav
             aria-label="Owner Studio Sections"
-            className="mt-3 space-y-5 rounded-3xl border border-rose-400/20 bg-white/80 p-4 shadow-sm"
+            className="silk-panel mt-3 space-y-5 rounded-3xl p-4"
           >
             {renderNavigation()}
           </nav>
@@ -1233,7 +1233,7 @@ export function OwnerStudio({
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[280px_1fr]">
         <aside className="hidden min-w-0 lg:block">
-          <div className="sticky top-8 rounded-3xl border border-rose-400/20 bg-white/75 p-4 shadow-sm">
+          <div className="silk-panel sticky top-8 rounded-3xl p-4">
             <nav aria-label="Owner Studio Sections">{renderNavigation()}</nav>
           </div>
         </aside>

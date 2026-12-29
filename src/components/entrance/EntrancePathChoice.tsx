@@ -47,43 +47,55 @@ export function EntrancePathChoice({
   }, [isPreparing, onBirthday]);
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[linear-gradient(155deg,#fffaf6_0%,#fde8e4_52%,#fad6db_100%)] px-5 py-10 text-ink-900">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[radial-gradient(1100px_680px_at_50%_15%,#fffaf6_0%,#fde8e4_52%,#fad6db_100%)] px-5 py-10 text-ink-900">
+      <div
+        aria-hidden="true"
+        className="horizon-breathe bloom-aura pointer-events-none absolute left-1/2 top-[12%] h-[460px] w-[460px] -translate-x-1/2 rounded-full blur-2xl"
+      />
+      <div
+        aria-hidden="true"
+        className="cinematic-vignette pointer-events-none absolute inset-0"
+      />
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: prefersReduced ? 0.12 : 0.55, ease: "easeOut" }}
+        transition={{ duration: prefersReduced ? 0.12 : 0.6, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 w-full max-w-4xl"
       >
-        <div className="mb-8 text-center sm:mb-10">
-          <p className="text-xs font-medium tracking-[0.22em] uppercase text-rose-500/80">
+        <div className="mb-9 text-center sm:mb-12">
+          <p className="text-xs font-semibold tracking-[0.26em] uppercase text-rose-500/85">
             A Story Called Us
           </p>
-          <h1 className="mt-3 font-display text-3xl font-semibold leading-tight text-rose-500 sm:text-5xl">
+          <h1 className="mt-3 font-display text-4xl font-medium leading-tight tracking-tight text-ink-900 sm:text-5xl">
             Choose your path
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-700 sm:text-base">
+          <div className="rose-hairline mx-auto mt-4 w-28" />
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-ink-700 sm:text-base">
             Take the long way through our story, or step straight into the
             birthday surprise.
           </p>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-7">
           <motion.button
             type="button"
             onClick={onExplore}
             disabled={isPreparing}
-            whileHover={prefersReduced || isPreparing ? undefined : { y: -4 }}
+            whileHover={prefersReduced || isPreparing ? undefined : { y: -5 }}
             whileTap={isPreparing ? undefined : { scale: 0.985 }}
-            className="group flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-[2rem] border border-rose-400/25 bg-white/85 px-6 py-8 text-center shadow-[0_24px_60px_-28px_rgba(159,59,92,0.35)] transition hover:border-rose-400/45 hover:bg-white disabled:opacity-60"
+            className="vellum-sheet group relative flex min-h-[248px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[2rem] px-7 py-9 text-center transition-all duration-300 hover:border-rose-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 disabled:opacity-60"
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-500 transition group-hover:bg-rose-200">
+            <span className="flex h-15 w-15 items-center justify-center rounded-full border border-rose-400/25 bg-cream-50 text-rose-500 shadow-[0_10px_24px_-8px_rgba(196,84,120,0.28)] transition duration-300 group-hover:scale-105 group-hover:bg-blush-100">
               <Heart className="h-7 w-7" fill="currentColor" strokeWidth={0} />
             </span>
-            <span className="mt-5 font-display text-2xl font-semibold text-rose-500">
+            <span className="mt-5 font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-[1.7rem]">
               Explore Our Story
             </span>
-            <span className="mt-2 text-sm leading-relaxed text-ink-700">
+            <span className="mt-2 max-w-xs text-sm leading-relaxed text-ink-700">
               Walk through every chapter in order.
+            </span>
+            <span className="mt-5 text-[11px] font-semibold tracking-[0.2em] uppercase text-rose-500/85 transition group-hover:text-rose-600">
+              Begin at Chapter 1 →
             </span>
           </motion.button>
 
@@ -91,24 +103,26 @@ export function EntrancePathChoice({
             type="button"
             onClick={handleBirthday}
             disabled={isPreparing}
-            whileHover={prefersReduced || isPreparing ? undefined : { y: -4 }}
+            whileHover={prefersReduced || isPreparing ? undefined : { y: -5 }}
             whileTap={isPreparing ? undefined : { scale: 0.985 }}
-            className="group flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-[2rem] border border-rose-400/25 bg-white/85 px-6 py-8 text-center shadow-[0_24px_60px_-28px_rgba(159,59,92,0.35)] transition hover:border-rose-400/45 hover:bg-white disabled:opacity-60"
+            className="silk-panel group relative flex min-h-[248px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[2rem] px-7 py-9 text-center transition-all duration-300 hover:border-rose-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 disabled:opacity-60"
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-500 transition group-hover:bg-rose-200">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(251,224,204,0.75)_0%,transparent_72%)] transition duration-500 group-hover:scale-125"
+            />
+            <span className="relative flex h-15 w-15 items-center justify-center rounded-full border border-warm-300/55 bg-warm-200/70 text-rose-600 shadow-[0_10px_26px_-8px_rgba(196,84,120,0.3)] transition duration-300 group-hover:scale-105 group-hover:bg-warm-200">
               <Gift className="h-7 w-7" strokeWidth={1.75} />
             </span>
-            <span className="mt-5 font-display text-2xl font-semibold text-rose-500">
+            <span className="relative mt-5 font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-[1.7rem]">
               Go to My Birthday Surprise
             </span>
-            <span className="mt-2 text-sm leading-relaxed text-ink-700">
+            <span className="relative mt-2 max-w-xs text-sm leading-relaxed text-ink-700">
               Step straight into the birthday chapter.
             </span>
-            {isPreparing ? (
-              <span className="mt-4 text-xs text-ink-500" aria-live="polite">
-                Preparing your surprise...
-              </span>
-            ) : null}
+            <span className="relative mt-5 text-[11px] font-semibold tracking-[0.2em] uppercase text-rose-600/85">
+              {isPreparing ? "Preparing your surprise..." : "Enter Celebration →"}
+            </span>
           </motion.button>
         </div>
 

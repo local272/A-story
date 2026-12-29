@@ -25,7 +25,7 @@ export function Chapter16Placeholder({
           duration: prefersReduced ? 0.2 : 0.55,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className="relative overflow-hidden rounded-[2rem] border border-rose-400/25 bg-gradient-to-b from-cream-50/95 via-blush-100/75 to-warm-100/65 p-8 text-center shadow-[0_26px_60px_-24px_rgba(159,59,92,0.22)] backdrop-blur-md sm:p-11"
+        className="silk-panel relative overflow-hidden rounded-[2rem] p-8 text-center sm:p-11"
       >
         <span
           aria-hidden="true"

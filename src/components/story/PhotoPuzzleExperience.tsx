@@ -241,7 +241,7 @@ export function PhotoPuzzleExperience({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
               transition={{ duration: fadeDuration, ease }}
-              className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-white/70 bg-white/70 px-5 py-8 text-center shadow-[0_28px_70px_-40px_rgba(159,59,92,0.55)] backdrop-blur-md sm:px-9 sm:py-10"
+              className="editorial-frame mx-auto mt-6 w-full max-w-xl rounded-[2rem] px-5 py-8 text-center sm:px-9 sm:py-10"
             >
               <div className="mx-auto h-36 w-36 overflow-hidden rounded-2xl border border-rose-400/20 shadow-sm sm:h-40 sm:w-40">
                 <img
@@ -467,7 +467,7 @@ export function PhotoPuzzleExperience({
                 </div>
 
                 <div className="w-full">
-                  <div className="rounded-[26px] border border-white/75 bg-white/70 p-4 shadow-[0_20px_50px_-32px_rgba(159,59,92,0.45)] backdrop-blur-md">
+                  <div className="editorial-frame rounded-[1.75rem] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">
                         {content.trayLabel}
@@ -561,7 +561,7 @@ export function PhotoPuzzleExperience({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: prefersReduced ? 0.2 : 0.5, ease }}
-                        className="mt-4 rounded-[26px] border border-rose-400/25 bg-white/80 p-5 text-center shadow-[0_20px_50px_-30px_rgba(159,59,92,0.5)] backdrop-blur-md"
+                        className="editorial-frame mt-4 rounded-[1.75rem] p-5 text-center"
                       >
                         <div className="mx-auto h-24 w-24 overflow-hidden rounded-2xl border border-rose-400/20 shadow-sm sm:h-28 sm:w-28">
                           <img

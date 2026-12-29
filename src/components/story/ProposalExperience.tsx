@@ -76,7 +76,7 @@ export function ProposalExperience({
               duration: prefersReduced ? 0.2 : 0.65,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="relative overflow-hidden rounded-[2.25rem] border border-rose-400/30 bg-gradient-to-b from-cream-50/95 via-blush-100/80 to-warm-100/70 p-7 text-center shadow-[0_28px_70px_-24px_rgba(159,59,92,0.28)] backdrop-blur-md sm:p-11"
+            className="silk-panel relative overflow-hidden rounded-[2.25rem] p-7 text-center sm:p-12"
           >
             {/* Soft romantic ambient halos */}
             <span

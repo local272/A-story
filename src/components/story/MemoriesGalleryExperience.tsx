@@ -96,7 +96,7 @@ function KeepsakeFrame({
   if (!onOpen) {
     return (
       <div
-        className={`${widthClass} min-w-[220px] rounded-2xl border border-rose-300/30 bg-[#fffdfb] p-3.5 pb-5 shadow-[0_22px_48px_-20px_rgba(120,45,70,0.28),0_0_24px_-12px_rgba(251,224,204,0.4)]`}
+        className={`${widthClass} editorial-frame min-w-[220px] rounded-xl p-4 pb-6`}
       >
         {frameBody}
       </div>
@@ -108,7 +108,7 @@ function KeepsakeFrame({
       type="button"
       onClick={onOpen}
       aria-label={`Open photograph: ${caption}`}
-      className={`${widthClass} min-w-[220px] cursor-pointer rounded-2xl border border-rose-300/30 bg-[#fffdfb] p-3.5 pb-5 text-left shadow-[0_22px_48px_-20px_rgba(120,45,70,0.28),0_0_24px_-12px_rgba(251,224,204,0.4)] transition-all duration-300 hover:-translate-y-1 hover:border-rose-400/50 hover:shadow-[0_28px_52px_-20px_rgba(120,45,70,0.34)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
+      className={`${widthClass} editorial-frame min-w-[220px] cursor-pointer rounded-xl p-4 pb-6 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-rose-400/50 hover:shadow-[0_32px_60px_-24px_rgba(120,45,70,0.36)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
     >
       {frameBody}
     </button>

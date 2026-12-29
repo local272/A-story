@@ -115,6 +115,76 @@ const PROTECTED_CHAPTER_SLUGS = new Set([
   "will-you-marry-me",
 ]);
 
+interface ChapterTransitionChoreography {
+  initial: Record<string, number>;
+  animate: Record<string, number>;
+  exit: Record<string, number>;
+  duration: number;
+}
+
+function getChapterTransition(
+  slug: string,
+  prefersReduced: boolean,
+): ChapterTransitionChoreography {
+  if (prefersReduced) {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      exit: { opacity: 0 },
+      duration: 0.18,
+    };
+  }
+  switch (slug) {
+    case "relationship-timeline":
+      return {
+        initial: { opacity: 0, y: 26 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -16 },
+        duration: 0.58,
+      };
+    case "memories-gallery":
+      return {
+        initial: { opacity: 0, scale: 0.94 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0, scale: 1.02 },
+        duration: 0.55,
+      };
+    case "ten-reasons":
+    case "open-when-letters":
+    case "virtual-gifts":
+      return {
+        initial: { opacity: 0, y: 18, scale: 0.985 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        exit: { opacity: 0, y: 12, scale: 0.99 },
+        duration: 0.52,
+      };
+    case "our-constellation":
+      return {
+        initial: { opacity: 0, scale: 1.04 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0, scale: 0.97 },
+        duration: 0.65,
+      };
+    case "confetti-fireworks":
+    case "final-birthday-message":
+    case "future-chapter":
+    case "will-you-marry-me":
+      return {
+        initial: { opacity: 0, y: 20, scale: 0.97 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        exit: { opacity: 0, scale: 1.02 },
+        duration: 0.6,
+      };
+    default:
+      return {
+        initial: { opacity: 0, scale: 0.96 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0, scale: 1.03 },
+        duration: 0.5,
+      };
+  }
+}
+
 interface GardenChapterShellProps {
   chapter: GardenChapterNode;
   storyContent: StoryContentBundle;
@@ -203,14 +273,16 @@ export function GardenChapterShell({
     storyContent.staticChapterMeta?.["scratch-cards"]?.state === "published" &&
     !scratchCardsContent.isSampleContent;
 
+  const transitionSpec = getChapterTransition(chapter.slug, prefersReduced);
+
   const sectionNode = (
     <motion.section
       key={chapter.slug}
-      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 1.03 }}
+      initial={transitionSpec.initial}
+      animate={transitionSpec.animate}
+      exit={transitionSpec.exit}
       transition={{
-        duration: prefersReduced ? 0.2 : 0.5,
+        duration: transitionSpec.duration,
         ease: [0.22, 1, 0.36, 1],
       }}
       aria-label={chapter.title}

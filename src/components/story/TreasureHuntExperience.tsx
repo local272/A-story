@@ -539,7 +539,7 @@ export function TreasureHuntExperience({
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[28px] border border-warm-300/45 bg-[#fffaf2]/95 p-5 shadow-[0_20px_46px_-22px_rgba(159,59,92,0.26)] sm:p-7">
+            <div className="vellum-sheet relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
               <HeartBurst bursts={bursts} />
               <span
                 aria-hidden="true"

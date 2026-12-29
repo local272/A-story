@@ -139,32 +139,32 @@ export function RelationshipTimelineExperience({
                 <span className="h-2 w-2 rounded-full bg-rose-400" />
               </span>
 
-              <div className="relative rounded-3xl border border-rose-400/25 bg-[#fffcf8]/95 p-5 shadow-[0_18px_38px_-18px_rgba(159,59,92,0.24)] sm:p-6">
+              <div className="vellum-sheet relative rounded-[1.5rem] p-5 transition-shadow duration-300 hover:shadow-[0_28px_60px_-24px_rgba(159,59,92,0.28)] sm:p-7">
                 <div
-                  className={`flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-rose-500 ${
+                  className={`flex flex-wrap items-center gap-2.5 text-xs font-medium uppercase tracking-[0.18em] text-rose-500 ${
                     isEven ? "md:justify-end" : "md:justify-start"
                   }`}
                 >
-                  <span className="rounded-full border border-rose-300/35 bg-blush-50/80 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-rose-600">
-                    {String(idx + 1).padStart(2, "0")}
+                  <span className="rounded-md border border-warm-300/55 bg-warm-200/45 px-2.5 py-0.5 font-display text-xs font-semibold tracking-[0.16em] text-rose-600">
+                    Folio {String(idx + 1).padStart(2, "0")}
                   </span>
                   <CalendarHeart className="h-3.5 w-3.5" />
                   <span>{item.eventDate}</span>
                 </div>
 
-                <h2 className="mt-2.5 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
+                <h2 className="mt-3 font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-[2rem]">
                   {item.title}
                 </h2>
 
                 {item.imageUrl ? (
-                  <div className="mt-4 overflow-hidden rounded-2xl border border-rose-300/35 bg-[#fffaf4] p-2 pb-3 shadow-[0_14px_30px_-16px_rgba(120,45,70,0.28)]">
+                  <div className="mt-4 overflow-hidden rounded-xl border border-warm-300/45 bg-cream-50 p-2.5 pb-3.5 shadow-[0_16px_34px_-18px_rgba(120,45,70,0.3)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.title}
                       loading="lazy"
                       decoding="async"
-                      className="aspect-[4/3] w-full rounded-xl object-cover transition-transform duration-700 ease-out hover:scale-[1.02]"
+                      className="aspect-[4/3] w-full rounded-lg object-cover transition-transform duration-700 ease-out hover:scale-[1.02]"
                     />
                   </div>
                 ) : item.isPlaceholder ? (

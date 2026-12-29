@@ -184,33 +184,52 @@ export function EntranceExperience() {
 
   if (stage === "keypad") {
     return (
-      <div className="relative flex min-h-dvh flex-col justify-between overflow-hidden bg-[#fbf4ec] text-ink-900">
+      <div className="relative flex min-h-dvh flex-col justify-between overflow-hidden bg-[radial-gradient(1100px_680px_at_50%_14%,#fff7f2_0%,#fdece8_50%,#fad9e1_100%)] text-ink-900">
+        {/* Atmospheric dawn-rose horizon glow & vignette */}
+        <div
+          aria-hidden="true"
+          className="horizon-breathe bloom-aura pointer-events-none absolute left-1/2 top-[16%] h-[420px] w-[420px] -translate-x-1/2 rounded-full blur-2xl sm:h-[540px] sm:w-[540px]"
+        />
+        <div
+          aria-hidden="true"
+          className="cinematic-vignette pointer-events-none absolute inset-0"
+        />
+
         <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5 sm:px-10">
-          <span className="text-xs font-medium tracking-[0.2em] uppercase text-ink-500/80">
+          <span className="font-display text-sm font-medium tracking-[0.22em] uppercase text-ink-700/85">
             A Story Called Us
           </span>
           <Link
             href={APP_ROUTES.ownerDashboard}
-            className="text-xs font-medium tracking-[0.16em] uppercase text-ink-500 transition hover:text-rose-500"
+            className="rounded-full border border-rose-400/20 bg-white/60 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.16em] uppercase text-ink-700 backdrop-blur-sm transition hover:border-rose-400/40 hover:bg-white/90 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
           >
             My Space
           </Link>
         </header>
 
-        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-6 text-center">
+        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-6 text-center">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: "easeOut" }}
-            className="flex w-full max-w-xs flex-col items-center"
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: prefersReduced ? 0.15 : 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="silk-panel relative flex w-full max-w-sm flex-col items-center rounded-[2.25rem] px-7 py-9 sm:px-9 sm:py-10"
           >
-            <div className="mb-3 h-14 w-14 drop-shadow-[0_6px_14px_rgba(196,84,120,0.18)]">
-              <FlowerGraphic
-                species="sakura"
-                palette={FLOWER_PALETTES.blush}
-                isActivated={false}
-              />
+            <div className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-cream-50/90 shadow-[0_10px_28px_-8px_rgba(196,84,120,0.28)] ring-1 ring-rose-400/20">
+              <div className="h-12 w-12 drop-shadow-[0_6px_14px_rgba(196,84,120,0.2)]">
+                <FlowerGraphic
+                  species="sakura"
+                  palette={FLOWER_PALETTES.blush}
+                  isActivated={false}
+                />
+              </div>
             </div>
+
+            <h1 className="font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-[1.75rem]">
+              Enter Our Secret Garden
+            </h1>
+            <p className="mt-1 text-xs leading-relaxed text-ink-700/80">
+              Six quiet numbers unlock the path.
+            </p>
 
             {/* 6-heart passcode indicators */}
             <motion.div
@@ -221,7 +240,7 @@ export function EntranceExperience() {
                   : { x: 0 }
               }
               transition={{ duration: 0.4 }}
-              className="mt-6 flex items-center justify-center gap-3"
+              className="mt-6 flex items-center justify-center gap-3.5"
             >
               {[0, 1, 2, 3, 4, 5].map((slot) => {
                 const filled = slot < enteredDigits.length;

@@ -203,7 +203,7 @@ export function LoveQuizExperience({
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[28px] border border-rose-400/25 bg-[#fffcf9]/95 p-5 shadow-[0_20px_44px_-20px_rgba(196,84,120,0.28)] sm:p-7">
+            <div className="silk-panel relative overflow-hidden rounded-[2rem] p-6 sm:p-8">
               <HeartBurst bursts={bursts} />
 
               <h3 className="font-display text-2xl font-medium leading-snug text-ink-900 sm:text-[28px]">

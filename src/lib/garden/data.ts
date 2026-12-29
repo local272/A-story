@@ -194,7 +194,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "Confetti & Fireworks",
         subtitle: "A little confetti for your birthday",
         flowerSrc: "/flowers/flower-01.png",
-        desktopPos: { xPct: 56, yPct: 93 },
+        desktopPos: { xPct: 52, yPct: 90 },
         mobileAlign: "right",
         placeholderNote:
           "[Placeholder — Interactive rose-petal confetti and fireworks scene.]",
@@ -207,7 +207,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "One Last Birthday Note",
         subtitle: "A birthday note to end the night",
         flowerSrc: "/flowers/flower-10.png",
-        desktopPos: { xPct: 76, yPct: 96 },
+        desktopPos: { xPct: 76, yPct: 95 },
         mobileAlign: "center",
         placeholderNote:
           "[Placeholder — Your emotional final birthday dedication will live here.]",
@@ -220,7 +220,7 @@ export async function getGardenManifest(): Promise<GardenManifest> {
         title: "Something Special Waiting",
         subtitle: "Saved for a chapter yet to come",
         flowerSrc: "/flowers/flower-04.png",
-        desktopPos: { xPct: 48, yPct: 97 },
+        desktopPos: { xPct: 50, yPct: 98 },
         mobileAlign: "left",
         placeholderNote:
           "[Placeholder — Reserved for a future chapter.]",

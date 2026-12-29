@@ -1342,16 +1342,16 @@ function CakeScene({
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -z-10 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl transition-opacity duration-700 ${
-          isFinaleScene ? "opacity-100" : "opacity-80"
+          isFinaleScene ? "opacity-100" : "opacity-88"
         }`}
         style={{
           left: `${box.ox}%`,
           top: `calc(${box.oy}% - ${(box.ch * 0.04).toFixed(1)}px)`,
-          width: Math.round(box.cw * 1.56),
-          height: Math.round(box.ch * 1.5),
+          width: Math.round(box.cw * 1.62),
+          height: Math.round(box.ch * 1.56),
           background: isFinaleScene
-            ? "radial-gradient(circle, rgba(255,204,148,0.62) 0%, rgba(252,170,154,0.34) 44%, rgba(252,170,154,0) 72%)"
-            : "radial-gradient(circle, rgba(255,232,208,0.62) 0%, rgba(250,190,199,0.32) 44%, rgba(250,190,199,0) 72%)",
+            ? "radial-gradient(circle, rgba(255,212,158,0.72) 0%, rgba(252,178,164,0.4) 44%, rgba(252,170,154,0) 74%)"
+            : "radial-gradient(circle, rgba(255,235,212,0.68) 0%, rgba(250,192,202,0.36) 44%, rgba(250,190,199,0) 74%)",
         }}
       />
 

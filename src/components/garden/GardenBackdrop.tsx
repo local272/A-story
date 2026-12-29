@@ -17,21 +17,28 @@ export function GardenBackdrop() {
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
       {/* Soft romantic botanical sky & meadow gradients */}
-      <div className="absolute inset-0 bg-[radial-gradient(950px_540px_at_50%_0%,rgba(253,232,239,0.85),transparent_70%),radial-gradient(780px_500px_at_15%_55%,rgba(251,224,204,0.55),transparent_65%),radial-gradient(780px_520px_at_88%_88%,rgba(249,200,217,0.45),transparent_65%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(1050px_580px_at_50%_0%,rgba(253,232,239,0.9),transparent_72%),radial-gradient(840px_540px_at_12%_42%,rgba(251,224,204,0.62),transparent_68%),radial-gradient(820px_560px_at_88%_76%,rgba(249,200,217,0.52),transparent_68%),radial-gradient(700px_480px_at_50%_100%,rgba(253,232,239,0.58),transparent_65%)]" />
 
-      {/* Distant misty meadow hills */}
+      {/* Warm horizon sun-halo */}
+      <div className="horizon-breathe bloom-aura absolute left-1/2 top-[3%] h-[420px] w-[620px] -translate-x-1/2 rounded-full opacity-75 blur-2xl" />
+
+      {/* Distant misty meadow hills (three depth planes) */}
       <svg
-        viewBox="0 0 1440 320"
+        viewBox="0 0 1440 360"
         preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 h-44 w-full opacity-55 sm:h-56"
+        className="absolute bottom-0 left-0 h-52 w-full opacity-65 sm:h-64"
       >
         <path
-          d="M0,224 C240,140 480,260 760,185 C1040,110 1260,220 1440,165 L1440,320 L0,320 Z"
-          fill="rgba(253, 232, 239, 0.72)"
+          d="M0,200 C260,120 520,235 800,160 C1080,88 1280,190 1440,145 L1440,360 L0,360 Z"
+          fill="rgba(250, 208, 223, 0.36)"
         />
         <path
-          d="M0,260 C320,195 620,285 960,215 C1180,170 1320,235 1440,215 L1440,320 L0,320 Z"
-          fill="rgba(251, 224, 204, 0.58)"
+          d="M0,240 C240,155 480,270 760,195 C1040,120 1260,230 1440,175 L1440,360 L0,360 Z"
+          fill="rgba(253, 232, 239, 0.78)"
+        />
+        <path
+          d="M0,278 C320,210 620,300 960,230 C1180,185 1320,250 1440,230 L1440,360 L0,360 Z"
+          fill="rgba(251, 224, 204, 0.62)"
         />
       </svg>
 

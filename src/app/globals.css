@@ -146,6 +146,129 @@ body {
   );
 }
 
+/* ─── WOW UI 5.0 Material & Atmospheric Primitives ────────────────────── */
+
+.silk-panel {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 252, 249, 0.94) 0%,
+    rgba(255, 239, 233, 0.86) 55%,
+    rgba(253, 229, 238, 0.82) 100%
+  );
+  border: 1px solid rgba(224, 122, 154, 0.2);
+  box-shadow:
+    0 32px 72px -28px rgba(159, 59, 92, 0.2),
+    0 2px 12px -4px rgba(196, 84, 120, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.vellum-sheet {
+  background:
+    radial-gradient(
+      120% 80% at 12% 4%,
+      rgba(255, 255, 255, 0.95) 0%,
+      rgba(255, 255, 255, 0) 58%
+    ),
+    linear-gradient(
+      165deg,
+      #fffcf8 0%,
+      #fff4ec 52%,
+      #fde8de 100%
+    );
+  border: 1px solid rgba(212, 148, 126, 0.34);
+  box-shadow:
+    0 28px 60px -30px rgba(124, 62, 78, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.82);
+}
+
+.editorial-frame {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 251, 0.96) 0%,
+    rgba(255, 245, 240, 0.92) 100%
+  );
+  border: 1px solid rgba(159, 59, 92, 0.16);
+  box-shadow:
+    0 22px 54px -26px rgba(70, 35, 50, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.nocturne-rose-panel {
+  background:
+    radial-gradient(
+      120% 90% at 50% 0%,
+      rgba(224, 122, 154, 0.18) 0%,
+      transparent 65%
+    ),
+    linear-gradient(
+      165deg,
+      rgba(56, 26, 44, 0.94) 0%,
+      rgba(74, 34, 56, 0.92) 55%,
+      rgba(48, 22, 38, 0.96) 100%
+    );
+  border: 1px solid rgba(243, 173, 197, 0.26);
+  box-shadow:
+    0 32px 76px -24px rgba(36, 12, 26, 0.55),
+    inset 0 1px 0 rgba(255, 232, 240, 0.16);
+  color: #fff6f3;
+}
+
+.botanical-surface {
+  background:
+    radial-gradient(
+      100% 75% at 88% 10%,
+      rgba(251, 224, 204, 0.45) 0%,
+      transparent 62%
+    ),
+    linear-gradient(
+      152deg,
+      rgba(255, 251, 248, 0.92) 0%,
+      rgba(253, 236, 241, 0.84) 100%
+    );
+  border: 1px solid rgba(224, 122, 154, 0.24);
+  box-shadow:
+    0 24px 56px -24px rgba(159, 59, 92, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.cinematic-vignette {
+  background: radial-gradient(
+    ellipse 80% 70% at 50% 44%,
+    transparent 45%,
+    rgba(243, 173, 197, 0.18) 82%,
+    rgba(196, 84, 120, 0.12) 100%
+  );
+}
+
+.bloom-aura {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(253, 232, 239, 0.88) 0%,
+    rgba(251, 224, 204, 0.48) 42%,
+    transparent 74%
+  );
+}
+
+@keyframes romantic-horizon-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.035) translate3d(0, -6px, 0);
+  }
+}
+
+.horizon-breathe {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: romantic-horizon-breathe 14s ease-in-out infinite;
+  }
+}
+
 @media (max-width: 640px) {
   .glass-panel {
     background: linear-gradient(

@@ -73,7 +73,7 @@ export function ConfettiFireworksExperience({
             handleLaunchButton();
           }
         }}
-        className="relative h-72 w-full cursor-pointer overflow-hidden rounded-[2rem] border border-rose-400/30 bg-[radial-gradient(circle_at_50%_20%,#fff8f5_0%,#fce7ef_50%,#f5cfe0_100%)] shadow-[0_24px_55px_-22px_rgba(159,59,92,0.24)] ring-1 ring-inset ring-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:h-84"
+        className="nocturne-rose-panel relative h-72 w-full cursor-pointer overflow-hidden rounded-[2rem] ring-1 ring-inset ring-blush-200/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:h-84"
       >
         {/* Soft ambient horizon glow without heavy mobile blur */}
         <span

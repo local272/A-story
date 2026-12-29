@@ -478,7 +478,7 @@ export function LovePuzzleExperience({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
               transition={{ duration: fadeDuration, ease }}
-              className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-rose-300/35 bg-white/92 px-5 py-8 text-center shadow-[0_26px_60px_-32px_rgba(159,59,92,0.45)] sm:px-9 sm:py-10"
+              className="silk-panel mx-auto mt-6 w-full max-w-xl rounded-[2rem] px-5 py-8 text-center sm:px-9 sm:py-10"
             >
               <SealedHeart reduced={prefersReduced} />
               <p className="mt-5 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">

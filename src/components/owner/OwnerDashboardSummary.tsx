@@ -53,7 +53,7 @@ function SummaryCard({
   onOpenWorkspace: (workspace: string) => void;
 }) {
   return (
-    <GlassCard className="p-5">
+    <GlassCard variant="editorial" className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-rose-500">

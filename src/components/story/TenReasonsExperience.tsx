@@ -191,10 +191,10 @@ export function TenReasonsExperience({
               }}
               whileHover={prefersReduced ? undefined : { y: -2 }}
               whileTap={{ scale: 0.98 }}
-              className={`min-h-[88px] cursor-pointer rounded-3xl border p-5 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 ${
+              className={`min-h-[92px] cursor-pointer rounded-[1.5rem] border p-5 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 sm:p-6 ${
                 isOpen
-                  ? "border-rose-400/45 bg-[linear-gradient(155deg,#fffdfb_0%,#fdeef3_100%)] shadow-[0_18px_36px_-18px_rgba(196,84,120,0.34)]"
-                  : "border-rose-400/20 bg-white/85 shadow-[0_10px_24px_-16px_rgba(159,59,92,0.2)] hover:border-rose-400/45 hover:bg-white/95"
+                  ? "vellum-sheet border-rose-400/50 shadow-[0_22px_46px_-20px_rgba(196,84,120,0.36)]"
+                  : "botanical-surface border-rose-400/20 hover:border-rose-400/45 hover:shadow-[0_16px_34px_-18px_rgba(159,59,92,0.26)]"
               }`}
             >
               <div className="flex items-center justify-between gap-3">

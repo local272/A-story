@@ -86,7 +86,7 @@ export function ScratchCardsExperience({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
               transition={{ duration: fadeDuration, ease }}
-              className="mx-auto mt-6 w-full max-w-xl rounded-[32px] border border-white/70 bg-white/70 px-5 py-8 text-center shadow-[0_28px_70px_-40px_rgba(159,59,92,0.55)] backdrop-blur-md sm:px-9 sm:py-10"
+              className="botanical-surface mx-auto mt-6 w-full max-w-xl rounded-[2rem] px-5 py-8 text-center sm:px-9 sm:py-10"
             >
               <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-rose-400/30 bg-cream-50/90 text-rose-500 shadow-[0_10px_24px_-14px_rgba(196,84,120,0.45)]">
                 <Sparkles className="h-6 w-6" />
@@ -245,7 +245,7 @@ export function ScratchCardsExperience({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: prefersReduced ? 0.2 : 0.5, ease }}
-                    className="relative mt-6 overflow-hidden rounded-[26px] border border-rose-400/30 bg-white/88 p-5 text-center shadow-[0_22px_54px_-26px_rgba(159,59,92,0.45)] sm:backdrop-blur-md"
+                    className="botanical-surface relative mt-6 overflow-hidden rounded-[1.75rem] p-5 text-center"
                   >
                     <span
                       aria-hidden="true"

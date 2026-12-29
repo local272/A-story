@@ -158,7 +158,7 @@ export function VirtualGiftsExperience({
             initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mx-auto max-w-lg rounded-3xl border border-rose-400/25 bg-cream-50/90 p-6 text-center shadow-sm"
+            className="silk-panel mx-auto max-w-lg rounded-[1.75rem] p-6 text-center"
           >
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-rose-500">
               {content.completedEyebrow}
