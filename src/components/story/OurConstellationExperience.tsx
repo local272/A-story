@@ -383,7 +383,7 @@ export function OurConstellationExperience({
                   duration: prefersReduced ? 0.18 : 0.5,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="mx-auto max-w-lg rounded-[26px] border border-blush-200/25 bg-cream-50/[0.08] px-5 py-5 text-center backdrop-blur-md"
+                className="nocturne-rose-panel mx-auto max-w-lg rounded-[1.75rem] px-5 py-5 text-center"
               >
                 <div className="mx-auto grid h-10 w-10 place-items-center rounded-full border border-warm-200/35 bg-warm-200/10">
                   <Heart className="h-4 w-4 fill-blush-300 text-blush-300" />
@@ -416,7 +416,7 @@ export function OurConstellationExperience({
                   duration: prefersReduced ? 0.15 : 0.35,
                   ease: "easeOut",
                 }}
-                className="mx-auto max-w-lg rounded-[26px] border border-blush-200/20 bg-cream-50/[0.08] px-5 py-4 text-center backdrop-blur-md"
+                className="nocturne-rose-panel mx-auto max-w-lg rounded-[1.75rem] px-5 py-4 text-center"
               >
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-warm-200/85">
                   Star {messageIndex + 1} of {total}

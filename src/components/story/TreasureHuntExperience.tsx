@@ -493,8 +493,8 @@ export function TreasureHuntExperience({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
                   {clue.label} of {total}
                 </p>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-ink-500">
-                  {found} / {total} {content.clueCountLabel}
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">
+                  Expedition Trail · {found} / {total} {content.clueCountLabel}
                 </p>
               </div>
 

@@ -167,7 +167,7 @@ export function OwnerChapterManager({
 
   return (
     <div className="space-y-6">
-      <GlassCard variant="rose" className="p-6">
+      <GlassCard variant="silk" className="p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
           Chapter Management
         </p>
@@ -231,7 +231,7 @@ export function OwnerChapterManager({
             hasPublishedQuiz,
           });
           return (
-            <GlassCard key={chapter.slug} className="p-5">
+            <GlassCard key={chapter.slug} variant="editorial" className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">

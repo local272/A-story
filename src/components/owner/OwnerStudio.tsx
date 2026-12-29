@@ -1175,18 +1175,18 @@ export function OwnerStudio({
   );
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-6 sm:px-8 sm:py-8">
+    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col overflow-x-hidden px-4 py-6 sm:px-8 sm:py-8">
       {/* Studio Header */}
       <header className="silk-panel mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[1.75rem] px-5 py-4 sm:px-7">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/25 bg-cream-50 text-rose-500 shadow-[0_10px_24px_-12px_rgba(196,84,120,0.35)]">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-rose-400/25 bg-cream-50 text-rose-500 shadow-[0_10px_24px_-12px_rgba(196,84,120,0.35)]">
             <ShieldCheck className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500/85">
               Owner Content Studio
             </p>
-            <h1 className="font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-3xl">
+            <h1 className="break-words font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-3xl">
               {ownerName ?? ownerEmail ?? "Verified Owner"}
             </h1>
           </div>

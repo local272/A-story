@@ -64,7 +64,10 @@ export function VirtualGiftsExperience({
         </div>
       </div>
 
-      <p className="text-center text-xs text-ink-500">{content.instruction}</p>
+      <p className="text-center text-xs font-medium tracking-[0.14em] uppercase text-rose-500/80">
+        {content.instruction}
+      </p>
+      <div className="rose-hairline mx-auto w-20" />
 
       <div className="grid gap-5 sm:grid-cols-3">
         {content.gifts.map((gift, index) => {

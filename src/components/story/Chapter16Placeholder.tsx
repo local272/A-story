@@ -54,7 +54,8 @@ export function Chapter16Placeholder({
         <h2 className="mt-2 font-display text-3xl font-medium text-ink-900 sm:text-4xl">
           {content.title}
         </h2>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-ink-700">
+        <div className="rose-hairline mx-auto mt-4 w-24" />
+        <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-ink-700">
           {content.description}
         </p>
 

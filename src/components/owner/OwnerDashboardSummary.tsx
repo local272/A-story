@@ -159,7 +159,7 @@ export function OwnerDashboardSummary({
 
   return (
     <div className="space-y-6">
-      <GlassCard variant="rose" className="p-6">
+      <GlassCard variant="silk" className="p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
           Owner Control Centre
         </p>

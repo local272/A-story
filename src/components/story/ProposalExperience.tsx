@@ -194,7 +194,7 @@ export function ProposalExperience({
               duration: prefersReduced ? 0.2 : 0.65,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="relative overflow-hidden rounded-[2.25rem] border border-rose-400/35 bg-gradient-to-b from-cream-50 via-blush-100/90 to-warm-100/80 p-8 text-center shadow-[0_30px_75px_-22px_rgba(196,84,120,0.35)] backdrop-blur-md sm:p-12"
+            className="silk-panel relative overflow-hidden rounded-[2.25rem] p-8 text-center sm:p-12"
           >
             {/* Celebratory rose-petal radial burst */}
             <div

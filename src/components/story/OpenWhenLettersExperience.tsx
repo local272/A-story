@@ -350,7 +350,7 @@ export function OpenWhenLettersExperience({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: prefersReduced ? 0 : -10 }}
             transition={{ duration: prefersReduced ? 0.18 : 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
-            className="relative overflow-hidden rounded-[36px] border border-warm-300/40 p-6 shadow-[0_22px_52px_-26px_rgba(159,59,92,0.28)] sm:p-10"
+            className="vellum-sheet relative overflow-hidden rounded-[2.25rem] p-6 sm:p-10"
             style={{
               background: "radial-gradient(120% 80% at 50% -10%, #fff5ee 0%, #fde8e0 40%, #f5d3c8 100%)",
             }}

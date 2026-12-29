@@ -34,6 +34,7 @@ export function FinalBirthdayMessageExperience({
             <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-rose-500">
               {content.eyebrow}
             </p>
+            <div className="rose-hairline mx-auto mt-3 w-16" />
             <div className="mx-auto my-6 flex h-20 w-20 items-center justify-center rounded-full border border-rose-400/35 bg-cream-50 text-rose-500 shadow-[0_12px_28px_-14px_rgba(196,84,120,0.45)]">
               <Heart className="h-8 w-8 fill-blush-200" />
             </div>

@@ -203,14 +203,21 @@ export function LoveQuizExperience({
               </div>
             </div>
 
-            <div className="silk-panel relative overflow-hidden rounded-[2rem] p-6 sm:p-8">
+            <div className="silk-panel relative overflow-hidden rounded-[2rem] p-6 sm:p-8 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-8">
               <HeartBurst bursts={bursts} />
 
-              <h3 className="font-display text-2xl font-medium leading-snug text-ink-900 sm:text-[28px]">
-                {question.prompt}
-              </h3>
+              <div className="lg:pr-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500/85">
+                  Parlor Question {String(index + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mt-2 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-[28px]">
+                  {question.prompt}
+                </h3>
+                <div className="rose-hairline mt-4 hidden w-20 lg:block" />
+              </div>
 
-              <div className="mt-5 grid gap-2.5">
+              <div className="mt-5 lg:mt-0">
+                <div className="grid gap-2.5">
                 {question.options.map((option, optionIndex) => {
                   const isPicked = selectedId === option.id;
                   const isRight = option.id === question.correctOptionId;
@@ -315,6 +322,7 @@ export function LoveQuizExperience({
                     </motion.button>
                   ) : null}
                 </AnimatePresence>
+              </div>
               </div>
             </div>
           </motion.div>

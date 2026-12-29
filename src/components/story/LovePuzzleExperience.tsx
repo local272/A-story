@@ -741,7 +741,7 @@ export function LovePuzzleExperience({
 
                 {/* Tray and completion */}
                 <div className="w-full">
-                  <div className="rounded-[26px] border border-white/75 bg-white/70 p-4 shadow-[0_20px_50px_-32px_rgba(159,59,92,0.45)] backdrop-blur-md">
+                  <div className="silk-panel rounded-[1.75rem] p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">
                         {content.trayLabel}

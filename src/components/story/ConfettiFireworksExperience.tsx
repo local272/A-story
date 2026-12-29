@@ -80,6 +80,9 @@ export function ConfettiFireworksExperience({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-[radial-gradient(ellipse_at_50%_100%,rgba(240,185,150,0.45)_0%,transparent_72%)]"
         />
+        <span className="pointer-events-none absolute left-5 top-4 rounded-full border border-blush-200/20 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-blush-100/90">
+          Evening Sky · {bursts.length > 0 ? "Blooming" : "Tap Anywhere"}
+        </span>
         <span
           aria-hidden="true"
           className="pointer-events-none absolute left-[18%] top-[22%] h-1.5 w-1.5 rounded-full bg-rose-400/45"

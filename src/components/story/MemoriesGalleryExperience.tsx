@@ -314,11 +314,19 @@ export function MemoriesGalleryExperience({
           <div className="flex w-full flex-col items-center gap-8 py-6">
             <div className="flex w-full flex-wrap items-start justify-center gap-6 sm:gap-8">
               {displayItems.map((item, idx) => (
-                <KeepsakeFrame
+                <div
                   key={item.id}
-                  item={item}
-                  onOpen={() => setSelectedIndex(idx)}
-                />
+                  className={
+                    idx % 2 === 0
+                      ? "sm:-translate-y-1.5"
+                      : "sm:translate-y-2"
+                  }
+                >
+                  <KeepsakeFrame
+                    item={item}
+                    onOpen={() => setSelectedIndex(idx)}
+                  />
+                </div>
               ))}
             </div>
             <SceneNav

@@ -292,7 +292,7 @@ export function OwnerMediaLibrary() {
 
   return (
     <div className="space-y-6">
-      <GlassCard variant="rose" className="p-6">
+      <GlassCard variant="silk" className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-500">
@@ -335,7 +335,7 @@ export function OwnerMediaLibrary() {
                   setPage(1);
                   setFilter(tab.id);
                 }}
-                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                className={`min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 ${
                   filter === tab.id
                     ? "bg-rose-500 text-cream-50"
                     : "bg-cream-50 text-ink-700 hover:bg-blush-100"
@@ -356,7 +356,7 @@ export function OwnerMediaLibrary() {
               }}
               placeholder="Search filename or usage…"
               aria-label="Search media library"
-              className="rounded-full border border-rose-400/25 bg-cream-50 px-3.5 py-1.5 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none"
+              className="min-h-[44px] rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
             />
             <select
               value={folder}
@@ -365,7 +365,7 @@ export function OwnerMediaLibrary() {
                 setFolder(e.target.value as "all" | "memories" | "timeline");
               }}
               aria-label="Filter media by folder"
-              className="rounded-full border border-rose-400/25 bg-cream-50 px-3.5 py-1.5 text-xs font-medium text-ink-900"
+              className="min-h-[44px] rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs font-medium text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
             >
               <option value="all">All folders</option>
               <option value="memories">Memories</option>

@@ -176,7 +176,7 @@ export function OwnerActivityHistory({
           <button
             type="button"
             onClick={() => void loadActivity(page, area, action)}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/30 bg-white px-4 py-2 text-xs font-semibold text-rose-600"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/30 bg-white px-4 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -193,7 +193,7 @@ export function OwnerActivityHistory({
             }}
             placeholder="Search summaries…"
             aria-label="Search activity history"
-            className="min-w-[180px] flex-1 rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none"
+            className="min-h-[44px] min-w-[180px] flex-1 rounded-full border border-rose-400/25 bg-cream-50 px-4 py-2 text-xs text-ink-900 focus:border-rose-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
           />
 
           <select

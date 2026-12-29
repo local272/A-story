@@ -195,10 +195,7 @@ export function EntranceExperience() {
           className="cinematic-vignette pointer-events-none absolute inset-0"
         />
 
-        <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5 sm:px-10">
-          <span className="font-display text-sm font-medium tracking-[0.22em] uppercase text-ink-700/85">
-            A Story Called Us
-          </span>
+        <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-end px-6 py-5 sm:px-10">
           <Link
             href={APP_ROUTES.ownerDashboard}
             className="rounded-full border border-rose-400/20 bg-white/60 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.16em] uppercase text-ink-700 backdrop-blur-sm transition hover:border-rose-400/40 hover:bg-white/90 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
@@ -214,7 +211,9 @@ export function EntranceExperience() {
             transition={{ duration: prefersReduced ? 0.15 : 0.65, ease: [0.22, 1, 0.36, 1] }}
             className="silk-panel relative flex w-full max-w-sm flex-col items-center rounded-[2.25rem] px-7 py-9 sm:px-9 sm:py-10"
           >
-            <div className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-cream-50/90 shadow-[0_10px_28px_-8px_rgba(196,84,120,0.28)] ring-1 ring-rose-400/20">
+            <h1 className="sr-only">Passcode Gate</h1>
+
+            <div className="relative mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-cream-50/90 shadow-[0_10px_28px_-8px_rgba(196,84,120,0.28)] ring-1 ring-rose-400/20">
               <div className="h-12 w-12 drop-shadow-[0_6px_14px_rgba(196,84,120,0.2)]">
                 <FlowerGraphic
                   species="sakura"
@@ -223,13 +222,6 @@ export function EntranceExperience() {
                 />
               </div>
             </div>
-
-            <h1 className="font-display text-2xl font-medium tracking-tight text-ink-900 sm:text-[1.75rem]">
-              Enter Our Secret Garden
-            </h1>
-            <p className="mt-1 text-xs leading-relaxed text-ink-700/80">
-              Six quiet numbers unlock the path.
-            </p>
 
             {/* 6-heart passcode indicators */}
             <motion.div
@@ -391,11 +383,7 @@ export function EntranceExperience() {
           </motion.div>
         </main>
 
-        <footer className="relative z-10 px-6 py-4 text-center text-xs text-ink-500/70">
-          <p className="font-display text-base font-medium tracking-[0.02em] text-rose-500/80">
-            A Story Called Us
-          </p>
-        </footer>
+        <footer aria-hidden="true" className="relative z-10 h-6" />
       </div>
     );
   }

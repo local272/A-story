@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 
 const DESKTOP_S_PATH =
   "M 260 40 C 260 75, 260 95, 260 110 C 420 140, 680 210, 760 315 C 800 375, 580 430, 480 465 C 320 520, 220 560, 220 595 C 220 650, 650 760, 760 850 C 800 905, 360 1020, 240 1110 C 190 1150, 650 1270, 760 1370 C 800 1425, 340 1530, 240 1610 C 200 1650, 620 1720, 760 1775";
@@ -10,6 +10,9 @@ const MOBILE_WINDING_PATH =
 
 export function GardenBackdrop() {
   const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const haloY = useTransform(scrollYProgress, [0, 1], [0, 48]);
+  const hillsY = useTransform(scrollYProgress, [0, 1], [0, -28]);
 
   return (
     <div
@@ -19,11 +22,15 @@ export function GardenBackdrop() {
       {/* Soft romantic botanical sky & meadow gradients */}
       <div className="absolute inset-0 bg-[radial-gradient(1050px_580px_at_50%_0%,rgba(253,232,239,0.9),transparent_72%),radial-gradient(840px_540px_at_12%_42%,rgba(251,224,204,0.62),transparent_68%),radial-gradient(820px_560px_at_88%_76%,rgba(249,200,217,0.52),transparent_68%),radial-gradient(700px_480px_at_50%_100%,rgba(253,232,239,0.58),transparent_65%)]" />
 
-      {/* Warm horizon sun-halo */}
-      <div className="horizon-breathe bloom-aura absolute left-1/2 top-[3%] h-[420px] w-[620px] -translate-x-1/2 rounded-full opacity-75 blur-2xl" />
+      {/* Warm horizon sun-halo with subtle scroll parallax */}
+      <motion.div
+        style={prefersReduced ? undefined : { y: haloY }}
+        className="horizon-breathe bloom-aura absolute left-1/2 top-[3%] h-[420px] w-[620px] -translate-x-1/2 rounded-full opacity-75 blur-2xl"
+      />
 
-      {/* Distant misty meadow hills (three depth planes) */}
-      <svg
+      {/* Distant misty meadow hills (three depth planes with subtle parallax) */}
+      <motion.svg
+        style={prefersReduced ? undefined : { y: hillsY }}
         viewBox="0 0 1440 360"
         preserveAspectRatio="none"
         className="absolute bottom-0 left-0 h-52 w-full opacity-65 sm:h-64"
@@ -40,7 +47,7 @@ export function GardenBackdrop() {
           d="M0,278 C320,210 620,300 960,230 C1180,185 1320,250 1440,230 L1440,360 L0,360 Z"
           fill="rgba(251, 224, 204, 0.62)"
         />
-      </svg>
+      </motion.svg>
 
       {/* Desktop extended S-shaped glowing garden pathway */}
       <svg

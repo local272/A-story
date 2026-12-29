@@ -134,12 +134,12 @@ export function GardenChapterNode({
 
       {/* Chapter title & subtitle pill */}
       <div
-        className={`mt-2.5 rounded-2xl border bg-cream-50/95 px-3.5 py-1.5 shadow-[0_8px_20px_-10px_rgba(159,59,92,0.22)] md:backdrop-blur-sm ${
+        className={`mt-2.5 rounded-2xl border bg-cream-50/95 px-3.5 py-1.5 transition-shadow duration-300 md:backdrop-blur-sm ${
           isCurrent
-            ? "border-rose-400/35"
+            ? "border-rose-400/55 shadow-[0_12px_28px_-10px_rgba(196,84,120,0.34)]"
             : completed
-              ? "border-warm-300/45"
-              : "border-rose-400/20"
+              ? "border-warm-300/55 shadow-[0_10px_24px_-12px_rgba(240,185,150,0.36)]"
+              : "border-rose-400/20 shadow-[0_8px_20px_-10px_rgba(159,59,92,0.22)]"
         }`}
       >
         {isPreview ? (

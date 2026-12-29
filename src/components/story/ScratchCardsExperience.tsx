@@ -215,9 +215,14 @@ export function ScratchCardsExperience({
                             transition={{ duration: prefersReduced ? 0.15 : 0.38, ease }}
                             className="flex h-full flex-col justify-between"
                           >
-                            <p className="font-sans text-sm leading-relaxed text-ink-700">
-                              {card.message}
-                            </p>
+                            <div>
+                              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-500/80">
+                                Promise No. {String(index + 1).padStart(2, "0")}
+                              </p>
+                              <p className="font-sans text-sm leading-relaxed text-ink-700">
+                                {card.message}
+                              </p>
+                            </div>
                             {card.isSample ? (
                               <p className="mt-3 text-[10px] uppercase tracking-[0.16em] text-rose-500/70">
                                 Temporary sample

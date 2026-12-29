@@ -280,14 +280,15 @@ body {
     -webkit-backdrop-filter: blur(8px);
   }
 
-  .glass-panel-rose {
+  .glass-panel-rose,
+  .silk-panel {
     background: linear-gradient(
       155deg,
-      rgba(255, 250, 248, 0.93),
-      rgba(253, 232, 239, 0.87)
+      rgba(255, 250, 248, 0.94),
+      rgba(253, 232, 239, 0.88)
     );
-    backdrop-filter: blur(9px);
-    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 }
 

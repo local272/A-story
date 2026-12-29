@@ -91,6 +91,14 @@ export function RelationshipTimelineExperience({
 
   return (
     <div className="relative mx-auto w-full max-w-3xl py-4">
+      {/* Editorial Chronicle Bookplate */}
+      <div className="relative z-10 mb-8 flex justify-center">
+        <div className="vellum-sheet inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-600">
+          <CalendarHeart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
+          <span>Chronicle · {displayItems.length} Milestones</span>
+        </div>
+      </div>
+
       {/* Organic central connecting stem */}
       <motion.div
         aria-hidden="true"

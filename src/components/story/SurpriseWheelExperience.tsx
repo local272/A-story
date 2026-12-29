@@ -657,7 +657,7 @@ export function SurpriseWheelExperience({
                 initial="hidden"
                 animate="show"
                 exit="exit"
-                className="glass-panel-rose relative overflow-hidden rounded-[32px] p-6 text-center shadow-[0_28px_70px_-34px_rgba(196,84,120,0.55)] sm:p-8"
+                className="silk-panel relative overflow-hidden rounded-[2rem] p-6 text-center sm:p-8"
               >
                 <WheelCelebration />
                 <span

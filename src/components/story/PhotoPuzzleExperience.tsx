@@ -467,13 +467,13 @@ export function PhotoPuzzleExperience({
                 </div>
 
                 <div className="w-full">
-                  <div className="editorial-frame rounded-[1.75rem] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">
-                        {content.trayLabel}
+                  <div className="editorial-frame rounded-[1.75rem] p-4 sm:p-5">
+                    <div className="flex items-center justify-between gap-2 border-b border-rose-400/15 pb-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
+                        Atelier Tray · {content.trayLabel}
                       </p>
-                      <span className="text-[11px] font-medium text-ink-500">
-                        {remaining.length}
+                      <span className="rounded-full border border-rose-400/20 bg-cream-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
+                        {remaining.length} left
                       </span>
                     </div>
 

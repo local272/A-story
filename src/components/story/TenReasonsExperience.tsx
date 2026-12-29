@@ -254,9 +254,14 @@ export function TenReasonsExperience({
                     }}
                     className="overflow-hidden"
                   >
-                    <p className="mt-3.5 rounded-2xl border border-dashed border-rose-300/40 bg-white/70 px-3.5 py-3 text-sm leading-relaxed text-ink-700">
-                      {reason.message}
-                    </p>
+                    <div className="mt-3.5 rounded-2xl border border-dashed border-rose-300/45 bg-white/75 px-4 py-3.5">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-400">
+                        Pressed Note · {String(reason.reasonNumber).padStart(2, "0")}
+                      </p>
+                      <p className="text-sm leading-relaxed text-ink-700">
+                        {reason.message}
+                      </p>
+                    </div>
                   </motion.div>
                 ) : null}
               </AnimatePresence>

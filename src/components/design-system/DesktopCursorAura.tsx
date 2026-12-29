@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 
 export function DesktopCursorAura() {
   const prefersReduced = useReducedMotion();
   const [enabled, setEnabled] = useState(false);
+  const enabledRef = useRef(false);
 
   const cursorX = useMotionValue(-200);
   const cursorY = useMotionValue(-200);
@@ -26,11 +27,17 @@ export function DesktopCursorAura() {
     const handleMove = (event: PointerEvent) => {
       cursorX.set(event.clientX);
       cursorY.set(event.clientY);
-      setEnabled(true);
+      if (!enabledRef.current) {
+        enabledRef.current = true;
+        setEnabled(true);
+      }
     };
 
     const handleLeave = () => {
-      setEnabled(false);
+      if (enabledRef.current) {
+        enabledRef.current = false;
+        setEnabled(false);
+      }
     };
 
     window.addEventListener("pointermove", handleMove, { passive: true });
