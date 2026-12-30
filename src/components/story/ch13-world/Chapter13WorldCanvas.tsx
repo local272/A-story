@@ -298,6 +298,11 @@ export function Chapter13WorldCanvas({
     }
     renderer.domElement.style.touchAction = "none";
     container.appendChild(renderer.domElement);
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute(
+      "aria-label",
+      "Chapter 13 Stage C 3D Character Prototype",
+    );
 
     let loaders: ReturnType<typeof createCh13AssetLoaders> | null = null;
     let scene: THREE.Scene | null = null;
@@ -601,8 +606,18 @@ export function Chapter13WorldCanvas({
       }
       if (pausedRef.current) return;
       if (key === "enter" || key === " ") {
-        const tag = (event.target as HTMLElement | null)?.tagName;
-        if (tag !== "BUTTON") {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        const isInteractive =
+          tag === "BUTTON" ||
+          tag === "A" ||
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          Boolean(target?.isContentEditable) ||
+          target?.getAttribute("role") === "button" ||
+          target?.getAttribute("role") === "link";
+        if (!isInteractive) {
           event.preventDefault();
           triggerInteractRef.current?.();
         }
