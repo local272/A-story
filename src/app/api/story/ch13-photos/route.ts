@@ -18,7 +18,12 @@ export async function GET(request: Request) {
     },
     getPublishedBirthdayCake: async () => {
       const published = await getPublishedStaticChapters();
-      return published.chapters["birthday-cake"];
+      const meta = published.meta["birthday-cake"];
+      return {
+        content: published.chapters["birthday-cake"] ?? null,
+        state: meta.state,
+        isSampleContent: meta.isSampleContent,
+      };
     },
     getOwnerBirthdayCake: async (scope) => {
       const owner = await getOwnerStaticChapters();

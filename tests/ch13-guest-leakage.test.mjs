@@ -19,8 +19,13 @@ const {
   BIRTHDAY_CAKE_CONTENT,
   createDefaultBirthdayCakeJourneyPhotos,
 } = await import("../src/lib/adventures/birthday-cake-data.ts");
-const { evaluatePublishedChapterRow } = await import(
-  "../src/lib/story/chapter-content.ts"
+const {
+  buildDefaultStaticChapters,
+  buildGuestDefaultStaticChapters,
+  evaluatePublishedChapterRow,
+} = await import("../src/lib/story/chapter-content.ts");
+const { LOVE_PUZZLE_CONTENT } = await import(
+  "../src/lib/adventures/love-puzzle-data.ts"
 );
 
 function makeValid19Photos() {
@@ -91,6 +96,100 @@ test("7M RESOLVER: rejects DB is_sample_content=true, payload isSampleContent=tr
   assert.equal(fixtureMatch.meta.state, "invalid");
 });
 
+test("7M RESOLVER: rejects sample fixture variations that change only one core dedication field", () => {
+  const photos = makeValid19Photos();
+  const variants = [
+    // Only title changed; sample line remains.
+    {
+      ...BIRTHDAY_CAKE_CONTENT,
+      isSampleContent: false,
+      finaleTitle: "A custom title only",
+      journeyPhotos: photos,
+    },
+    // Only line changed; sample title remains.
+    {
+      ...BIRTHDAY_CAKE_CONTENT,
+      isSampleContent: false,
+      finaleLine: "A custom line only.",
+      journeyPhotos: photos,
+    },
+    // Whitespace/case-only change to the sample title plus custom line.
+    {
+      ...BIRTHDAY_CAKE_CONTENT,
+      isSampleContent: false,
+      finaleTitle: "  YOU ARE THE WISH I KEEP MAKING.  ",
+      finaleLine: "A custom line only.",
+      journeyPhotos: photos,
+    },
+    // Only eyebrow changed; both core dedication fields remain sample.
+    {
+      ...BIRTHDAY_CAKE_CONTENT,
+      isSampleContent: false,
+      finaleEyebrow: "a custom eyebrow",
+      journeyPhotos: photos,
+    },
+  ];
+
+  for (const payload of variants) {
+    const res = evaluatePublishedChapterRow("birthday-cake", {
+      version: 1,
+      is_sample_content: false,
+      payload,
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.meta.state, "invalid");
+  }
+});
+
+test("7M RESOLVER: accepts custom core dedication copy while optional dedication fields stay generic", () => {
+  const res = evaluatePublishedChapterRow("birthday-cake", {
+    version: 4,
+    is_sample_content: false,
+    payload: makeValidCustomPayload(),
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.meta.state, "published");
+  // makeValidCustomPayload keeps default finaleEyebrow and finaleSignature.
+  assert.equal(res.data?.finaleEyebrow, BIRTHDAY_CAKE_CONTENT.finaleEyebrow);
+  assert.equal(res.data?.finaleSignature, BIRTHDAY_CAKE_CONTENT.finaleSignature);
+});
+
+test("7M GUEST PAYLOAD: unpublished Chapter 13 defaults are omitted while owner defaults remain", () => {
+  const guest = buildGuestDefaultStaticChapters();
+  assert.equal("birthday-cake" in guest.chapters, false);
+  assert.equal(guest.meta["birthday-cake"].state, "static-fallback");
+  assert.equal(guest.meta["birthday-cake"].isSampleContent, true);
+
+  const serialized = JSON.stringify(guest);
+  assert.equal(serialized.includes(BIRTHDAY_CAKE_CONTENT.finaleTitle), false);
+  assert.equal(serialized.includes(BIRTHDAY_CAKE_CONTENT.finaleLine), false);
+  assert.equal(serialized.includes(BIRTHDAY_CAKE_CONTENT.title), false);
+
+  // Other guest chapters still keep their existing defaults.
+  assert.equal("personal-letter" in guest.chapters, true);
+  assert.equal("photo-puzzle" in guest.chapters, true);
+
+  // Owner editing and owner preview still use the full default bundle.
+  const owner = buildDefaultStaticChapters();
+  assert.ok(owner.chapters["birthday-cake"]);
+  assert.equal(owner.meta["birthday-cake"].state, "static-fallback");
+  assert.equal(owner.meta["birthday-cake"].isSampleContent, true);
+});
+
+test("7M RESOLVER: a valid published non-Chapter-13 chapter is unaffected", () => {
+  const res = evaluatePublishedChapterRow("personal-letter", {
+    version: 2,
+    is_sample_content: false,
+    payload: {
+      ...LOVE_PUZZLE_CONTENT,
+      isSampleContent: false,
+      completedLine: "A genuinely custom closing message for this chapter.",
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.meta.state, "published");
+});
+
 test("7M RESOLVER: rejects incomplete 19-photo payload and invalid published payload", () => {
   // Incomplete (< 19 photos)
   const incomplete = evaluatePublishedChapterRow("birthday-cake", {
@@ -136,4 +235,20 @@ test("7M SHELL GATE: GardenChapterShell gates BOTH 3D world and 2D fallback behi
 
   // On rejection, resolver deletes default sample fallback for birthday-cake
   assert.match(contentLoader, /if \(slug === "birthday-cake"\)\s*\{\s*delete \(chapters as Record<string, unknown>\)\[slug\];\s*\}/);
+});
+
+test("7M OWNER PREVIEW: owner gate bypass and Chapter 13 draft preview wiring remain intact", () => {
+  const shell = fs.readFileSync(
+    path.join(process.cwd(), "src/components/garden/GardenChapterShell.tsx"),
+    "utf8",
+  );
+  const preview = fs.readFileSync(
+    path.join(process.cwd(), "src/components/owner/OwnerPreviewStudio.tsx"),
+    "utf8",
+  );
+
+  assert.match(shell, /const ch13CanOpen = Boolean\(ownerPreview\) \|\| ch13ReadyForGuest/);
+  assert.match(preview, /includeDrafts[\s\S]*storyContent\.staticChapterDrafts\?\.\["birthday-cake"\]/);
+  assert.match(preview, /previewDraft=\{includeDrafts\}/);
+  assert.match(preview, /ownerPreview/);
 });

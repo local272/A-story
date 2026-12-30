@@ -722,11 +722,17 @@ export function findSampleFixtureMatches(
     case "birthday-cake": {
       const d = data as BirthdayCakeContent;
       const def = defaults as BirthdayCakeContent;
-      if (
-        d.finaleTitle.trim() === def.finaleTitle.trim() &&
-        d.finaleLine.trim() === def.finaleLine.trim()
-      ) {
-        matches.push("Birthday Cake finale copy still matches the sample fixture.");
+      const normalize = (value: string) =>
+        value.trim().replace(/\s+/g, " ").toLowerCase();
+      const titleIsDefault =
+        normalize(d.finaleTitle) === normalize(def.finaleTitle);
+      const lineIsDefault = normalize(d.finaleLine) === normalize(def.finaleLine);
+      // Reject when either core dedication field still uses the sample fixture,
+      // so changing only one field cannot make sample content publishable.
+      if (titleIsDefault || lineIsDefault) {
+        matches.push(
+          "Birthday Cake dedication copy still contains the default sample fixture.",
+        );
       }
       break;
     }

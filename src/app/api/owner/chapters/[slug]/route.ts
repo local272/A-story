@@ -103,15 +103,16 @@ export async function GET(
   let draftPayload = draftRow?.payload ?? defaults;
   let publishedPayload = publishedRow?.payload ?? null;
   if (slug === "birthday-cake") {
-    draftPayload = (
-      await resolveBirthdayCakeSignedPhotos(draftPayload as BirthdayCakeContent)
-    ).content;
+    draftPayload =
+      (await resolveBirthdayCakeSignedPhotos(draftPayload as BirthdayCakeContent))
+        .content ?? draftPayload;
     if (publishedPayload) {
-      publishedPayload = (
-        await resolveBirthdayCakeSignedPhotos(
-          publishedPayload as BirthdayCakeContent,
-        )
-      ).content;
+      publishedPayload =
+        (
+          await resolveBirthdayCakeSignedPhotos(
+            publishedPayload as BirthdayCakeContent,
+          )
+        ).content ?? publishedPayload;
     }
   }
 

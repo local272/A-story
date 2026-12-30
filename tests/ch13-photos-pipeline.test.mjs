@@ -114,57 +114,151 @@ test("SIGNING: resolveBirthdayCakeSignedPhotos signs only enabled valid paths an
   assert.equal(resolved.photos[2].signedUrl, "");
 });
 
-test("SECURITY: /api/story/ch13-photos enforces auth, guest published-only, owner scope, and ignores arbitrary paths", async () => {
-  const publishedSlots = createDefaultBirthdayCakeJourneyPhotos();
-  publishedSlots[0] = { ...publishedSlots[0], imagePath: "memories/pub-01.jpg" };
-  const draftSlots = createDefaultBirthdayCakeJourneyPhotos();
-  draftSlots[0] = { ...draftSlots[0], imagePath: "memories/draft-01.jpg" };
+function makePublishedContent(overrides = {}) {
+  const slots = createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+    ...slot,
+    imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+    caption: `Memory ${slot.order}`,
+    alt: `Alt ${slot.order}`,
+    enabled: true,
+  }));
+  return {
+    ...BIRTHDAY_CAKE_CONTENT,
+    isSampleContent: false,
+    finaleTitle: "For Your 25th Birthday",
+    finaleLine: "Every single memory leads us right here.",
+    journeyPhotos: slots,
+    ...overrides,
+  };
+}
 
-  const deps = (role) => ({
+async function realResolveSignedPhotos(content) {
+  const resolved = await resolveBirthdayCakeSignedPhotos(content, async (paths) =>
+    new Map(paths.map((p) => [p, `https://signed.local/${p}`])),
+  );
+  return { photos: resolved.photos, expiresAt: resolved.expiresAt };
+}
+
+function makeDeps(role, publishedResult, ownerContent) {
+  return {
     getSession: async () => (role ? { role } : null),
-    getPublishedBirthdayCake: async () => ({ ...BIRTHDAY_CAKE_CONTENT, journeyPhotos: publishedSlots }),
-    getOwnerBirthdayCake: async (scope) => ({
-      ...BIRTHDAY_CAKE_CONTENT,
-      journeyPhotos: scope === "draft" ? draftSlots : publishedSlots,
-    }),
-    resolveSignedPhotos: async (content) => ({
-      photos: (content.journeyPhotos ?? []).map((s) => ({
-        id: s.id,
-        order: s.order,
-        signedUrl: s.imagePath ? `https://signed.local/${s.imagePath}` : "",
-        alt: s.alt,
-        enabled: s.enabled,
-      })),
-      expiresAt: "2027-01-01T00:00:00.000Z",
-    }),
+    getPublishedBirthdayCake: async () => publishedResult,
+    getOwnerBirthdayCake: async () => ownerContent,
+    resolveSignedPhotos: realResolveSignedPhotos,
+  };
+}
+
+test("SECURITY: /api/story/ch13-photos enforces auth, guest published-only, owner scope, and ignores arbitrary paths", async () => {
+  const validContent = makePublishedContent();
+  const draftContent = makePublishedContent({
+    journeyPhotos: createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+      ...slot,
+      imagePath: `memories/draft-${String(slot.order).padStart(2, "0")}.jpg`,
+      enabled: true,
+    })),
   });
+  const publishedResult = {
+    content: validContent,
+    state: "published",
+    isSampleContent: false,
+  };
 
   const unauth = await handleCh13PhotosGet(
     new Request("http://127.0.0.1/api/story/ch13-photos"),
-    deps(null),
+    makeDeps(null, publishedResult, draftContent),
   );
   assert.equal(unauth.status, 401);
 
   // Guest requesting scope=draft and arbitrary path still receives published only
   const guestRes = await handleCh13PhotosGet(
     new Request("http://127.0.0.1/api/story/ch13-photos?scope=draft&path=memories/hack.jpg"),
-    deps("guest"),
+    makeDeps("guest", publishedResult, draftContent),
   );
   assert.equal(guestRes.status, 200);
   assert.equal(guestRes.body.ok, true);
-  if (guestRes.body.ok) {
-    assert.equal(guestRes.body.photos[0].signedUrl, "https://signed.local/memories/pub-01.jpg");
-  }
+  assert.equal(guestRes.body.photos.length, 19);
+  assert.equal(guestRes.body.photos[0].signedUrl, "https://signed.local/memories/photo-01.jpg");
 
   // Owner requesting scope=draft receives authorized draft
   const ownerDraftRes = await handleCh13PhotosGet(
     new Request("http://127.0.0.1/api/story/ch13-photos?scope=draft"),
-    deps("owner"),
+    makeDeps("owner", publishedResult, draftContent),
   );
   assert.equal(ownerDraftRes.status, 200);
   if (ownerDraftRes.body.ok) {
     assert.equal(ownerDraftRes.body.photos[0].signedUrl, "https://signed.local/memories/draft-01.jpg");
   }
+});
+
+test("SECURITY: guest photo API rejects missing, unpublished, invalid and undefined content", async () => {
+  const content = makePublishedContent();
+  const cases = [
+    null,
+    undefined,
+    { content: null, state: "static-fallback", isSampleContent: true },
+    { content: null, state: "invalid", isSampleContent: true },
+    { content: undefined, state: "error", isSampleContent: true },
+    { content, state: "migration-pending", isSampleContent: true },
+  ];
+
+  for (const publishedResult of cases) {
+    const res = await handleCh13PhotosGet(
+      new Request("http://127.0.0.1/api/story/ch13-photos"),
+      makeDeps("guest", publishedResult, content),
+    );
+    assert.equal(res.status, 404);
+    assert.equal(res.body.ok, false);
+    assert.equal("photos" in res.body, false);
+  }
+});
+
+test("SECURITY: guest photo API rejects DB sample flag, payload sample flag, and fixture variations", async () => {
+  const valid = makePublishedContent();
+  const slotSample = makePublishedContent({ isSampleContent: true });
+  const dbSample = {
+    content: valid,
+    state: "published",
+    isSampleContent: true,
+  };
+  const payloadSample = {
+    content: slotSample,
+    state: "published",
+    isSampleContent: false,
+  };
+  const fixtureSample = makePublishedContent({
+    finaleTitle: BIRTHDAY_CAKE_CONTENT.finaleTitle,
+    finaleLine: BIRTHDAY_CAKE_CONTENT.finaleLine,
+  });
+  const oneFieldChanged = makePublishedContent({
+    finaleLine: BIRTHDAY_CAKE_CONTENT.finaleLine,
+  });
+
+  for (const publishedResult of [
+    dbSample,
+    payloadSample,
+    { content: fixtureSample, state: "published", isSampleContent: false },
+    { content: oneFieldChanged, state: "published", isSampleContent: false },
+  ]) {
+    const res = await handleCh13PhotosGet(
+      new Request("http://127.0.0.1/api/story/ch13-photos"),
+      makeDeps("guest", publishedResult, valid),
+    );
+    assert.equal(res.status, 404);
+    assert.equal(res.body.ok, false);
+    assert.equal("photos" in res.body, false);
+  }
+});
+
+test("SIGNING: resolveBirthdayCakeSignedPhotos handles undefined content without sample slots", async () => {
+  let signerCalled = false;
+  const resolved = await resolveBirthdayCakeSignedPhotos(undefined, async () => {
+    signerCalled = true;
+    return new Map();
+  });
+  assert.equal(resolved.content, null);
+  assert.deepEqual(resolved.photos, []);
+  assert.equal(signerCalled, false);
+  assert.ok(Number.isFinite(Date.parse(resolved.expiresAt)));
 });
 
 test("PHOTO IDENTITY: mergeChapter13Photos preserves deterministic 1..19 order and disabled/missing null state", () => {

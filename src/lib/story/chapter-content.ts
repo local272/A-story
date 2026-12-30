@@ -54,13 +54,21 @@ async function defaultCreateCh13SignedUrls(
  * Never persists signed URLs and preserves all 19 ordered slots.
  */
 export async function resolveBirthdayCakeSignedPhotos(
-  content: BirthdayCakeContent,
+  content: BirthdayCakeContent | null | undefined,
   createSignedUrlsFn: Ch13SignedUrlCreator = defaultCreateCh13SignedUrls,
 ): Promise<{
-  content: BirthdayCakeContent;
+  content: BirthdayCakeContent | null;
   photos: Chapter13MemoryPhoto[];
   expiresAt: string;
 }> {
+  const expiresAt = new Date(
+    Date.now() + CH13_SIGNED_URL_TTL_SECONDS * 1000,
+  ).toISOString();
+
+  if (!content) {
+    return { content: null, photos: [], expiresAt };
+  }
+
   const baseSlots = (
     content.journeyPhotos?.length
       ? content.journeyPhotos
@@ -81,9 +89,6 @@ export async function resolveBirthdayCakeSignedPhotos(
     uniquePaths,
     CH13_SIGNED_URL_TTL_SECONDS,
   );
-  const expiresAt = new Date(
-    Date.now() + CH13_SIGNED_URL_TTL_SECONDS * 1000,
-  ).toISOString();
 
   const resolvedSlots = baseSlots.map((slot) => {
     const canSign = slot.enabled && isValidStoryMediaPath(slot.imagePath);
@@ -158,6 +163,20 @@ export function buildDefaultStaticChapters(): {
     };
   }
 
+  return { chapters, meta };
+}
+
+/**
+ * Guest-side defaults. Chapter 13 has no guest fallback: unpublished sample
+ * copy must not be serialized into guest responses. Owner editing keeps using
+ * buildDefaultStaticChapters().
+ */
+export function buildGuestDefaultStaticChapters(): {
+  chapters: StaticChapterContentBundle;
+  meta: StaticChapterMetaBundle;
+} {
+  const { chapters, meta } = buildDefaultStaticChapters();
+  delete (chapters as Record<string, unknown>)["birthday-cake"];
   return { chapters, meta };
 }
 
@@ -310,7 +329,7 @@ export async function getPublishedStaticChapters(): Promise<{
   chapters: StaticChapterContentBundle;
   meta: StaticChapterMetaBundle;
 }> {
-  const { chapters, meta } = buildDefaultStaticChapters();
+  const { chapters, meta } = buildGuestDefaultStaticChapters();
   const admin = createSupabaseAdminClient();
   if (!admin) {
     for (const slug of CMS_MANAGED_CHAPTER_SLUGS) {
@@ -365,9 +384,20 @@ export async function getPublishedStaticChapters(): Promise<{
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
     } else if (slug === "birthday-cake") {
-      resolved = (
-        await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent)
-      ).content;
+      const signed = await resolveBirthdayCakeSignedPhotos(
+        resolved as BirthdayCakeContent,
+      );
+      if (!signed.content) {
+        delete (chapters as Record<string, unknown>)[slug];
+        meta[slug] = {
+          ...evaluated.meta,
+          state: "invalid",
+          isSampleContent: true,
+          error: "Chapter 13 published content could not be resolved.",
+        };
+        continue;
+      }
+      resolved = signed.content;
     }
 
     (chapters as Record<string, unknown>)[slug] = resolved;
@@ -428,9 +458,9 @@ export async function getOwnerStaticChapters(): Promise<{
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
     } else if (slug === "birthday-cake") {
-      resolved = (
-        await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent)
-      ).content;
+      resolved =
+        (await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent))
+          .content ?? resolved;
     }
 
     if (row.status === "draft") {
