@@ -15,8 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
+import { OwnerChapter13MemoryEditor } from "@/components/owner/OwnerChapter13MemoryEditor";
 import { OwnerRevisionDiffModal } from "@/components/owner/OwnerRevisionDiffModal";
-import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
+import { Chapter13WorldHost } from "@/components/story/ch13-world/Chapter13WorldHost";
+import type { Chapter13MemoryPhoto } from "@/lib/ch13-world/types";
 import { ConfettiFireworksExperience } from "@/components/story/ConfettiFireworksExperience";
 import { LovePuzzleExperience } from "@/components/story/LovePuzzleExperience";
 import { OpenWhenLettersExperience } from "@/components/story/OpenWhenLettersExperience";
@@ -282,6 +284,15 @@ export function OwnerStaticChapterEditor({
     }
     if (dirty) {
       setError("Save your draft changes before publishing.");
+      return;
+    }
+    if (
+      slug === "birthday-cake" &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Publish Chapter 13 (19-photo Memory Collection & Dedication) to the live guest experience?",
+      )
+    ) {
       return;
     }
 
@@ -1110,8 +1121,18 @@ export function OwnerStaticChapterEditor({
       case "birthday-cake": {
         const c = payload as BirthdayCakeContent;
         return (
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-6">
+            <OwnerChapter13MemoryEditor
+              journeyPhotos={c.journeyPhotos}
+              onChange={(journeyPhotos) => updatePayload({ ...c, journeyPhotos })}
+            />
+
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-rose-300/35 bg-blush-50/70 px-4 py-2.5 text-xs text-ink-700">
+                <strong>Dedication Publish Guard:</strong> Finale Title and Finale
+                Message must be customized away from sample copy before publishing.
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Eyebrow">
                 <input
                   className={INPUT_CLASS}
@@ -1274,6 +1295,7 @@ export function OwnerStaticChapterEditor({
                 }
               />
             </Field>
+            </div>
           </div>
         );
       }
@@ -1542,13 +1564,33 @@ export function OwnerStaticChapterEditor({
             content={payload as ConfettiFireworksContent}
           />
         );
-      case "birthday-cake":
+      case "birthday-cake": {
+        const bc = payload as BirthdayCakeContent;
+        const bcPhotos: Chapter13MemoryPhoto[] | undefined =
+          bc.journeyPhotos?.map((slot) => ({
+            id: slot.id,
+            order: slot.order,
+            signedUrl: slot.signedUrl ?? "",
+            alt: slot.alt,
+            caption: slot.caption || undefined,
+            enabled: slot.enabled,
+          }));
         return (
-          <BirthdayCakeExperience
-            content={payload as BirthdayCakeContent}
-            ownerPreview
-          />
+          <div className="overflow-hidden rounded-3xl border border-rose-300/40">
+            <Chapter13WorldHost
+              photos={bcPhotos}
+              dedication={{
+                eyebrow: bc.finaleEyebrow,
+                heading: bc.finaleTitle,
+                message: bc.finaleLine,
+                closing: bc.finaleSignature,
+              }}
+              previewDraft
+              ownerPreview
+            />
+          </div>
         );
+      }
     }
   };
 

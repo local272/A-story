@@ -1,3 +1,29 @@
+export const BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT = 19;
+
+export interface BirthdayCakeJourneyPhoto {
+  id: string;
+  order: number;
+  imagePath: string;
+  signedUrl?: string;
+  caption: string;
+  alt: string;
+  enabled: boolean;
+}
+
+export function createDefaultBirthdayCakeJourneyPhotos(): BirthdayCakeJourneyPhoto[] {
+  return Array.from({ length: BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT }, (_, idx) => {
+    const order = idx + 1;
+    return {
+      id: `memory-${String(order).padStart(2, "0")}`,
+      order,
+      imagePath: "",
+      caption: "",
+      alt: "",
+      enabled: true,
+    };
+  });
+}
+
 export interface BirthdayCakeContent {
   eyebrow: string;
   title: string;
@@ -25,6 +51,7 @@ export interface BirthdayCakeContent {
   replayLabel: string;
   isSampleContent: boolean;
   lovedOneName: string;
+  journeyPhotos?: BirthdayCakeJourneyPhoto[];
 }
 
 export const BIRTHDAY_CAKE_CONTENT: BirthdayCakeContent = {
@@ -60,4 +87,5 @@ export const BIRTHDAY_CAKE_CONTENT: BirthdayCakeContent = {
   replayLabel: "Re-light the candles",
   isSampleContent: true,
   lovedOneName: "my love",
+  journeyPhotos: createDefaultBirthdayCakeJourneyPhotos(),
 };

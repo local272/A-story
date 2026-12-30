@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { MotionConfig, motion, useReducedMotion } from "framer-motion";
 import {
   resolveChapterDesignPresentation,
@@ -11,6 +11,8 @@ import { ArrowLeft, Sparkles } from "lucide-react";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
 import { ChapterPreparingState } from "@/components/garden/ChapterPreparingState";
 import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
+import { Chapter13WorldHost } from "@/components/story/ch13-world/Chapter13WorldHost";
+import type { Chapter13MemoryPhoto } from "@/lib/ch13-world/types";
 import { Chapter16Placeholder } from "@/components/story/Chapter16Placeholder";
 import { ConfettiFireworksExperience } from "@/components/story/ConfettiFireworksExperience";
 import { FinalBirthdayMessageExperience } from "@/components/story/FinalBirthdayMessageExperience";
@@ -226,6 +228,11 @@ export function GardenChapterShell({
   const isScratchCards = chapter.slug === "scratch-cards";
   const isOpenWhenLetters = chapter.slug === "open-when-letters";
   const isBirthdayCake = chapter.slug === "birthday-cake";
+  const [ch13UseFallback, setCh13UseFallback] = useState(false);
+  const handleCh13WebGLUnavailable = useCallback(() => {
+    setCh13UseFallback(true);
+  }, []);
+  const isCh13WorldActive = isBirthdayCake && !ch13UseFallback;
   const isFullBleed = isLovePuzzle || isTreasureHunt;
   const shellTheme = CHAPTER_SHELL_THEMES[chapter.slug];
   const headerVariant: HeaderVariant = shellTheme?.headerVariant ?? "default";
@@ -234,6 +241,7 @@ export function GardenChapterShell({
   const compactHeader = isFullBleed || isBirthdayCake;
 
   useEffect(() => {
+    if (isCh13WorldActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onReturn();
@@ -241,7 +249,7 @@ export function GardenChapterShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onReturn]);
+  }, [isCh13WorldActive, onReturn]);
 
   const isPhase4Chapter =
     chapter.slug === "relationship-timeline" ||
@@ -275,6 +283,60 @@ export function GardenChapterShell({
 
   const transitionSpec = getChapterTransition(chapter.slug, prefersReduced);
 
+  const ch13Content = storyContent.staticChapters?.["birthday-cake"];
+  const ch13Photos: Chapter13MemoryPhoto[] | undefined = useMemo(() => {
+    const raw = ch13Content?.journeyPhotos;
+    if (!raw || raw.length === 0) return undefined;
+    return raw.map((slot) => ({
+      id: slot.id,
+      order: slot.order,
+      signedUrl: slot.signedUrl ?? "",
+      alt: slot.alt,
+      caption: slot.caption || undefined,
+      enabled: slot.enabled,
+    }));
+  }, [ch13Content]);
+
+  const ch13Dedication = useMemo(
+    () =>
+      ch13Content
+        ? {
+            eyebrow: ch13Content.finaleEyebrow,
+            heading: ch13Content.finaleTitle,
+            message: ch13Content.finaleLine,
+            closing: ch13Content.finaleSignature,
+          }
+        : undefined,
+    [ch13Content],
+  );
+
+  if (isCh13WorldActive) {
+    return (
+      <motion.section
+        key={`${chapter.slug}-3d`}
+        initial={transitionSpec.initial}
+        animate={transitionSpec.animate}
+        exit={transitionSpec.exit}
+        transition={{
+          duration: transitionSpec.duration,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        aria-label={chapter.title}
+        className="relative z-20 h-dvh w-full overflow-hidden bg-[#fde8e4] p-0"
+      >
+        <Chapter13WorldHost
+          photos={ch13Photos}
+          dedication={ch13Dedication}
+          onCompleted={ownerPreview ? undefined : onChapterCompleted}
+          onReturn={onReturn}
+          isChapterCompleted={isChapterCompleted}
+          ownerPreview={ownerPreview}
+          onWebGLUnavailable={handleCh13WebGLUnavailable}
+        />
+      </motion.section>
+    );
+  }
+
   const sectionNode = (
     <motion.section
       key={chapter.slug}
@@ -293,6 +355,8 @@ export function GardenChapterShell({
       }
       {...(isProtectedChapter ? {} : chapterPresentation.dataAttributes)}
       className={`relative z-20 flex min-h-dvh flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 ${
+        isBirthdayCake ? "overflow-x-clip" : ""
+      } ${
         isConstellation ? "bg-[#1b0e15] text-cream-50" : ""
       } ${isLovePuzzle ? "bg-[radial-gradient(circle_at_50%_0%,#ffe9ef_0%,#fbd8e0_46%,#f7c8d3_100%)]" : ""} ${
         isTreasureHunt

@@ -1,5 +1,10 @@
 import { isValidStoryMediaPath } from "@/lib/media/storage-path";
 import {
+  createDefaultBirthdayCakeJourneyPhotos,
+  type BirthdayCakeContent,
+} from "@/lib/adventures/birthday-cake-data";
+import type { Chapter13MemoryPhoto } from "@/lib/ch13-world/types";
+import {
   CMS_MANAGED_CHAPTER_SLUGS,
   getDefaultChapterContent,
   validateChapterPayload,
@@ -10,6 +15,100 @@ import type { PhotoPuzzleContent } from "@/lib/adventures/types";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const STORY_MEDIA_BUCKET = "story-media";
+export const CH13_SIGNED_URL_TTL_SECONDS = 3600;
+
+export type Ch13SignedUrlCreator = (
+  paths: string[],
+  expiresInSec: number,
+) => Promise<Map<string, string>>;
+
+async function defaultCreateCh13SignedUrls(
+  paths: string[],
+  expiresInSec: number,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (paths.length === 0) return map;
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return map;
+
+  const { data, error } = await admin.storage
+    .from(STORY_MEDIA_BUCKET)
+    .createSignedUrls(paths, expiresInSec);
+
+  if (error || !data) return map;
+
+  for (const row of data) {
+    if (row.path && row.signedUrl && !row.error) {
+      map.set(row.path, row.signedUrl);
+    }
+  }
+  return map;
+}
+
+/**
+ * Resolves server-side signed URLs for enabled, valid story-media paths in Chapter 13.
+ * Never persists signed URLs and preserves all 19 ordered slots.
+ */
+export async function resolveBirthdayCakeSignedPhotos(
+  content: BirthdayCakeContent,
+  createSignedUrlsFn: Ch13SignedUrlCreator = defaultCreateCh13SignedUrls,
+): Promise<{
+  content: BirthdayCakeContent;
+  photos: Chapter13MemoryPhoto[];
+  expiresAt: string;
+}> {
+  const baseSlots = (
+    content.journeyPhotos?.length
+      ? content.journeyPhotos
+      : createDefaultBirthdayCakeJourneyPhotos()
+  )
+    .slice()
+    .sort((a, b) => a.order - b.order);
+
+  const uniquePaths = Array.from(
+    new Set(
+      baseSlots
+        .filter((slot) => slot.enabled && isValidStoryMediaPath(slot.imagePath))
+        .map((slot) => slot.imagePath),
+    ),
+  );
+
+  const signedMap = await createSignedUrlsFn(
+    uniquePaths,
+    CH13_SIGNED_URL_TTL_SECONDS,
+  );
+  const expiresAt = new Date(
+    Date.now() + CH13_SIGNED_URL_TTL_SECONDS * 1000,
+  ).toISOString();
+
+  const resolvedSlots = baseSlots.map((slot) => {
+    const canSign = slot.enabled && isValidStoryMediaPath(slot.imagePath);
+    const signedUrl = canSign ? (signedMap.get(slot.imagePath) ?? "") : "";
+    return {
+      ...slot,
+      signedUrl,
+    };
+  });
+
+  const photos: Chapter13MemoryPhoto[] = resolvedSlots.map((slot) => ({
+    id: slot.id,
+    order: slot.order,
+    signedUrl: slot.signedUrl ?? "",
+    alt: slot.alt,
+    caption: slot.caption || undefined,
+    enabled: slot.enabled,
+  }));
+
+  return {
+    content: {
+      ...content,
+      journeyPhotos: resolvedSlots,
+    },
+    photos,
+    expiresAt,
+  };
+}
 
 export type ChapterContentLoadState =
   | "published"
@@ -167,6 +266,10 @@ export async function getPublishedStaticChapters(): Promise<{
     let resolved = validation.data;
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
+    } else if (slug === "birthday-cake") {
+      resolved = (
+        await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent)
+      ).content;
     }
 
     (chapters as Record<string, unknown>)[slug] = resolved;
@@ -231,6 +334,10 @@ export async function getOwnerStaticChapters(): Promise<{
     let resolved = validation.data;
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
+    } else if (slug === "birthday-cake") {
+      resolved = (
+        await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent)
+      ).content;
     }
 
     if (row.status === "draft") {

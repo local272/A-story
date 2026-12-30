@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { requireOwnerApiUser } from "@/lib/auth/guards";
 import { requireOwnerMutationGuard } from "@/lib/owner/api-guard";
 import { recordOwnerActivity } from "@/lib/owner/activity-log";
+import type { BirthdayCakeContent } from "@/lib/adventures/birthday-cake-data";
 import {
   getDefaultChapterContent,
   isCmsManagedChapterSlug,
   validateChapterPayload,
 } from "@/lib/owner/chapter-schemas";
+import { resolveBirthdayCakeSignedPhotos } from "@/lib/story/chapter-content";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 function isMissingChapterTableError(
@@ -98,12 +100,27 @@ export async function GET(
       updatedAt: r.updated_at ? String(r.updated_at) : null,
     }));
 
+  let draftPayload = draftRow?.payload ?? defaults;
+  let publishedPayload = publishedRow?.payload ?? null;
+  if (slug === "birthday-cake") {
+    draftPayload = (
+      await resolveBirthdayCakeSignedPhotos(draftPayload as BirthdayCakeContent)
+    ).content;
+    if (publishedPayload) {
+      publishedPayload = (
+        await resolveBirthdayCakeSignedPhotos(
+          publishedPayload as BirthdayCakeContent,
+        )
+      ).content;
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     migrationPending: false,
     slug,
-    draft: draftRow?.payload ?? defaults,
-    published: publishedRow?.payload ?? null,
+    draft: draftPayload,
+    published: publishedPayload,
     draftVersion: draftRow ? Number(draftRow.version) : 0,
     isSampleContent: draftRow ? Boolean(draftRow.is_sample_content) : true,
     hasPublishedVersion: Boolean(publishedRow),

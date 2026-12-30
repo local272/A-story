@@ -179,9 +179,6 @@ export function OwnerStudio({
   };
 
   const openEditorWorkspace = (workspace: CmsEditorWorkspace) => {
-    if (workspace === "birthday-cake") {
-      return;
-    }
     setRecentChapters((prev) =>
       [workspace, ...prev.filter((w) => w !== workspace)].slice(0, 6),
     );
@@ -1336,11 +1333,10 @@ export function OwnerStudio({
                 className="ml-auto min-h-[40px] rounded-xl border border-rose-400/25 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-ink-900 focus:border-rose-400/60 focus:outline-none"
               >
                 <option value="" disabled>
-                  Jump to any chapter (1–12, 14–17)…
+                  Jump to any chapter (1–17)…
                 </option>
                 {OWNER_CHAPTER_REGISTRY.filter(
-                  (ch) =>
-                    ch.slug !== "birthday-cake" && ch.editorWorkspace !== null,
+                  (ch) => ch.editorWorkspace !== null,
                 ).map((ch) => (
                   <option
                     key={ch.slug}
@@ -2165,7 +2161,7 @@ export function OwnerStudio({
               recordActivity("chapter", action, detail);
             }}
           />
-        ) : staticChapterSlug !== "birthday-cake" ? (
+        ) : (
           <OwnerStaticChapterEditor
             key={staticChapterSlug}
             slug={staticChapterSlug}
@@ -2180,7 +2176,7 @@ export function OwnerStudio({
               recordActivity(area, action, detail);
             }}
           />
-        ) : null
+        )
       ) : null}
 
       {activeTab === "media-library" ? <OwnerMediaLibrary /> : null}

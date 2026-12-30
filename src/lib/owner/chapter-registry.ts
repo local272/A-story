@@ -377,10 +377,11 @@ export const OWNER_CHAPTER_REGISTRY: readonly OwnerChapterDefinition[] = [
     contentStatus: "ready",
     contentSource: "static-file",
     sourceLocation: "src/lib/adventures/birthday-cake-data.ts",
-    editability: "editor-migration-pending",
+    editability: "full",
     editorWorkspace: "birthday-cake",
-    requiresMigrationForCms: true,
+    requiresMigrationForCms: false,
     editableFields: [
+      "journeyPhotos",
       "eyebrow",
       "title",
       "subtitle",

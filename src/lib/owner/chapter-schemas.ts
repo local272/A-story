@@ -1,6 +1,9 @@
 import {
   BIRTHDAY_CAKE_CONTENT,
+  BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT,
+  createDefaultBirthdayCakeJourneyPhotos,
   type BirthdayCakeContent,
+  type BirthdayCakeJourneyPhoto,
 } from "@/lib/adventures/birthday-cake-data";
 import {
   CONFETTI_FIREWORKS_CONTENT,
@@ -426,6 +429,113 @@ export function validateChapterPayload(
 
     case "birthday-cake": {
       const defaults = BIRTHDAY_CAKE_CONTENT;
+      let journeyPhotos: BirthdayCakeJourneyPhoto[] =
+        createDefaultBirthdayCakeJourneyPhotos();
+      if (record.journeyPhotos !== undefined) {
+        if (!Array.isArray(record.journeyPhotos)) {
+          errors.push("Birthday Cake journeyPhotos must be an array of 19 slots.");
+        } else {
+          if (record.journeyPhotos.length !== BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT) {
+            errors.push(
+              `Birthday Cake journeyPhotos must contain exactly ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} slots.`,
+            );
+          }
+          const validIds = new Set(
+            Array.from(
+              { length: BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT },
+              (_, i) => `memory-${String(i + 1).padStart(2, "0")}`,
+            ),
+          );
+          const seenIds = new Set<string>();
+          const seenOrders = new Set<number>();
+          const seenImagePaths = new Set<string>();
+          const validated: BirthdayCakeJourneyPhoto[] = [];
+          record.journeyPhotos.forEach((rawSlot, idx) => {
+            const slot = asRecord(rawSlot) ?? {};
+            const expectedOrder = idx + 1;
+            const id = typeof slot.id === "string" ? slot.id.trim() : "";
+            const order =
+              typeof slot.order === "number" && Number.isInteger(slot.order)
+                ? slot.order
+                : -1;
+
+            if (order < 1 || order > BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT) {
+              errors.push(`Slot ${expectedOrder}: order must be an integer between 1 and 19.`);
+            } else if (seenOrders.has(order)) {
+              errors.push(`Slot ${expectedOrder}: duplicate order ${order}.`);
+            } else {
+              seenOrders.add(order);
+            }
+
+            if (!id || !validIds.has(id)) {
+              errors.push(
+                `Slot ${expectedOrder}: id must be one of memory-01 through memory-19.`,
+              );
+            } else if (seenIds.has(id)) {
+              errors.push(`Slot ${expectedOrder}: duplicate id "${id}".`);
+            } else {
+              seenIds.add(id);
+            }
+
+            if (typeof slot.imagePath !== "string") {
+              errors.push(`Slot ${expectedOrder}: imagePath must be a string.`);
+            }
+            const imagePath =
+              typeof slot.imagePath === "string" ? slot.imagePath.trim() : "";
+            if (imagePath && !isValidStoryMediaPath(imagePath)) {
+              errors.push(
+                `Slot ${expectedOrder}: imagePath must be empty or a valid story-media path.`,
+              );
+            } else if (imagePath) {
+              if (seenImagePaths.has(imagePath)) {
+                errors.push(
+                  `Slot ${expectedOrder}: duplicate photo "${imagePath}" is already assigned to another memory slot.`,
+                );
+              } else {
+                seenImagePaths.add(imagePath);
+              }
+            }
+
+            if (slot.caption !== undefined && typeof slot.caption !== "string") {
+              errors.push(`Slot ${expectedOrder}: caption must be a string.`);
+            }
+            if (slot.alt !== undefined && typeof slot.alt !== "string") {
+              errors.push(`Slot ${expectedOrder}: alt must be a string.`);
+            }
+            if (slot.enabled !== undefined && typeof slot.enabled !== "boolean") {
+              errors.push(`Slot ${expectedOrder}: enabled must be a boolean.`);
+            }
+
+            const caption = optionalText(
+              slot,
+              "caption",
+              `Slot ${expectedOrder} caption`,
+              300,
+              errors,
+              "",
+            );
+            const alt = optionalText(
+              slot,
+              "alt",
+              `Slot ${expectedOrder} alt`,
+              200,
+              errors,
+              "",
+            );
+
+            validated.push({
+              id: id || `memory-${String(expectedOrder).padStart(2, "0")}`,
+              order: order >= 1 ? order : expectedOrder,
+              imagePath,
+              caption,
+              alt,
+              enabled: slot.enabled === undefined ? true : Boolean(slot.enabled),
+            });
+          });
+          journeyPhotos = validated.sort((a, b) => a.order - b.order);
+        }
+      }
+
       const data: BirthdayCakeContent = {
         ...defaults,
         eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
@@ -441,7 +551,7 @@ export function validateChapterPayload(
         wishRevealSuffix: optionalText(record, "wishRevealSuffix", "Wish reveal suffix", 160, errors, defaults.wishRevealSuffix),
         blowHint: optionalText(record, "blowHint", "Blow hint", 300, errors, defaults.blowHint),
         candleEyebrow: optionalText(record, "candleEyebrow", "Candle eyebrow", 120, errors, defaults.candleEyebrow),
-        candleLine: optionalText(record, "candleLine", "Candle line", 400, errors, defaults.candleLine),
+        candleLine: requireText(record, "candleLine", "Candle line", 400, errors, defaults.candleLine),
         celebrationEyebrow: optionalText(record, "celebrationEyebrow", "Celebration eyebrow", 120, errors, defaults.celebrationEyebrow),
         celebrationTitle: requireText(record, "celebrationTitle", "Celebration title", 160, errors, defaults.celebrationTitle),
         celebrationSubtitle: requireText(record, "celebrationSubtitle", "Celebration subtitle", 240, errors, defaults.celebrationSubtitle),
@@ -453,6 +563,7 @@ export function validateChapterPayload(
         replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
         lovedOneName: optionalText(record, "lovedOneName", "Loved one name", 80, errors, defaults.lovedOneName),
         isSampleContent: Boolean(record.isSampleContent),
+        journeyPhotos,
       };
       return { ok: errors.length === 0, errors, data };
     }
@@ -689,6 +800,33 @@ export function validateChapterForPublish(
       errors.push(
         `Placeholder image "${pp.photoSrc}" cannot be published. Upload or select a real photo first.`,
       );
+    }
+  }
+
+  if (slug === "birthday-cake" && result.data) {
+    const bc = result.data as BirthdayCakeContent;
+    const photos = bc.journeyPhotos ?? [];
+    if (photos.length !== BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT) {
+      errors.push(
+        `All ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} memory photo slots are required before publishing.`,
+      );
+    } else {
+      const missingCount = photos.filter(
+        (p) => !p.imagePath || !isValidStoryMediaPath(p.imagePath),
+      ).length;
+      if (missingCount > 0) {
+        errors.push(
+          `${missingCount} of ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} Chapter 13 memory slots still need an assigned private photo before publishing.`,
+        );
+      }
+      const uniquePaths = new Set(
+        photos.map((p) => p.imagePath).filter(Boolean),
+      );
+      if (uniquePaths.size !== photos.filter((p) => Boolean(p.imagePath)).length) {
+        errors.push(
+          "All 19 Chapter 13 memory slots must use unique photo assignments before publishing.",
+        );
+      }
     }
   }
 

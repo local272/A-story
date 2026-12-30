@@ -6,7 +6,8 @@ import { MotionConfig } from "framer-motion";
 import { Eye, Monitor, RotateCcw, Smartphone, Sparkles } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
 import { GardenChapterNode } from "@/components/garden/GardenChapterNode";
-import BirthdayCakeExperience from "@/components/story/BirthdayCakeExperience";
+import { Chapter13WorldHost } from "@/components/story/ch13-world/Chapter13WorldHost";
+import type { Chapter13MemoryPhoto } from "@/lib/ch13-world/types";
 import { Chapter16Placeholder } from "@/components/story/Chapter16Placeholder";
 import { ConfettiFireworksExperience } from "@/components/story/ConfettiFireworksExperience";
 import { FinalBirthdayMessageExperience } from "@/components/story/FinalBirthdayMessageExperience";
@@ -452,20 +453,38 @@ export function OwnerPreviewStudio({
             }
           />
         );
-      case "birthday-cake":
+      case "birthday-cake": {
+        const bcContent = includeDrafts
+          ? (storyContent.staticChapterDrafts?.["birthday-cake"] ??
+            storyContent.staticChapters?.["birthday-cake"] ??
+            BIRTHDAY_CAKE_CONTENT)
+          : (storyContent.staticChapters?.["birthday-cake"] ??
+            BIRTHDAY_CAKE_CONTENT);
+        const bcPhotos: Chapter13MemoryPhoto[] | undefined =
+          bcContent.journeyPhotos?.map((slot) => ({
+            id: slot.id,
+            order: slot.order,
+            signedUrl: slot.signedUrl ?? "",
+            alt: slot.alt,
+            caption: slot.caption || undefined,
+            enabled: slot.enabled,
+          }));
         return (
-          <BirthdayCakeExperience
-            content={
-              includeDrafts
-                ? (storyContent.staticChapterDrafts?.["birthday-cake"] ??
-                  storyContent.staticChapters?.["birthday-cake"] ??
-                  BIRTHDAY_CAKE_CONTENT)
-                : (storyContent.staticChapters?.["birthday-cake"] ??
-                  BIRTHDAY_CAKE_CONTENT)
-            }
-            ownerPreview
-          />
+          <div className="overflow-hidden rounded-3xl border border-rose-300/40">
+            <Chapter13WorldHost
+              photos={bcPhotos}
+              dedication={{
+                eyebrow: bcContent.finaleEyebrow,
+                heading: bcContent.finaleTitle,
+                message: bcContent.finaleLine,
+                closing: bcContent.finaleSignature,
+              }}
+              previewDraft={includeDrafts}
+              ownerPreview
+            />
+          </div>
         );
+      }
       case "virtual-gifts":
         return (
           <VirtualGiftsExperience

@@ -297,7 +297,7 @@ export function OwnerChapterManager({
                     </span>
                   ) : null}
 
-                  {chapter.editorWorkspace && chapter.slug !== "birthday-cake" ? (
+                  {chapter.editorWorkspace ? (
                     <button
                       type="button"
                       onClick={() =>

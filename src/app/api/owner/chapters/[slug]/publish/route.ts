@@ -7,6 +7,7 @@ import {
   isCmsManagedChapterSlug,
   validateChapterForPublish,
 } from "@/lib/owner/chapter-schemas";
+import type { BirthdayCakeContent } from "@/lib/adventures/birthday-cake-data";
 import type { PhotoPuzzleContent } from "@/lib/adventures/types";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -110,7 +111,25 @@ export async function POST(
     );
   }
 
-  // For Photo Puzzle private media paths, verify the object exists in Storage.
+  if (slug === "birthday-cake" && publishCheck.data) {
+    const bc = publishCheck.data as BirthdayCakeContent;
+    for (const slot of bc.journeyPhotos ?? []) {
+      if (isValidStoryMediaPath(slot.imagePath)) {
+        const { error: infoError } = await admin.storage
+          .from(STORY_MEDIA_BUCKET)
+          .info(slot.imagePath);
+        if (infoError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: `Memory #${slot.order} photo "${slot.imagePath}" was not found in private storage.`,
+            },
+            { status: 400 },
+          );
+        }
+      }
+    }
+  }
   if (slug === "photo-puzzle" && publishCheck.data) {
     const pp = publishCheck.data as PhotoPuzzleContent;
     if (isValidStoryMediaPath(pp.photoSrc)) {
