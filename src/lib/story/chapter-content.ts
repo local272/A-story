@@ -6,8 +6,11 @@ import {
 import type { Chapter13MemoryPhoto } from "@/lib/ch13-world/types";
 import {
   CMS_MANAGED_CHAPTER_SLUGS,
+  findSampleFixtureMatches,
   getDefaultChapterContent,
+  validateChapterForPublish,
   validateChapterPayload,
+  type AnyChapterPayload,
   type ChapterContentMap,
   type CmsManagedChapterSlug,
 } from "@/lib/owner/chapter-schemas";
@@ -190,6 +193,114 @@ async function resolvePhotoPuzzleSignedSrc(
   };
 }
 
+export interface PublishedRowEvaluation {
+  ok: boolean;
+  data?: AnyChapterPayload;
+  meta: StaticChapterMetaBundle[CmsManagedChapterSlug];
+}
+
+/**
+ * Validates a published chapter_content row and rejects any sample flag,
+ * sample fixture copy, or (for Chapter 13) incomplete publish requirements.
+ */
+export function evaluatePublishedChapterRow(
+  slug: CmsManagedChapterSlug,
+  row: { version: unknown; is_sample_content: unknown; payload: unknown },
+): PublishedRowEvaluation {
+  const version = Number(row.version);
+
+  if (Boolean(row.is_sample_content)) {
+    return {
+      ok: false,
+      meta: {
+        state: "invalid",
+        version,
+        isSampleContent: true,
+        error: "Published row is still flagged as sample content.",
+      },
+    };
+  }
+
+  const validation = validateChapterPayload(slug, row.payload);
+  if (!validation.ok || !validation.data) {
+    return {
+      ok: false,
+      meta: {
+        state: "invalid",
+        version,
+        isSampleContent: true,
+        error: validation.errors[0] ?? "Published payload failed validation.",
+      },
+    };
+  }
+
+  const payloadIsSample =
+    typeof row.payload === "object" &&
+    row.payload !== null &&
+    "isSampleContent" in row.payload &&
+    (row.payload as { isSampleContent?: unknown }).isSampleContent === true;
+  if (payloadIsSample || (validation.data as { isSampleContent?: boolean }).isSampleContent) {
+    return {
+      ok: false,
+      meta: {
+        state: "invalid",
+        version,
+        isSampleContent: true,
+        error: "Published payload is still marked as sample content.",
+      },
+    };
+  }
+
+  const sampleMatches = findSampleFixtureMatches(slug, validation.data);
+  if (sampleMatches.length > 0) {
+    return {
+      ok: false,
+      meta: {
+        state: "invalid",
+        version,
+        isSampleContent: true,
+        error: sampleMatches[0],
+      },
+    };
+  }
+
+  if (slug === "birthday-cake") {
+    const pubCheck = validateChapterForPublish(slug, validation.data, false);
+    if (!pubCheck.ok || !pubCheck.data) {
+      return {
+        ok: false,
+        meta: {
+          state: "invalid",
+          version,
+          isSampleContent: true,
+          error: pubCheck.errors[0] ?? "Chapter 13 published content is incomplete.",
+        },
+      };
+    }
+    return {
+      ok: true,
+      data: pubCheck.data,
+      meta: {
+        state: "published",
+        version,
+        isSampleContent: false,
+        error: null,
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    data: validation.data,
+    meta: {
+      state: "published",
+      version,
+      isSampleContent: false,
+      error: null,
+    },
+  };
+}
+
 /**
  * Load ONLY currently published, schema-validated chapter content for guests.
  * Never returns drafts or archived versions. Distinguishes missing migration
@@ -241,29 +352,16 @@ export async function getPublishedStaticChapters(): Promise<{
     const slug = String(row.chapter_slug) as CmsManagedChapterSlug;
     if (!CMS_MANAGED_CHAPTER_SLUGS.includes(slug)) continue;
 
-    // Never expose sample rows as genuine published content.
-    if (Boolean(row.is_sample_content)) {
-      meta[slug] = {
-        state: "invalid",
-        version: Number(row.version),
-        isSampleContent: true,
-        error: "Published row is still flagged as sample content.",
-      };
+    const evaluated = evaluatePublishedChapterRow(slug, row);
+    if (!evaluated.ok || !evaluated.data) {
+      if (slug === "birthday-cake") {
+        delete (chapters as Record<string, unknown>)[slug];
+      }
+      meta[slug] = evaluated.meta;
       continue;
     }
 
-    const validation = validateChapterPayload(slug, row.payload);
-    if (!validation.ok || !validation.data) {
-      meta[slug] = {
-        state: "invalid",
-        version: Number(row.version),
-        isSampleContent: true,
-        error: validation.errors[0] ?? "Published payload failed validation.",
-      };
-      continue;
-    }
-
-    let resolved = validation.data;
+    let resolved = evaluated.data;
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
     } else if (slug === "birthday-cake") {
@@ -273,12 +371,7 @@ export async function getPublishedStaticChapters(): Promise<{
     }
 
     (chapters as Record<string, unknown>)[slug] = resolved;
-    meta[slug] = {
-      state: "published",
-      version: Number(row.version),
-      isSampleContent: false,
-      error: null,
-    };
+    meta[slug] = evaluated.meta;
   }
 
   return { chapters, meta };

@@ -228,11 +228,17 @@ export function GardenChapterShell({
   const isScratchCards = chapter.slug === "scratch-cards";
   const isOpenWhenLetters = chapter.slug === "open-when-letters";
   const isBirthdayCake = chapter.slug === "birthday-cake";
+  const ch13Content = storyContent.staticChapters?.["birthday-cake"];
+  const ch13ReadyForGuest =
+    storyContent.staticChapterMeta?.["birthday-cake"]?.state === "published" &&
+    Boolean(ch13Content) &&
+    !ch13Content?.isSampleContent;
+  const ch13CanOpen = Boolean(ownerPreview) || ch13ReadyForGuest;
   const [ch13UseFallback, setCh13UseFallback] = useState(false);
   const handleCh13WebGLUnavailable = useCallback(() => {
     setCh13UseFallback(true);
   }, []);
-  const isCh13WorldActive = isBirthdayCake && !ch13UseFallback;
+  const isCh13WorldActive = isBirthdayCake && ch13CanOpen && !ch13UseFallback;
   const isFullBleed = isLovePuzzle || isTreasureHunt;
   const shellTheme = CHAPTER_SHELL_THEMES[chapter.slug];
   const headerVariant: HeaderVariant = shellTheme?.headerVariant ?? "default";
@@ -283,7 +289,6 @@ export function GardenChapterShell({
 
   const transitionSpec = getChapterTransition(chapter.slug, prefersReduced);
 
-  const ch13Content = storyContent.staticChapters?.["birthday-cake"];
   const ch13Photos: Chapter13MemoryPhoto[] | undefined = useMemo(() => {
     const raw = ch13Content?.journeyPhotos;
     if (!raw || raw.length === 0) return undefined;
@@ -617,13 +622,34 @@ export function GardenChapterShell({
             isChapterCompleted={isChapterCompleted}
           />
         ) : chapter.slug === "birthday-cake" ? (
-          <BirthdayCakeExperience
-            content={storyContent.staticChapters?.["birthday-cake"]}
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-            onReturn={onReturn}
-            isChapterCompleted={isChapterCompleted}
-            ownerPreview={ownerPreview}
-          />
+          ch13CanOpen ? (
+            <BirthdayCakeExperience
+              content={ch13Content}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+              onReturn={onReturn}
+              isChapterCompleted={isChapterCompleted}
+              ownerPreview={ownerPreview}
+            />
+          ) : (
+            <div
+              role="status"
+              aria-live="polite"
+              data-ch13-coming-soon=""
+              className="mx-auto my-auto w-full max-w-lg px-2 py-6"
+            >
+              <div className="relative overflow-hidden rounded-[2rem] border border-rose-400/25 bg-gradient-to-b from-cream-50/95 via-blush-100/75 to-blush-200/55 p-7 text-center shadow-[0_26px_60px_-24px_rgba(159,59,92,0.22)] backdrop-blur-md sm:p-10">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
+                  Coming Soon
+                </p>
+                <h2 className="mt-2 font-display text-2xl font-medium text-ink-900">
+                  {chapter.title}
+                </h2>
+                <p className="mt-3 font-sans text-sm leading-relaxed text-ink-700">
+                  This special birthday chapter is still being prepared for you.
+                </p>
+              </div>
+            </div>
+          )
 
         ) : chapter.slug === "story-quiz" ? (
           <>
