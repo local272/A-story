@@ -311,6 +311,168 @@ test("URL REFRESH: deduplicates concurrent calls, retries once per order, handle
   assert.equal(await coord.refreshAll(), null);
 });
 
+test("SECURITY: guest photo response omits content, draft paths, owner data, and unavailable slots", async () => {
+  const slots = createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+    ...slot,
+    imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+    caption: `Memory ${slot.order}`,
+    alt: `Alt ${slot.order}`,
+    enabled: true,
+  }));
+  slots[3] = {
+    ...slots[3],
+    imagePath: "memories/hidden-disabled.jpg",
+    enabled: false,
+  };
+  const published = makePublishedContent({
+    finaleTitle: "Private Published Dedication",
+    finaleLine: "Published line that must stay out of the photo response.",
+    journeyPhotos: slots,
+  });
+
+  let signedPaths = [];
+  const res = await handleCh13PhotosGet(
+    new Request(
+      "http://127.0.0.1/api/story/ch13-photos?scope=draft&path=memories/draft-01.jpg&path=memories/hidden-disabled.jpg",
+    ),
+    {
+      getSession: async () => ({ role: "guest" }),
+      getPublishedBirthdayCake: async () => ({
+        content: published,
+        state: "published",
+        isSampleContent: false,
+      }),
+      getOwnerBirthdayCake: async () => {
+        throw new Error("Guest requests must not load owner content.");
+      },
+      resolveSignedPhotos: async (content) => {
+        const resolved = await resolveBirthdayCakeSignedPhotos(content, async (paths) => {
+          signedPaths = paths;
+          return new Map(paths.map((p) => [p, `https://signed.local/${p}`]));
+        });
+        return { photos: resolved.photos, expiresAt: resolved.expiresAt };
+      },
+    },
+  );
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(Object.keys(res.body).sort(), ["expiresAt", "ok", "photos"]);
+  assert.equal("content" in res.body, false);
+  assert.equal("journeyPhotos" in res.body, false);
+  assert.equal(res.body.photos.length, 19);
+  assert.equal(res.body.photos[2].signedUrl, "https://signed.local/memories/photo-03.jpg");
+  assert.equal(res.body.photos[3].signedUrl, "");
+  assert.equal(res.body.photos[3].enabled, false);
+
+  for (const photo of res.body.photos) {
+    assert.deepEqual(Object.keys(photo).sort(), [
+      "alt",
+      "caption",
+      "enabled",
+      "id",
+      "order",
+      "signedUrl",
+    ]);
+  }
+
+  const serialized = JSON.stringify(res.body);
+  assert.equal(serialized.includes("Private Published Dedication"), false);
+  assert.equal(serialized.includes("memories/draft-01.jpg"), false);
+  assert.equal(serialized.includes("memories/hidden-disabled.jpg"), false);
+  assert.equal(serialized.includes("imagePath"), false);
+  assert.equal(serialized.includes("isSampleContent"), false);
+  assert.equal(signedPaths.length, 18);
+  assert.equal(signedPaths.includes("memories/draft-01.jpg"), false);
+  assert.equal(signedPaths.includes("memories/hidden-disabled.jpg"), false);
+});
+
+test("SECURITY: unavailable guest and owner photo responses are generic and leak no content", async () => {
+  const draft = makePublishedContent({
+    finaleTitle: "Draft Secret Title",
+    journeyPhotos: createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+      ...slot,
+      imagePath: `memories/draft-${String(slot.order).padStart(2, "0")}.jpg`,
+      enabled: true,
+    })),
+  });
+
+  const guest = await handleCh13PhotosGet(
+    new Request("http://127.0.0.1/api/story/ch13-photos?scope=draft"),
+    {
+      getSession: async () => ({ role: "guest" }),
+      getPublishedBirthdayCake: async () => ({
+        content: draft,
+        state: "static-fallback",
+        isSampleContent: true,
+      }),
+      getOwnerBirthdayCake: async () => {
+        throw new Error("Guest requests must not load owner content.");
+      },
+      resolveSignedPhotos: async () => {
+        throw new Error("Unavailable content must not be signed.");
+      },
+    },
+  );
+  assert.equal(guest.status, 404);
+  assert.deepEqual(guest.body, {
+    ok: false,
+    error: "Chapter 13 is not available.",
+  });
+  assert.equal(JSON.stringify(guest.body).includes("Draft Secret Title"), false);
+  assert.equal(JSON.stringify(guest.body).includes("memories/draft-"), false);
+
+  const missingSlots = createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+    ...slot,
+    imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+    caption: `Memory ${slot.order}`,
+    alt: `Alt ${slot.order}`,
+    enabled: true,
+  }));
+  missingSlots[0] = { ...missingSlots[0], imagePath: "" };
+  let missingSlotSigned = false;
+  const missingSlot = await handleCh13PhotosGet(
+    new Request("http://127.0.0.1/api/story/ch13-photos"),
+    {
+      getSession: async () => ({ role: "guest" }),
+      getPublishedBirthdayCake: async () => ({
+        content: makePublishedContent({ journeyPhotos: missingSlots }),
+        state: "published",
+        isSampleContent: false,
+      }),
+      getOwnerBirthdayCake: async () => {
+        throw new Error("Guest requests must not load owner content.");
+      },
+      resolveSignedPhotos: async () => {
+        missingSlotSigned = true;
+        return { photos: [], expiresAt: new Date().toISOString() };
+      },
+    },
+  );
+  assert.equal(missingSlot.status, 404);
+  assert.deepEqual(missingSlot.body, {
+    ok: false,
+    error: "Chapter 13 is not available.",
+  });
+  assert.equal(missingSlotSigned, false);
+
+  const owner = await handleCh13PhotosGet(
+    new Request("http://127.0.0.1/api/story/ch13-photos?scope=draft"),
+    {
+      getSession: async () => ({ role: "owner" }),
+      getPublishedBirthdayCake: async () => null,
+      getOwnerBirthdayCake: async () => undefined,
+      resolveSignedPhotos: async () => {
+        throw new Error("Missing owner content must not be signed.");
+      },
+    },
+  );
+  assert.equal(owner.status, 404);
+  assert.deepEqual(owner.body, {
+    ok: false,
+    error: "Chapter 13 is not available.",
+  });
+});
+
 test("MEDIA PROTECTION: payloadReferencesMediaPath detects journeyPhotos paths", () => {
   const slots = createDefaultBirthdayCakeJourneyPhotos();
   slots[14] = { ...slots[14], imagePath: "memories/ch13-slot-15.jpg" };

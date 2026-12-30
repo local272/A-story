@@ -85,10 +85,18 @@ export async function resolveBirthdayCakeSignedPhotos(
     ),
   );
 
-  const signedMap = await createSignedUrlsFn(
-    uniquePaths,
-    CH13_SIGNED_URL_TTL_SECONDS,
-  );
+  let signedMap = new Map<string, string>();
+  try {
+    const result = await createSignedUrlsFn(
+      uniquePaths,
+      CH13_SIGNED_URL_TTL_SECONDS,
+    );
+    if (result instanceof Map) {
+      signedMap = result;
+    }
+  } catch {
+    signedMap = new Map<string, string>();
+  }
 
   const resolvedSlots = baseSlots.map((slot) => {
     const canSign = slot.enabled && isValidStoryMediaPath(slot.imagePath);
@@ -343,11 +351,19 @@ export async function getPublishedStaticChapters(): Promise<{
     return { chapters, meta };
   }
 
-  const { data: rows, error } = await admin
-    .from("chapter_content")
-    .select("chapter_slug, version, payload, is_sample_content")
-    .eq("status", "published")
-    .in("chapter_slug", [...CMS_MANAGED_CHAPTER_SLUGS]);
+  let rows: unknown = null;
+  let error: { code?: string; message?: string } | null = null;
+  try {
+    const result = await admin
+      .from("chapter_content")
+      .select("chapter_slug, version, payload, is_sample_content")
+      .eq("status", "published")
+      .in("chapter_slug", [...CMS_MANAGED_CHAPTER_SLUGS]);
+    rows = result.data;
+    error = (result.error as { code?: string; message?: string } | null) ?? null;
+  } catch {
+    error = { message: "Could not load published chapter content." };
+  }
 
   if (error) {
     const state: ChapterContentLoadState = isMissingChapterRelationError(error)
@@ -367,11 +383,34 @@ export async function getPublishedStaticChapters(): Promise<{
     return { chapters, meta };
   }
 
-  for (const row of rows ?? []) {
+  if (rows !== null && !Array.isArray(rows)) {
+    for (const slug of CMS_MANAGED_CHAPTER_SLUGS) {
+      meta[slug] = {
+        state: "error",
+        version: null,
+        isSampleContent: true,
+        error: "Unexpected chapter content response.",
+      };
+    }
+    return { chapters, meta };
+  }
+
+  for (const rawRow of (rows ?? []) as unknown[]) {
+    if (!rawRow || typeof rawRow !== "object") continue;
+    const row = rawRow as {
+      chapter_slug?: unknown;
+      version?: unknown;
+      is_sample_content?: unknown;
+      payload?: unknown;
+    };
     const slug = String(row.chapter_slug) as CmsManagedChapterSlug;
     if (!CMS_MANAGED_CHAPTER_SLUGS.includes(slug)) continue;
 
-    const evaluated = evaluatePublishedChapterRow(slug, row);
+    const evaluated = evaluatePublishedChapterRow(slug, {
+      version: row.version,
+      is_sample_content: row.is_sample_content,
+      payload: row.payload,
+    });
     if (!evaluated.ok || !evaluated.data) {
       if (slug === "birthday-cake") {
         delete (chapters as Record<string, unknown>)[slug];
@@ -428,11 +467,19 @@ export async function getOwnerStaticChapters(): Promise<{
     return { drafts, published, meta };
   }
 
-  const { data: rows, error } = await admin
-    .from("chapter_content")
-    .select("chapter_slug, status, version, payload, is_sample_content")
-    .in("status", ["draft", "published"])
-    .in("chapter_slug", [...CMS_MANAGED_CHAPTER_SLUGS]);
+  let rows: unknown = null;
+  let error: { code?: string; message?: string } | null = null;
+  try {
+    const result = await admin
+      .from("chapter_content")
+      .select("chapter_slug, status, version, payload, is_sample_content")
+      .in("status", ["draft", "published"])
+      .in("chapter_slug", [...CMS_MANAGED_CHAPTER_SLUGS]);
+    rows = result.data;
+    error = (result.error as { code?: string; message?: string } | null) ?? null;
+  } catch {
+    error = { message: "Could not load chapter content." };
+  }
 
   if (error) {
     const state: ChapterContentLoadState = isMissingChapterRelationError(error)
@@ -448,7 +495,23 @@ export async function getOwnerStaticChapters(): Promise<{
     return { drafts, published, meta };
   }
 
-  for (const row of rows ?? []) {
+  if (rows !== null && !Array.isArray(rows)) {
+    for (const slug of CMS_MANAGED_CHAPTER_SLUGS) {
+      meta[slug].state = "error";
+      meta[slug].error = "Unexpected chapter content response.";
+    }
+    return { drafts, published, meta };
+  }
+
+  for (const rawRow of (rows ?? []) as unknown[]) {
+    if (!rawRow || typeof rawRow !== "object") continue;
+    const row = rawRow as {
+      chapter_slug?: unknown;
+      status?: unknown;
+      version?: unknown;
+      payload?: unknown;
+      is_sample_content?: unknown;
+    };
     const slug = String(row.chapter_slug) as CmsManagedChapterSlug;
     if (!CMS_MANAGED_CHAPTER_SLUGS.includes(slug)) continue;
     const validation = validateChapterPayload(slug, row.payload);
