@@ -380,6 +380,9 @@ export function Chapter13WorldCanvas({
       if (initialPhotosRef.current?.some((p) => p.enabled !== false && p.signedUrl)) {
         scheduleProactiveRefresh(photosExpiresAt);
       }
+      // Fetch fresh signed URLs on mount so uploaded keepsakes are visible
+      // even when the persisted draft/published content has no signed URL.
+      void refreshCoordinator?.refreshAll();
     } catch {
       if (proactiveRefreshTimer !== null) {
         window.clearTimeout(proactiveRefreshTimer);
@@ -765,8 +768,7 @@ export function Chapter13WorldCanvas({
     const blendedLookTarget = new THREE.Vector3();
 
     const clampWorldBounds = (pos: THREE.Vector3) => {
-      const unlocked = arrival.getState(prefersReduced).arrivalTriggered;
-      if (stageE.clampDestinationPosition(pos, unlocked)) {
+      if (stageE.clampDestinationPosition(pos)) {
         return;
       }
       stageD.clampPosition(pos);
@@ -913,7 +915,9 @@ export function Chapter13WorldCanvas({
       currentLookTarget.y += (targetY - currentLookTarget.y) * damp;
       currentLookTarget.z += (targetZ - currentLookTarget.z) * damp;
 
-      const insideDest = stageE.isInsideDestination(character.position);
+      const insideDest =
+        arrivalState.arrivalTriggered &&
+        stageE.isInsideDestination(character.position);
       if (insideDest !== lastInsideDestSnapshot) {
         lastInsideDestSnapshot = insideDest;
         setInsideDestination(insideDest);

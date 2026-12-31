@@ -25,7 +25,10 @@ import { GardenChapterShell } from "@/components/garden/GardenChapterShell";
 import { GardenFloatingHearts } from "@/components/garden/GardenFloatingHearts";
 import { GardenHiddenBloom } from "@/components/garden/GardenHiddenBloom";
 
-import { APP_ROUTES } from "@/lib/auth/constants";
+import {
+  APP_ROUTES,
+  BIRTHDAY_PATH_INTENT_STORAGE_KEY,
+} from "@/lib/auth/constants";
 import type {
   GardenChapterNode as ChapterNodeData,
   GardenManifest,
@@ -120,8 +123,13 @@ export function GardenExperience({
     return () => window.removeEventListener("popstate", onPopState);
   }, [clearCurtainTimers]);
 
+  const unlockedSlugsRef = useRef<Set<string>>(new Set());
+
   const handleOpenChapter = useCallback(
     (chapter: ChapterNodeData) => {
+      if (role === "guest" && !unlockedSlugsRef.current.has(chapter.slug)) {
+        return;
+      }
       clearCurtainTimers();
       if (typeof window !== "undefined") {
         window.history.pushState({ chapter: chapter.slug }, "");
@@ -146,7 +154,7 @@ export function GardenExperience({
       }, 1150);
       curtainTimersRef.current = [tSwap, tSettle];
     },
-    [clearCurtainTimers, prefersReduced],
+    [clearCurtainTimers, prefersReduced, role],
   );
   const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
   const guestProgression = useSyncExternalStore(
@@ -158,7 +166,27 @@ export function GardenExperience({
   const [capabilityAvailable, setCapabilityAvailable] = useState(
     chapter13CapabilityAvailable,
   );
-  const [capabilityError, setCapabilityError] = useState<string | null>(null);
+  const [capabilityActivated, setCapabilityActivated] = useState(
+    !chapter13CapabilityAvailable,
+  );
+  const [capabilityError, setCapabilityError] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    if (chapter13CapabilityAvailable) return null;
+    try {
+      const raw = window.sessionStorage.getItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+      if (!raw) return null;
+      const expiry = Number(raw);
+      if (!Number.isFinite(expiry) || expiry < Date.now()) {
+        window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+        return null;
+      }
+      window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+      return "Your birthday surprise access is missing or expired. Please return to the entrance and choose the birthday surprise again.";
+    } catch {
+      return null;
+    }
+  });
+  const [capabilityRetry, setCapabilityRetry] = useState(0);
   const activationInFlightRef = useRef(false);
   const isMountedRef = useRef(false);
 
@@ -185,29 +213,29 @@ export function GardenExperience({
     if (role !== "guest" || !capabilityAvailable) return;
 
     const applyAndActivate = async () => {
-      setCapabilityError(null);
-      const persistedBefore = readGuestProgression();
-      const next = applyChapter13SpecialSkip(persistedBefore, CHAPTER_13_SLUG);
-      const persisted =
-        next !== persistedBefore
-          ? saveGuestProgression(next)
-          : persistedBefore.chapter13SpecialSkip
-            ? true
-            : saveGuestProgression(persistedBefore);
-
-      if (!persisted) {
-        if (isMountedRef.current) {
-          setCapabilityError(
-            "Could not save your birthday surprise. Please try again.",
-          );
-        }
-        return;
-      }
-
       if (activationInFlightRef.current) return;
       activationInFlightRef.current = true;
+      setCapabilityError(null);
 
       try {
+        const persistedBefore = readGuestProgression();
+        const next = applyChapter13SpecialSkip(persistedBefore, CHAPTER_13_SLUG);
+        const persisted =
+          next !== persistedBefore
+            ? saveGuestProgression(next)
+            : persistedBefore.chapter13SpecialSkip
+              ? true
+              : saveGuestProgression(persistedBefore);
+
+        if (!persisted) {
+          if (isMountedRef.current) {
+            setCapabilityError(
+              "Could not save your birthday surprise. Please try again.",
+            );
+          }
+          return;
+        }
+
         const response = await fetch("/api/entrance/birthday-path/activate", {
           method: "POST",
         });
@@ -218,11 +246,37 @@ export function GardenExperience({
 
         if (response.ok && data?.ok) {
           if (isMountedRef.current) {
+            setCapabilityActivated(true);
             setCapabilityAvailable(false);
             setCapabilityError(null);
+            try {
+              window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+            } catch {
+              // Ignore storage errors.
+            }
+          }
+        } else if (response.status === 410 || response.status === 400 || response.status === 401) {
+          if (isMountedRef.current) {
+            // Roll back the persisted skip if activation could not complete.
+            const current = readGuestProgression();
+            if (current.chapter13SpecialSkip) {
+              saveGuestProgression({
+                ...current,
+                chapter13SpecialSkip: false,
+              });
+            }
+            setCapabilityActivated(false);
+            setCapabilityAvailable(false);
+            setCapabilityError(
+              "Your birthday surprise access is missing or expired. Please return to the entrance and choose the birthday surprise again.",
+            );
+            try {
+              window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+            } catch {
+              // Ignore storage errors.
+            }
           }
         } else {
-          activationInFlightRef.current = false;
           if (isMountedRef.current) {
             setCapabilityError(
               "Could not finish opening your birthday surprise. Please try again.",
@@ -230,16 +284,23 @@ export function GardenExperience({
           }
         }
       } catch {
-        activationInFlightRef.current = false;
         if (isMountedRef.current) {
           setCapabilityError(
             "Could not finish opening your birthday surprise. Please try again.",
           );
         }
+      } finally {
+        activationInFlightRef.current = false;
       }
     };
 
     void applyAndActivate();
+  }, [role, capabilityAvailable, capabilityRetry]);
+
+  const handleRetryCapability = useCallback(() => {
+    if (role !== "guest" || !capabilityAvailable) return;
+    setCapabilityError(null);
+    setCapabilityRetry((value) => value + 1);
   }, [role, capabilityAvailable]);
 
   const handleDiscover = useCallback((discovery: HiddenDiscovery) => {
@@ -257,10 +318,11 @@ export function GardenExperience({
         ? {
             ...guestProgression,
             chapter13SpecialSkip:
-              guestProgression.chapter13SpecialSkip || capabilityAvailable,
+              guestProgression.chapter13SpecialSkip ||
+              (capabilityAvailable && capabilityActivated),
           }
         : guestProgression,
-    [capabilityAvailable, guestProgression, role],
+    [capabilityAvailable, capabilityActivated, guestProgression, role],
   );
 
   // All chapters render as landmarks along the path. Locked state is derived
@@ -277,6 +339,10 @@ export function GardenExperience({
         : getUnlockedGuestChapters(manifest, effectiveGuestProgression),
     [effectiveGuestProgression, manifest, role],
   );
+
+  useEffect(() => {
+    unlockedSlugsRef.current = unlockedSlugs;
+  }, [unlockedSlugs]);
 
   const completedSlugs = useMemo(
     () =>
@@ -528,12 +594,29 @@ export function GardenExperience({
                 </div>
               ) : null}
               {capabilityError ? (
-                <p
+                <div
                   role="alert"
                   className="mx-auto mt-3 max-w-xl rounded-2xl border border-rose-400/25 bg-white/85 px-4 py-2.5 text-xs leading-relaxed text-rose-600"
                 >
-                  {capabilityError}
-                </p>
+                  <p>{capabilityError}</p>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    {capabilityAvailable ? (
+                      <button
+                        type="button"
+                        onClick={handleRetryCapability}
+                        className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full border border-rose-400/40 bg-white px-3 py-1 text-[11px] font-medium text-rose-600 transition hover:border-rose-400/70"
+                      >
+                        Retry
+                      </button>
+                    ) : null}
+                    <Link
+                      href={APP_ROUTES.entrance}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full border border-rose-400/40 bg-white px-3 py-1 text-[11px] font-medium text-rose-600 transition hover:border-rose-400/70"
+                    >
+                      Return to entrance
+                    </Link>
+                  </div>
+                </div>
               ) : null}
             </div>
 

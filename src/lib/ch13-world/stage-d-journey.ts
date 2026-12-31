@@ -57,7 +57,7 @@ interface MemoryFrameRuntime {
   ownedTexture: THREE.Texture | null;
 }
 
-const PATH_HALF_WIDTH = 1.95;
+const PATH_HALF_WIDTH = 2.6;
 const ISLAND_RADIUS = 4.35;
 const REVEAL_DISTANCE = 11.5;
 const INTERACT_DISTANCE = 5.0;
@@ -540,6 +540,7 @@ export function buildStageDJourney(
     )
       .then((tex) => {
         rt.ownedTexture = tex;
+        rt.modalPreviewUrl = rt.entry.imageSrc;
         const mat = rt.photoMesh.material as THREE.MeshBasicMaterial;
         mat.map = tex;
         mat.needsUpdate = true;
@@ -801,13 +802,33 @@ export function buildStageDJourney(
       const byOrder = new Map<number, Chapter13MemoryPhoto>();
       for (const p of photos) byOrder.set(p.order, p);
       for (const rt of frames) {
-        if (rt.textureLoaded || rt.textureLoading) continue;
         const next = byOrder.get(rt.entry.order);
         if (!next) continue;
-        const nextSrc = next.enabled !== false && next.signedUrl ? next.signedUrl : null;
+        const nextEnabled = next.enabled !== false;
+        const nextSrc = nextEnabled && next.signedUrl ? next.signedUrl : null;
+        const changed =
+          rt.entry.imageSrc !== nextSrc || rt.entry.enabled !== nextEnabled;
+        if (!changed) continue;
+
         rt.entry.imageSrc = nextSrc;
-        rt.entry.enabled = next.enabled !== false;
+        rt.entry.enabled = nextEnabled;
         rt.modalPreviewUrl = nextSrc;
+
+        // Allow a freshly signed URL to replace a previously failed/unavailable
+        // texture instead of leaving the neutral placeholder in place.
+        if (rt.ownedTexture && nextSrc) {
+          try {
+            rt.ownedTexture.dispose();
+          } catch {
+            // Ignore disposal errors.
+          }
+          rt.ownedTexture = null;
+        }
+        rt.textureLoaded = false;
+        rt.textureLoading = false;
+        if (rt.phase === "lighting" || rt.phase === "revealed") {
+          ensureFrameTexture(rt);
+        }
       }
     },
     pickMemoryFromRaycaster,

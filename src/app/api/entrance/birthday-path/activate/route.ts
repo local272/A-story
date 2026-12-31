@@ -85,10 +85,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
+    const expiredResponse = NextResponse.json(
       { ok: false, error: "Capability is invalid or expired." },
       { status: 410, headers: NO_STORE_HEADERS },
     );
+    expiredResponse.cookies.set(AUTH_COOKIES.guestBirthdayPathCapability, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+    return expiredResponse;
   }
 
   const response = NextResponse.json(

@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import {
+  BIRTHDAY_PATH_INTENT_STORAGE_KEY,
+  BIRTHDAY_PATH_INTENT_TTL_MS,
+} from "@/lib/auth/constants";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Gift, Heart } from "lucide-react";
 
@@ -26,6 +30,13 @@ export function EntrancePathChoice({
       if (isPreparing || confirmingRef.current) return;
       setSelectedPath(choice);
       setErrorMessage(null);
+      if (choice === "explore") {
+        try {
+          window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors.
+        }
+      }
     },
     [isPreparing],
   );
@@ -37,8 +48,22 @@ export function EntrancePathChoice({
     setErrorMessage(null);
 
     if (selectedPath === "explore") {
+      try {
+        window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
       onExplore();
       return;
+    }
+
+    try {
+      window.sessionStorage.setItem(
+        BIRTHDAY_PATH_INTENT_STORAGE_KEY,
+        String(Date.now() + BIRTHDAY_PATH_INTENT_TTL_MS),
+      );
+    } catch {
+      // Ignore storage errors.
     }
 
     try {
@@ -59,6 +84,11 @@ export function EntrancePathChoice({
     } catch {
       confirmingRef.current = false;
       setIsPreparing(false);
+      try {
+        window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
       setErrorMessage(
         "Could not prepare your birthday surprise. Please try again.",
       );

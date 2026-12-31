@@ -9,7 +9,7 @@ import type { QualityTierConfig } from "@/lib/ch13-world/types";
 export interface StageEDestinationHandle {
   cakeCenter: THREE.Vector3;
   isInsideDestination: (pos: THREE.Vector3) => boolean;
-  clampDestinationPosition: (pos: THREE.Vector3, unlocked: boolean) => boolean;
+  clampDestinationPosition: (pos: THREE.Vector3) => boolean;
   pickCandleFromRaycaster: (raycaster: THREE.Raycaster) => number | null;
   update: (
     elapsedSec: number,
@@ -527,16 +527,13 @@ export function buildStageEDestination(
     return pos.z <= -54.5 && dist <= DEST_ISLAND_RADIUS;
   };
 
-  const clampDestinationPosition = (
-    pos: THREE.Vector3,
-    unlocked: boolean,
-  ): boolean => {
-    if (!unlocked || pos.z > -54.5) return false;
+  const clampDestinationPosition = (pos: THREE.Vector3): boolean => {
+    if (pos.z > -54.5) return false;
 
     // On bridge between -54.5 and -57.2
     if (pos.z > -57.2) {
-      pos.x = THREE.MathUtils.clamp(pos.x, -2.1, 2.1);
-      pos.y = 0.72;
+      pos.x = THREE.MathUtils.clamp(pos.x, -2.6, 2.6);
+      pos.y = 0.74;
       return true;
     }
 
@@ -704,7 +701,7 @@ export function buildStageEDestination(
     leftCurtain.visible = curtainVisible;
     rightCurtain.visible = curtainVisible;
     if (curtainVisible) {
-      const slide = 1.6 + curtainOpen * 6.4;
+      const slide = 4.0 + curtainOpen * 4.0;
       leftCurtain.position.x = -slide;
       rightCurtain.position.x = slide;
       const op = (1 - curtainOpen) * 0.75;

@@ -33,6 +33,7 @@ export function GardenChapterNode({
     return (
       <motion.button
         type="button"
+        disabled
         onClick={() => {
           // Locked chapters never open.
         }}
