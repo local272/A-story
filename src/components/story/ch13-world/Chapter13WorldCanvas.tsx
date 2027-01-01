@@ -87,7 +87,9 @@ export function Chapter13WorldCanvas({
   const [nearestMemoryOrder, setNearestMemoryOrder] = useState<number | null>(null);
   const [revealedCount, setRevealedCount] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
+  const [completedOrders, setCompletedOrders] = useState<number[]>([]);
   const [arrivalPhase, setArrivalPhase] = useState<StageEArrivalPhase>("locked");
+  const [nearLockedArchway, setNearLockedArchway] = useState(false);
   const [insideDestination, setInsideDestination] = useState(false);
   const [litCandlesCount, setLitCandlesCount] = useState(0);
   const [litCandleIndices, setLitCandleIndices] = useState<number[]>([]);
@@ -256,6 +258,11 @@ export function Chapter13WorldCanvas({
         arrivalControllerRef.current.markMemoryClosed(prev.entry.order);
         const nextState = arrivalControllerRef.current.getState(prefersReduced);
         setCompletedCount(nextState.completedCount);
+        setCompletedOrders(
+          Array.from(arrivalControllerRef.current.getCompletedOrders()).sort(
+            (a, b) => a - b,
+          ),
+        );
         setArrivalPhase(nextState.phase);
       }
       return null;
@@ -780,6 +787,7 @@ export function Chapter13WorldCanvas({
     let lastNearestSnapshot: number | null = null;
     let lastRevealedSnapshot = 0;
     let lastArrivalPhaseSnapshot: StageEArrivalPhase = "locked";
+    let lastNearLockedArchwaySnapshot = false;
     let lastWishPhaseSnapshot: StageGWishPhase = "locked";
     let lastStageHPhaseSnapshot: StageHPhase = "locked";
     let lastBlackoutSnapshot = -1;
@@ -942,6 +950,12 @@ export function Chapter13WorldCanvas({
         lastInsideDestSnapshot = insideDest;
         setInsideDestination(insideDest);
       }
+      const nearLocked =
+        !arrivalState.arrivalTriggered && character.position.z <= -51.5;
+      if (nearLocked !== lastNearLockedArchwaySnapshot) {
+        lastNearLockedArchwaySnapshot = nearLocked;
+        setNearLockedArchway(nearLocked);
+      }
       const arrivalDistBoost =
         exhibitionState.phase === "transitioning" ||
         exhibitionState.phase === "exploring" ||
@@ -1053,7 +1067,10 @@ export function Chapter13WorldCanvas({
         nearestMemoryOrder={nearestMemoryOrder}
         revealedCount={revealedCount}
         completedCount={completedCount}
+        completedMemoryOrders={completedOrders}
         arrivalPhase={arrivalPhase}
+        nearLockedArchway={nearLockedArchway}
+        modalOpen={activeModal !== null}
         insideDestination={insideDestination}
         litCandlesCount={litCandlesCount}
         litCandleIndices={litCandleIndices}

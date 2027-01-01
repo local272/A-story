@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, FastForward, Flame, Pause, Play, RotateCcw, Smartphone, Sparkles, X } from "lucide-react";
+import { StageDMemoryProgressIndicator } from "@/components/story/ch13-world/StageDMemoryProgressIndicator";
+import { resolveChapter13Guidance } from "@/lib/ch13-world/guidance";
 import type { StageEArrivalPhase } from "@/lib/ch13-world/stage-e-arrival";
 import { STAGE_F_CANDLE_COUNT } from "@/lib/ch13-world/stage-f-candles";
 import type { StageGWishPhase } from "@/lib/ch13-world/stage-g-wish";
@@ -19,7 +21,10 @@ interface StageCMobileControlsProps {
   nearestMemoryOrder?: number | null;
   revealedCount?: number;
   completedCount?: number;
+  completedMemoryOrders?: readonly number[];
   arrivalPhase?: StageEArrivalPhase;
+  nearLockedArchway?: boolean;
+  modalOpen?: boolean;
   insideDestination?: boolean;
   litCandlesCount?: number;
   litCandleIndices?: number[];
@@ -54,7 +59,10 @@ export function StageCMobileControls({
   nearestMemoryOrder = null,
   revealedCount = 0,
   completedCount = 0,
+  completedMemoryOrders = [],
   arrivalPhase = "locked",
+  nearLockedArchway = false,
+  modalOpen = false,
   insideDestination = false,
   litCandlesCount = 0,
   litCandleIndices = [],
@@ -143,6 +151,19 @@ export function StageCMobileControls({
     (wishPhase === "blowing-out" || wishPhase === "completed");
   const allCandlesLit = litCandlesCount >= STAGE_F_CANDLE_COUNT;
   const allCandlesExtinguished = extinguishedCount >= STAGE_F_CANDLE_COUNT;
+  const guidance = resolveChapter13Guidance({
+    arrivalPhase,
+    completedCount,
+    completedMemoryOrders,
+    nearestMemoryOrder,
+    nearLockedArchway,
+    insideDestination,
+    litCandlesCount,
+    wishPhase,
+    extinguishedCount,
+    stageHPhase,
+    modalOpen,
+  });
 
   return (
     <>
@@ -262,6 +283,24 @@ export function StageCMobileControls({
             </button>
           </div>
         </div>
+
+        {/* 19-Memory Progress Indicator during Stage D / before entering the destination */}
+        {stageHPhase === "locked" && !insideDestination && wishPhase === "locked" ? (
+          <StageDMemoryProgressIndicator completedOrders={completedMemoryOrders} />
+        ) : null}
+
+        {/* Subtle, context-sensitive step-by-step guidance (never blinks, never blocks) */}
+        {guidance ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-ch13-guidance=""
+            data-guidance-stage={guidance.stage}
+            className="pointer-events-none mx-auto max-w-xl rounded-full border border-rose-300/40 bg-white/85 px-4 py-1.5 text-center font-sans text-[11px] font-medium text-ink-800 shadow-sm backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none sm:text-xs"
+          >
+            {guidance.text}
+          </div>
+        ) : null}
 
         {/* Soft, non-blocking portrait orientation hint in normal flow */}
         {isPortrait && !portraitBannerDismissed ? (
