@@ -98,6 +98,7 @@ export function summarizeJourneyPhotosReadiness(
 ): {
   assignedCount: number;
   missingOrders: number[];
+  disabledOrders: number[];
   duplicatePaths: string[];
   isPublishReady: boolean;
 } {
@@ -105,8 +106,10 @@ export function summarizeJourneyPhotosReadiness(
   const seen = new Map<string, number>();
   const duplicatePaths: string[] = [];
   const missingOrders: number[] = [];
+  const disabledOrders: number[] = [];
 
   for (const s of ordered) {
+    if (!s.enabled) disabledOrders.push(s.order);
     const p = s.imagePath.trim();
     if (!p) {
       missingOrders.push(s.order);
@@ -121,10 +124,12 @@ export function summarizeJourneyPhotosReadiness(
   return {
     assignedCount,
     missingOrders,
+    disabledOrders,
     duplicatePaths,
     isPublishReady:
       ordered.length === BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT &&
       missingOrders.length === 0 &&
+      disabledOrders.length === 0 &&
       duplicatePaths.length === 0,
   };
 }

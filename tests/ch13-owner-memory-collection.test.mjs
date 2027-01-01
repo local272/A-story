@@ -191,13 +191,14 @@ test("DEDICATION WIRING: StageHDedicationCard, Chapter13WorldCanvas, GardenChapt
     "utf8",
   );
 
-  // StageHDedicationCard accepts dedication prop and falls back to STAGE_H_DEDICATION_PLACEHOLDER
+  // StageHDedicationCard accepts dedication copy and hides blank fields without developer placeholders
   assert.match(dedicationCard, /dedication\?: Chapter13DedicationCopy/);
-  assert.match(dedicationCard, /dedication\?\.eyebrow/);
-  assert.match(dedicationCard, /dedication\?\.heading/);
-  assert.match(dedicationCard, /dedication\?\.message/);
-  assert.match(dedicationCard, /dedication\?\.closing/);
-  assert.match(dedicationCard, /STAGE_H_DEDICATION_PLACEHOLDER/);
+  assert.match(dedicationCard, /dedication\?\.eyebrow\?\.trim\(\)/);
+  assert.match(dedicationCard, /dedication\?\.heading\?\.trim\(\)/);
+  assert.match(dedicationCard, /dedication\?\.message\?\.trim\(\)/);
+  assert.match(dedicationCard, /dedication\?\.closing\?\.trim\(\)/);
+  assert.doesNotMatch(dedicationCard, /STAGE_H_DEDICATION_PLACEHOLDER/);
+  assert.doesNotMatch(dedicationCard, /Editable Placeholder|Dedication Heading/);
 
   // Chapter13WorldCanvas forwards dedication prop to StageHDedicationCard
   assert.match(worldCanvas, /dedication,/);
@@ -213,4 +214,209 @@ test("DEDICATION WIRING: StageHDedicationCard, Chapter13WorldCanvas, GardenChapt
 
   // OwnerStaticChapterEditor passes draft dedication to Chapter13WorldHost
   assert.match(staticEditor, /dedication=\{/);
+});
+
+function makeCompleteCh13Photos() {
+  return createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+    ...slot,
+    imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+    caption: `Memory ${slot.order}`,
+    alt: `Alt ${slot.order}`,
+    enabled: true,
+  }));
+}
+
+function makePublishableCh13Payload(overrides = {}) {
+  return {
+    ...BIRTHDAY_CAKE_CONTENT,
+    finaleEyebrow: "For your birthday",
+    finaleTitle: "For Your Day",
+    finaleLine: "Every memory leads to this moment.",
+    finaleSignature: "With all my love",
+    isSampleContent: false,
+    journeyPhotos: makeCompleteCh13Photos(),
+    ...overrides,
+  };
+}
+
+test("B1 READINESS & PUBLISHING: rejects disabled, missing, duplicate, and invalid photo slots", () => {
+  const complete = makeCompleteCh13Photos();
+  const ready = summarizeJourneyPhotosReadiness(complete);
+  assert.equal(ready.isPublishReady, true);
+  assert.deepEqual(ready.disabledOrders, []);
+
+  const disabled = complete.map((slot) => ({ ...slot }));
+  disabled[6] = { ...disabled[6], enabled: false };
+  const readinessDisabled = summarizeJourneyPhotosReadiness(disabled);
+  assert.equal(readinessDisabled.assignedCount, 19);
+  assert.deepEqual(readinessDisabled.disabledOrders, [7]);
+  assert.equal(readinessDisabled.isPublishReady, false);
+  assert.equal(
+    validateChapterPayload(
+      "birthday-cake",
+      makePublishableCh13Payload({ journeyPhotos: disabled }),
+    ).ok,
+    true,
+  );
+  const disabledPub = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload({ journeyPhotos: disabled }),
+    false,
+  );
+  assert.equal(disabledPub.ok, false);
+  assert.ok(disabledPub.errors.some((e) => /disabled/i.test(e)));
+
+  const missing = complete.map((slot) => ({ ...slot }));
+  missing[2] = { ...missing[2], imagePath: "" };
+  assert.equal(
+    validateChapterPayload(
+      "birthday-cake",
+      makePublishableCh13Payload({ journeyPhotos: missing }),
+    ).ok,
+    true,
+  );
+  const missingPub = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload({ journeyPhotos: missing }),
+    false,
+  );
+  assert.equal(missingPub.ok, false);
+  assert.ok(missingPub.errors.some((e) => /assigned private photo/i.test(e)));
+
+  const duplicate = complete.map((slot) => ({ ...slot }));
+  duplicate[3] = { ...duplicate[3], imagePath: duplicate[0].imagePath };
+  assert.equal(
+    validateChapterPayload(
+      "birthday-cake",
+      makePublishableCh13Payload({ journeyPhotos: duplicate }),
+    ).ok,
+    false,
+  );
+  const duplicatePub = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload({ journeyPhotos: duplicate }),
+    false,
+  );
+  assert.equal(duplicatePub.ok, false);
+  assert.ok(
+    duplicatePub.errors.some((e) =>
+      /duplicate photo|unique photo assignments/i.test(e),
+    ),
+  );
+
+  const invalid = complete.map((slot) => ({ ...slot }));
+  invalid[4] = {
+    ...invalid[4],
+    imagePath: "https://evil.example/photo.jpg",
+  };
+  assert.equal(
+    validateChapterPayload(
+      "birthday-cake",
+      makePublishableCh13Payload({ journeyPhotos: invalid }),
+    ).ok,
+    false,
+  );
+  const invalidPub = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload({ journeyPhotos: invalid }),
+    false,
+  );
+  assert.equal(invalidPub.ok, false);
+  assert.ok(
+    invalidPub.errors.some((e) =>
+      /valid story-media path|invalid private storage path/i.test(e),
+    ),
+  );
+
+  const validPub = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload(),
+    false,
+  );
+  assert.equal(validPub.ok, true, validPub.errors.join(" "));
+});
+
+test("B2 DEDICATION: rejects blank or whitespace-only finale fields at publish validation", () => {
+  const valid = validateChapterForPublish(
+    "birthday-cake",
+    makePublishableCh13Payload(),
+    false,
+  );
+  assert.equal(valid.ok, true, valid.errors.join(" "));
+
+  const blankCases = [
+    ["finaleEyebrow", ""],
+    ["finaleEyebrow", "   \t"],
+    ["finaleTitle", "   "],
+    ["finaleLine", " \n "],
+    ["finaleSignature", ""],
+    ["finaleSignature", "   "],
+  ];
+
+  for (const [field, value] of blankCases) {
+    const result = validateChapterForPublish(
+      "birthday-cake",
+      makePublishableCh13Payload({ [field]: value }),
+      false,
+    );
+    assert.equal(
+      result.ok,
+      false,
+      `${field} must reject ${JSON.stringify(value)}`,
+    );
+    assert.ok(
+      result.errors.some((e) => /required/i.test(e)),
+      `${field} errors: ${result.errors.join(" ")}`,
+    );
+  }
+
+  // Drafts can stay incomplete; publishing is the strict layer for optional fields.
+  const draftOptionalBlank = validateChapterPayload(
+    "birthday-cake",
+    makePublishableCh13Payload({ finaleEyebrow: "", finaleSignature: "" }),
+  );
+  assert.equal(draftOptionalBlank.ok, true);
+});
+
+test("B3 LIVE PREVIEW: local draft preview skips saved draft fetch and applies photo edits immediately", () => {
+  const editor = fs.readFileSync(
+    path.join(process.cwd(), "src/components/owner/OwnerStaticChapterEditor.tsx"),
+    "utf8",
+  );
+  const preview = fs.readFileSync(
+    path.join(process.cwd(), "src/components/owner/OwnerPreviewStudio.tsx"),
+    "utf8",
+  );
+  const canvas = fs.readFileSync(
+    path.join(process.cwd(), "src/components/story/ch13-world/Chapter13WorldCanvas.tsx"),
+    "utf8",
+  );
+  const stageD = fs.readFileSync(
+    path.join(process.cwd(), "src/lib/ch13-world/stage-d-journey.ts"),
+    "utf8",
+  );
+  const stageH = fs.readFileSync(
+    path.join(process.cwd(), "src/lib/ch13-world/stage-h-scene.ts"),
+    "utf8",
+  );
+
+  assert.match(editor, /localDraftPreview/);
+  assert.match(canvas, /localDraftPreview = false/);
+  assert.match(
+    canvas,
+    /refreshCoordinator = localDraftPreview\s*\?\s*null\s*:\s*new Ch13PhotoRefreshCoordinator/,
+  );
+  assert.match(canvas, /if \(!localDraftPreview\) \{/);
+  assert.match(
+    canvas,
+    /stageD\.updateMemories\(mergeChapter13Photos\(photos\)\)/,
+  );
+  assert.match(canvas, /onPhotoTextureUpdated: \(order\) =>/);
+  assert.match(canvas, /invalidatePhotoBindings/);
+  assert.match(stageD, /updateMemories: \(memories: StageDMemoryEntry\[\]\) => applyMemories\(memories\)/);
+  assert.match(stageD, /const isCurrentRequest = \(\) =>/);
+  assert.match(stageD, /tex\.dispose\(\)/);
+  assert.match(stageD, /disposeOwnedTexture\(rt\)/);
+  assert.match(stageH, /invalidatePhotoBindings/);
+  assert.doesNotMatch(preview, /localDraftPreview/);
 });

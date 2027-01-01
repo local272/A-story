@@ -101,6 +101,8 @@ export function GardenExperience({
   const [activeChapter, setActiveChapter] = useState<ChapterNodeData | null>(
     null,
   );
+  const [autoOpenChapter13, setAutoOpenChapter13] = useState(false);
+  const autoOpenChapter13HandledRef = useRef(false);
   const [entryCurtain, setEntryCurtain] = useState<"idle" | "black" | "emerge">(
     "idle",
   );
@@ -249,6 +251,8 @@ export function GardenExperience({
             setCapabilityActivated(true);
             setCapabilityAvailable(false);
             setCapabilityError(null);
+            autoOpenChapter13HandledRef.current = false;
+            setAutoOpenChapter13(true);
             try {
               window.sessionStorage.removeItem(BIRTHDAY_PATH_INTENT_STORAGE_KEY);
             } catch {
@@ -343,6 +347,33 @@ export function GardenExperience({
   useEffect(() => {
     unlockedSlugsRef.current = unlockedSlugs;
   }, [unlockedSlugs]);
+
+  // Path B opens Chapter 13 directly, but only after the server has
+  // confirmed capability activation and guest progression includes it.
+  useEffect(() => {
+    if (!autoOpenChapter13 || autoOpenChapter13HandledRef.current) return;
+    if (role !== "guest" || !unlockedSlugs.has(CHAPTER_13_SLUG)) return;
+
+    const chapter13 = pathChapters.find(
+      (chapter) =>
+        chapter.slug === CHAPTER_13_SLUG && chapter.contentStatus === "ready",
+    );
+    if (!chapter13) {
+      autoOpenChapter13HandledRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      autoOpenChapter13HandledRef.current = true;
+      handleOpenChapter(chapter13);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [
+    autoOpenChapter13,
+    handleOpenChapter,
+    pathChapters,
+    role,
+    unlockedSlugs,
+  ]);
 
   const completedSlugs = useMemo(
     () =>

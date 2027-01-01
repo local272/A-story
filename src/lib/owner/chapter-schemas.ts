@@ -817,12 +817,18 @@ export function validateChapterForPublish(
         `All ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} memory photo slots are required before publishing.`,
       );
     } else {
-      const missingCount = photos.filter(
-        (p) => !p.imagePath || !isValidStoryMediaPath(p.imagePath),
-      ).length;
+      const missingCount = photos.filter((p) => !p.imagePath.trim()).length;
       if (missingCount > 0) {
         errors.push(
           `${missingCount} of ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} Chapter 13 memory slots still need an assigned private photo before publishing.`,
+        );
+      }
+      const invalidCount = photos.filter(
+        (p) => Boolean(p.imagePath.trim()) && !isValidStoryMediaPath(p.imagePath),
+      ).length;
+      if (invalidCount > 0) {
+        errors.push(
+          `${invalidCount} of ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} Chapter 13 memory slots use an invalid private storage path.`,
         );
       }
       const uniquePaths = new Set(
@@ -832,6 +838,24 @@ export function validateChapterForPublish(
         errors.push(
           "All 19 Chapter 13 memory slots must use unique photo assignments before publishing.",
         );
+      }
+      const disabledCount = photos.filter((p) => !p.enabled).length;
+      if (disabledCount > 0) {
+        errors.push(
+          `${disabledCount} of ${BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} Chapter 13 memory slots are disabled. Enable all 19 slots before publishing.`,
+        );
+      }
+    }
+
+    const dedicationFields: Array<[string, string]> = [
+      [bc.finaleEyebrow, "Finale eyebrow"],
+      [bc.finaleTitle, "Finale title"],
+      [bc.finaleLine, "Finale message"],
+      [bc.finaleSignature, "Finale signature"],
+    ];
+    for (const [value, label] of dedicationFields) {
+      if (!value || !value.trim()) {
+        errors.push(`${label} is required before publishing Chapter 13.`);
       }
     }
   }

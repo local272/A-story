@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { loadCappedPhotoTexture } from "@/lib/ch13-world/asset-pipeline";
 import {
   createNeutralMemoryArtwork,
+  mergeChapter13Photos,
   STAGE_D_MEMORY_COUNT,
   type StageDMemoryEntry,
 } from "@/lib/ch13-world/stage-d-memories";
@@ -12,6 +13,7 @@ import type {
 
 export interface StageDJourneyOptions {
   onPhotoLoadFailed?: (order: number) => Promise<string | null>;
+  onPhotoTextureUpdated?: (order: number) => void;
 }
 
 export type MemoryRevealPhase = "hidden" | "lighting" | "revealed";
@@ -28,7 +30,8 @@ export interface StageDJourneyHandle {
   getModalPreviewUrl: (order: number) => string | null;
   getSharedTexture: (order: number) => THREE.Texture | null;
   getMemoryEntry: (order: number) => StageDMemoryEntry | null;
-  updatePhotoUrls: (photos: Chapter13MemoryPhoto[]) => void;
+  updateMemories: (memories: StageDMemoryEntry[]) => number[];
+  updatePhotoUrls: (photos: Chapter13MemoryPhoto[]) => number[];
   pickMemoryFromRaycaster: (raycaster: THREE.Raycaster) => number | null;
   getSnapshot: () => StageDJourneySnapshot;
   setExhibitionMode: (active: boolean) => void;
@@ -53,6 +56,7 @@ interface MemoryFrameRuntime {
   revealProgress: number;
   textureLoaded: boolean;
   textureLoading: boolean;
+  textureRequestId: number;
   modalPreviewUrl: string | null;
   ownedTexture: THREE.Texture | null;
 }
@@ -500,6 +504,7 @@ export function buildStageDJourney(
       revealProgress: 0,
       textureLoaded: false,
       textureLoading: false,
+      textureRequestId: 0,
       modalPreviewUrl: entry.imageSrc,
       ownedTexture: null,
     });
@@ -513,11 +518,26 @@ export function buildStageDJourney(
   let nearestOrder: number | null = null;
   let revealedCount = 0;
 
+  const disposeOwnedTexture = (rt: MemoryFrameRuntime) => {
+    if (!rt.ownedTexture) return;
+    try {
+      rt.ownedTexture.dispose();
+    } catch {
+      // Ignore disposal errors.
+    }
+    rt.ownedTexture = null;
+  };
+
   const ensureFrameTexture = (rt: MemoryFrameRuntime) => {
     if (rt.textureLoaded || rt.textureLoading) return;
     rt.textureLoading = true;
+    const requestId = ++rt.textureRequestId;
+    const isCurrentRequest = () =>
+      !abortController.signal.aborted && rt.textureRequestId === requestId;
 
     const applyFallback = () => {
+      if (!isCurrentRequest()) return;
+      disposeOwnedTexture(rt);
       const artwork = createNeutralMemoryArtwork(rt.entry.order);
       rt.ownedTexture = artwork.texture;
       rt.modalPreviewUrl = artwork.dataUrl;
@@ -526,6 +546,7 @@ export function buildStageDJourney(
       mat.needsUpdate = true;
       rt.textureLoaded = true;
       rt.textureLoading = false;
+      options?.onPhotoTextureUpdated?.(rt.entry.order);
     };
 
     if (!rt.entry.imageSrc) {
@@ -539,6 +560,11 @@ export function buildStageDJourney(
       abortController.signal,
     )
       .then((tex) => {
+        if (!isCurrentRequest()) {
+          tex.dispose();
+          return;
+        }
+        disposeOwnedTexture(rt);
         rt.ownedTexture = tex;
         rt.modalPreviewUrl = rt.entry.imageSrc;
         const mat = rt.photoMesh.material as THREE.MeshBasicMaterial;
@@ -546,13 +572,14 @@ export function buildStageDJourney(
         mat.needsUpdate = true;
         rt.textureLoaded = true;
         rt.textureLoading = false;
+        options?.onPhotoTextureUpdated?.(rt.entry.order);
       })
       .catch(async () => {
-        if (abortController.signal.aborted) return;
+        if (!isCurrentRequest()) return;
         const refreshedUrl = options?.onPhotoLoadFailed
           ? await options.onPhotoLoadFailed(rt.entry.order).catch(() => null)
           : null;
-        if (abortController.signal.aborted) return;
+        if (!isCurrentRequest()) return;
 
         if (refreshedUrl) {
           try {
@@ -561,10 +588,11 @@ export function buildStageDJourney(
               tier.maxPhotoEdgePx,
               abortController.signal,
             );
-            if (abortController.signal.aborted) {
+            if (!isCurrentRequest()) {
               tex.dispose();
               return;
             }
+            disposeOwnedTexture(rt);
             rt.entry.imageSrc = refreshedUrl;
             rt.modalPreviewUrl = refreshedUrl;
             rt.ownedTexture = tex;
@@ -573,16 +601,69 @@ export function buildStageDJourney(
             mat.needsUpdate = true;
             rt.textureLoaded = true;
             rt.textureLoading = false;
+            options?.onPhotoTextureUpdated?.(rt.entry.order);
             return;
           } catch {
             // Fall through to neutral unavailable artwork
           }
         }
 
-        if (!abortController.signal.aborted) {
+        if (isCurrentRequest()) {
           applyFallback();
         }
       });
+  };
+
+  const applyMemories = (nextMemories: StageDMemoryEntry[]): number[] => {
+    const byOrder = new Map<number, StageDMemoryEntry>();
+    for (const memory of nextMemories) {
+      byOrder.set(memory.order, memory);
+    }
+    const changedOrders: number[] = [];
+
+    for (const rt of frames) {
+      const next = byOrder.get(rt.entry.order);
+      if (!next) continue;
+
+      const nextEnabled = next.enabled !== false;
+      const nextSrc = nextEnabled && next.imageSrc ? next.imageSrc : null;
+      const nextAlt = next.alt ?? "";
+      const imageChanged = rt.entry.imageSrc !== nextSrc;
+      const metadataChanged =
+        rt.entry.id !== next.id ||
+        rt.entry.enabled !== nextEnabled ||
+        rt.entry.caption !== next.caption ||
+        rt.entry.alt !== nextAlt;
+      if (!imageChanged && !metadataChanged) continue;
+
+      rt.entry.id = next.id;
+      rt.entry.enabled = nextEnabled;
+      rt.entry.caption = next.caption;
+      rt.entry.alt = nextAlt;
+      rt.entry.imageSrc = nextSrc;
+      changedOrders.push(rt.entry.order);
+
+      if (!imageChanged) continue;
+
+      rt.textureRequestId += 1;
+      rt.textureLoaded = false;
+      rt.textureLoading = false;
+      rt.modalPreviewUrl = nextSrc;
+
+      // Removal clears the old texture at once. Replacement keeps the old
+      // texture on screen until the new one loads, then swaps and disposes it.
+      if (!nextSrc) {
+        disposeOwnedTexture(rt);
+        const mat = rt.photoMesh.material as THREE.MeshBasicMaterial;
+        mat.map = null;
+        mat.needsUpdate = true;
+      }
+      if (rt.phase === "lighting" || rt.phase === "revealed") {
+        ensureFrameTexture(rt);
+      }
+    }
+
+    return changedOrders;
   };
 
   const clampPosition = (pos: THREE.Vector3) => {
@@ -798,39 +879,9 @@ export function buildStageDJourney(
       frames.find((f) => f.entry.order === order)?.ownedTexture ?? null,
     getMemoryEntry: (order: number) =>
       frames.find((f) => f.entry.order === order)?.entry ?? null,
-    updatePhotoUrls: (photos: Chapter13MemoryPhoto[]) => {
-      const byOrder = new Map<number, Chapter13MemoryPhoto>();
-      for (const p of photos) byOrder.set(p.order, p);
-      for (const rt of frames) {
-        const next = byOrder.get(rt.entry.order);
-        if (!next) continue;
-        const nextEnabled = next.enabled !== false;
-        const nextSrc = nextEnabled && next.signedUrl ? next.signedUrl : null;
-        const changed =
-          rt.entry.imageSrc !== nextSrc || rt.entry.enabled !== nextEnabled;
-        if (!changed) continue;
-
-        rt.entry.imageSrc = nextSrc;
-        rt.entry.enabled = nextEnabled;
-        rt.modalPreviewUrl = nextSrc;
-
-        // Allow a freshly signed URL to replace a previously failed/unavailable
-        // texture instead of leaving the neutral placeholder in place.
-        if (rt.ownedTexture && nextSrc) {
-          try {
-            rt.ownedTexture.dispose();
-          } catch {
-            // Ignore disposal errors.
-          }
-          rt.ownedTexture = null;
-        }
-        rt.textureLoaded = false;
-        rt.textureLoading = false;
-        if (rt.phase === "lighting" || rt.phase === "revealed") {
-          ensureFrameTexture(rt);
-        }
-      }
-    },
+    updateMemories: (memories: StageDMemoryEntry[]) => applyMemories(memories),
+    updatePhotoUrls: (photos: Chapter13MemoryPhoto[]) =>
+      applyMemories(mergeChapter13Photos(photos)),
     pickMemoryFromRaycaster,
     getSnapshot: () => ({
       revealedCount,

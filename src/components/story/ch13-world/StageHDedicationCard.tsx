@@ -4,7 +4,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, RotateCw } from "lucide-react";
 import type { Ch13CompletionPhase } from "@/lib/ch13-world/completion-lifecycle";
 import type { Chapter13DedicationCopy } from "@/lib/ch13-world/types";
-import { STAGE_H_DEDICATION_PLACEHOLDER } from "@/lib/ch13-world/stage-h-exhibition";
 
 interface StageHDedicationCardProps {
   visible: boolean;
@@ -43,6 +42,10 @@ export function StageHDedicationCard({
   const isError = completionPhase === "save-error";
   const isCompleted =
     completionPhase === "completed" || completionPhase === "returning";
+  const eyebrow = dedication?.eyebrow?.trim();
+  const heading = dedication?.heading?.trim();
+  const message = dedication?.message?.trim();
+  const closing = dedication?.closing?.trim();
 
   return (
     <div
@@ -57,21 +60,29 @@ export function StageHDedicationCard({
         transition={{ duration: prefersReduced ? 0.15 : 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="pointer-events-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[2rem] border border-rose-300/45 bg-[#2a192a]/88 px-6 py-7 text-center text-cream-50 shadow-[0_28px_70px_-24px_rgba(18,8,18,0.75)] backdrop-blur-md sm:px-9 sm:py-9"
       >
-        <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-300">
-          {dedication?.eyebrow || STAGE_H_DEDICATION_PLACEHOLDER.eyebrow}
-        </p>
+        {eyebrow ? (
+          <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-300">
+            {eyebrow}
+          </p>
+        ) : null}
 
-        <h2 className="mt-3 font-display text-2xl font-medium tracking-tight text-cream-50 sm:text-3xl">
-          {dedication?.heading || STAGE_H_DEDICATION_PLACEHOLDER.heading}
-        </h2>
+        {heading ? (
+          <h2 className="mt-3 font-display text-2xl font-medium tracking-tight text-cream-50 sm:text-3xl">
+            {heading}
+          </h2>
+        ) : null}
 
-        <p className="mt-4 font-sans text-sm leading-relaxed text-rose-100/95 sm:text-base">
-          {dedication?.message || STAGE_H_DEDICATION_PLACEHOLDER.message}
-        </p>
+        {message ? (
+          <p className="mt-4 font-sans text-sm leading-relaxed text-rose-100/95 sm:text-base">
+            {message}
+          </p>
+        ) : null}
 
-        <p className="mt-5 font-display text-base italic text-rose-200/90">
-          {dedication?.closing || STAGE_H_DEDICATION_PLACEHOLDER.closing}
-        </p>
+        {closing ? (
+          <p className="mt-5 font-display text-base italic text-rose-200/90">
+            {closing}
+          </p>
+        ) : null}
 
         {isSaving ? (
           <p

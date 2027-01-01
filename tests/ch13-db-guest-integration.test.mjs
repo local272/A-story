@@ -275,6 +275,20 @@ test("DB: invalid or incomplete Chapter 13 rows remove guest content and keep ge
       }),
     }),
     makeRow({ payload: makePublishedContent({ isSampleContent: true }) }),
+    makeRow({ payload: makePublishedContent({ finaleEyebrow: "   " }) }),
+    makeRow({ payload: makePublishedContent({ finaleSignature: "" }) }),
+    makeRow({ payload: makePublishedContent({ finaleLine: "   " }) }),
+    makeRow({
+      payload: makePublishedContent({
+        journeyPhotos: createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+          ...slot,
+          imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+          caption: `Memory ${slot.order}`,
+          alt: `Alt ${slot.order}`,
+          enabled: slot.order !== 5,
+        })),
+      }),
+    }),
   ];
 
   for (const row of invalidRows) {

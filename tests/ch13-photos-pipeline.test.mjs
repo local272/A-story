@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -311,7 +312,7 @@ test("URL REFRESH: deduplicates concurrent calls, retries once per order, handle
   assert.equal(await coord.refreshAll(), null);
 });
 
-test("SECURITY: guest photo response omits content, draft paths, owner data, and unavailable slots", async () => {
+test("SECURITY: guest photo response omits content, draft paths, and owner data", async () => {
   const slots = createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
     ...slot,
     imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
@@ -319,11 +320,6 @@ test("SECURITY: guest photo response omits content, draft paths, owner data, and
     alt: `Alt ${slot.order}`,
     enabled: true,
   }));
-  slots[3] = {
-    ...slots[3],
-    imagePath: "memories/hidden-disabled.jpg",
-    enabled: false,
-  };
   const published = makePublishedContent({
     finaleTitle: "Private Published Dedication",
     finaleLine: "Published line that must stay out of the photo response.",
@@ -361,8 +357,8 @@ test("SECURITY: guest photo response omits content, draft paths, owner data, and
   assert.equal("journeyPhotos" in res.body, false);
   assert.equal(res.body.photos.length, 19);
   assert.equal(res.body.photos[2].signedUrl, "https://signed.local/memories/photo-03.jpg");
-  assert.equal(res.body.photos[3].signedUrl, "");
-  assert.equal(res.body.photos[3].enabled, false);
+  assert.equal(res.body.photos[3].signedUrl, "https://signed.local/memories/photo-04.jpg");
+  assert.equal(res.body.photos[3].enabled, true);
 
   for (const photo of res.body.photos) {
     assert.deepEqual(Object.keys(photo).sort(), [
@@ -381,7 +377,7 @@ test("SECURITY: guest photo response omits content, draft paths, owner data, and
   assert.equal(serialized.includes("memories/hidden-disabled.jpg"), false);
   assert.equal(serialized.includes("imagePath"), false);
   assert.equal(serialized.includes("isSampleContent"), false);
-  assert.equal(signedPaths.length, 18);
+  assert.equal(signedPaths.length, 19);
   assert.equal(signedPaths.includes("memories/draft-01.jpg"), false);
   assert.equal(signedPaths.includes("memories/hidden-disabled.jpg"), false);
 });
@@ -479,4 +475,117 @@ test("MEDIA PROTECTION: payloadReferencesMediaPath detects journeyPhotos paths",
   const payload = { ...BIRTHDAY_CAKE_CONTENT, journeyPhotos: slots };
   assert.equal(payloadReferencesMediaPath(payload, "memories/ch13-slot-15.jpg"), true);
   assert.equal(payloadReferencesMediaPath(payload, "memories/other.jpg"), false);
+});
+
+test("SECURITY B1/B2: guest photo API rejects disabled slots and blank dedication fields", async () => {
+  const completeSlots = () =>
+    createDefaultBirthdayCakeJourneyPhotos().map((slot) => ({
+      ...slot,
+      imagePath: `memories/photo-${String(slot.order).padStart(2, "0")}.jpg`,
+      caption: `Memory ${slot.order}`,
+      alt: `Alt ${slot.order}`,
+      enabled: true,
+    }));
+
+  const disabledSlots = completeSlots();
+  disabledSlots[4] = { ...disabledSlots[4], enabled: false };
+
+  const cases = [
+    { label: "disabled slot", journeyPhotos: disabledSlots },
+    { label: "blank finaleEyebrow", finaleEyebrow: "   " },
+    { label: "blank finaleSignature", finaleSignature: "" },
+  ];
+
+  for (const { label, ...overrides } of cases) {
+    let signed = false;
+    const res = await handleCh13PhotosGet(
+      new Request("http://127.0.0.1/api/story/ch13-photos"),
+      {
+        getSession: async () => ({ role: "guest" }),
+        getPublishedBirthdayCake: async () => ({
+          content: makePublishedContent(overrides),
+          state: "published",
+          isSampleContent: false,
+        }),
+        getOwnerBirthdayCake: async () => {
+          throw new Error("Guest requests must not load owner content.");
+        },
+        resolveSignedPhotos: async () => {
+          signed = true;
+          return { photos: [], expiresAt: new Date().toISOString() };
+        },
+      },
+    );
+    assert.equal(res.status, 404, label);
+    assert.equal(res.body.ok, false, label);
+    assert.equal("photos" in res.body, false, label);
+    assert.equal(signed, false, label);
+  }
+});
+
+test("PHOTO IDENTITY B3: merge reflects replacement, reorder, and removal for live preview", () => {
+  const base = [
+    { id: "memory-01", order: 1, signedUrl: "https://signed.local/1.jpg", alt: "One", enabled: true },
+    { id: "memory-02", order: 2, signedUrl: "https://signed.local/2.jpg", alt: "Two", enabled: true },
+    { id: "memory-03", order: 3, signedUrl: "https://signed.local/3.jpg", alt: "Three", enabled: true },
+  ];
+
+  const replaced = mergeChapter13Photos([
+    base[0],
+    { ...base[1], signedUrl: "https://signed.local/replacement.jpg" },
+    base[2],
+  ]);
+  assert.equal(replaced[1].imageSrc, "https://signed.local/replacement.jpg");
+
+  const reordered = mergeChapter13Photos([
+    { ...base[0], order: 2 },
+    { ...base[1], order: 1 },
+    { ...base[2], order: 3 },
+  ]);
+  assert.equal(reordered[0].imageSrc, "https://signed.local/2.jpg");
+  assert.equal(reordered[1].imageSrc, "https://signed.local/1.jpg");
+
+  const removed = mergeChapter13Photos([
+    { ...base[0], signedUrl: "" },
+    { ...base[1], enabled: false },
+  ]);
+  assert.equal(removed[0].imageSrc, null);
+  assert.equal(removed[1].imageSrc, null);
+  assert.equal(removed[1].enabled, false);
+  assert.equal(removed.length, 19);
+});
+
+test("PREVIEW B3: live draft preview uses local photos while saved preview keeps URL refresh", () => {
+  const editor = fs.readFileSync(
+    "src/components/owner/OwnerStaticChapterEditor.tsx",
+    "utf8",
+  );
+  const preview = fs.readFileSync(
+    "src/components/owner/OwnerPreviewStudio.tsx",
+    "utf8",
+  );
+  const canvas = fs.readFileSync(
+    "src/components/story/ch13-world/Chapter13WorldCanvas.tsx",
+    "utf8",
+  );
+  const stageD = fs.readFileSync("src/lib/ch13-world/stage-d-journey.ts", "utf8");
+  const stageH = fs.readFileSync("src/lib/ch13-world/stage-h-scene.ts", "utf8");
+
+  assert.match(editor, /localDraftPreview/);
+  assert.doesNotMatch(preview, /localDraftPreview/);
+  assert.match(canvas, /localDraftPreview = false/);
+  assert.match(
+    canvas,
+    /refreshCoordinator = localDraftPreview\s*\?\s*null\s*:\s*new Ch13PhotoRefreshCoordinator/,
+  );
+  assert.match(canvas, /if \(!localDraftPreview\) \{/);
+  assert.match(canvas, /stageD\.updateMemories\(mergeChapter13Photos\(photos\)\)/);
+  assert.match(canvas, /invalidatePhotoBindings/);
+  assert.match(canvas, /onPhotoTextureUpdated/);
+  assert.match(canvas, /\}, \[photos\]\);/);
+  assert.match(stageD, /updatePhotoUrls: \(photos: Chapter13MemoryPhoto\[\]\) =>/);
+  assert.match(stageD, /applyMemories\(mergeChapter13Photos\(photos\)\)/);
+  assert.match(stageD, /const isCurrentRequest = \(\) =>/);
+  assert.match(stageD, /disposeOwnedTexture\(rt\)/);
+  assert.match(stageH, /invalidatePhotoBindings/);
 });

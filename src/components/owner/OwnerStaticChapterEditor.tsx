@@ -1586,6 +1586,7 @@ export function OwnerStaticChapterEditor({
                 closing: bc.finaleSignature,
               }}
               previewDraft
+              localDraftPreview
               ownerPreview
             />
           </div>

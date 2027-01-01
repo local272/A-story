@@ -252,3 +252,46 @@ test("7M OWNER PREVIEW: owner gate bypass and Chapter 13 draft preview wiring re
   assert.match(preview, /previewDraft=\{includeDrafts\}/);
   assert.match(preview, /ownerPreview/);
 });
+
+test("7M RESOLVER B1/B2: rejects disabled photo slots and blank dedication fields", () => {
+  const blankCases = [
+    { finaleEyebrow: "   " },
+    { finaleSignature: "" },
+    { finaleTitle: "   " },
+    { finaleLine: " \n " },
+  ];
+  for (const overrides of blankCases) {
+    const res = evaluatePublishedChapterRow("birthday-cake", {
+      version: 3,
+      is_sample_content: false,
+      payload: { ...makeValidCustomPayload(), ...overrides },
+    });
+    assert.equal(res.ok, false, JSON.stringify(overrides));
+    assert.equal(res.meta.state, "invalid");
+  }
+
+  const disabledPhotos = makeValid19Photos().map((slot, idx) => ({
+    ...slot,
+    enabled: idx !== 8,
+  }));
+  const disabledRes = evaluatePublishedChapterRow("birthday-cake", {
+    version: 3,
+    is_sample_content: false,
+    payload: { ...makeValidCustomPayload(), journeyPhotos: disabledPhotos },
+  });
+  assert.equal(disabledRes.ok, false);
+  assert.equal(disabledRes.meta.state, "invalid");
+});
+
+test("7M DEDICATION SAFETY: guest dedication card never renders developer placeholder copy", () => {
+  const card = fs.readFileSync(
+    path.join("src/components/story/ch13-world/StageHDedicationCard.tsx"),
+    "utf8",
+  );
+  assert.doesNotMatch(card, /STAGE_H_DEDICATION_PLACEHOLDER/);
+  assert.doesNotMatch(card, /Editable Placeholder|Dedication Heading|Main Dedication Placeholder/);
+  assert.match(card, /dedication\?\.eyebrow\?\.trim\(\)/);
+  assert.match(card, /dedication\?\.heading\?\.trim\(\)/);
+  assert.match(card, /dedication\?\.message\?\.trim\(\)/);
+  assert.match(card, /dedication\?\.closing\?\.trim\(\)/);
+});

@@ -11,6 +11,7 @@ export interface StageHSceneHandle {
   getNearestExhibitionOrder: () => number | null;
   getModalPreviewUrl: (order: number) => string | null;
   getMemoryEntry: (order: number) => StageDMemoryEntry | null;
+  invalidatePhotoBindings: (orders?: number[]) => void;
   pickMemoryFromRaycaster: (raycaster: THREE.Raycaster) => number | null;
   update: (
     elapsedSec: number,
@@ -519,6 +520,16 @@ export function buildStageHScene(
     nearestOrder = bestOrder;
   };
 
+  const invalidatePhotoBindings = (orders?: number[]) => {
+    if (orders && orders.length === 0) return;
+    const target = orders ? new Set(orders) : null;
+    for (const slot of slots) {
+      if (target && !target.has(slot.entry.order)) continue;
+      slot.textureBound = false;
+      slot.modalPreviewUrl = slot.entry.imageSrc;
+    }
+  };
+
   const pickMemoryFromRaycaster = (raycaster: THREE.Raycaster): number | null => {
     if (!root.visible) return null;
     const hits = raycaster.intersectObject(photosMesh, false);
@@ -546,6 +557,7 @@ export function buildStageHScene(
       slots.find((s) => s.entry.order === order)?.modalPreviewUrl ?? null,
     getMemoryEntry: (order: number) =>
       slots.find((s) => s.entry.order === order)?.entry ?? null,
+    invalidatePhotoBindings,
     pickMemoryFromRaycaster,
     update,
     dispose,

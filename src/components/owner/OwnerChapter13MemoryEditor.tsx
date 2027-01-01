@@ -242,7 +242,7 @@ export function OwnerChapter13MemoryEditor({
           <p className="mt-0.5 text-xs text-ink-700">
             Used in order (#01–#19) in both the Stage D garden journey and Stage H
             suspended exhibition. Drafts may have empty slots; publishing requires
-            all 19 unique private photos and non-sample dedication copy.
+            all 19 enabled unique private photos and complete non-sample dedication copy.
           </p>
         </div>
 
@@ -256,6 +256,9 @@ export function OwnerChapter13MemoryEditor({
         >
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           {readiness.assignedCount}/{BIRTHDAY_CAKE_JOURNEY_PHOTO_COUNT} Assigned
+          {readiness.disabledOrders.length > 0
+            ? ` · ${readiness.disabledOrders.length} Disabled`
+            : ""}
         </span>
       </div>
 

@@ -66,6 +66,8 @@ export interface Chapter13WorldProps {
   dedication?: Chapter13DedicationCopy;
   photosExpiresAt?: string | null;
   previewDraft?: boolean;
+  /** Live unsaved editor draft: trust local photos and do not fetch the saved draft. */
+  localDraftPreview?: boolean;
   onCompleted?: (slug: string) => boolean | void;
   onReturn?: () => void;
   onWebGLUnavailable?: () => void;

@@ -496,6 +496,66 @@ test("OWNER PUBLISH: rejects missing, stale, sample, incomplete, and missing-sto
   assert.equal(missingStorageAdmin.calls.info.length, 7);
 });
 
+test("OWNER PUBLISH B1/B2: rejects disabled, missing, duplicate, invalid photos and blank dedication", async () => {
+  const pathname = "/api/owner/chapters/birthday-cake/publish";
+  const base = makeContent();
+  const cases = [];
+
+  const disabled = makeContent();
+  disabled.journeyPhotos[5] = { ...disabled.journeyPhotos[5], enabled: false };
+  cases.push(["disabled slot", disabled]);
+
+  const missing = makeContent();
+  missing.journeyPhotos[2] = { ...missing.journeyPhotos[2], imagePath: "" };
+  cases.push(["missing path", missing]);
+
+  const duplicate = makeContent();
+  duplicate.journeyPhotos[3] = {
+    ...duplicate.journeyPhotos[3],
+    imagePath: duplicate.journeyPhotos[0].imagePath,
+  };
+  cases.push(["duplicate path", duplicate]);
+
+  const invalid = makeContent();
+  invalid.journeyPhotos[4] = {
+    ...invalid.journeyPhotos[4],
+    imagePath: "memories/../secret.jpg",
+  };
+  cases.push(["invalid path", invalid]);
+
+  cases.push(["blank finaleEyebrow", makeContent({ finaleEyebrow: "   " })]);
+  cases.push(["blank finaleTitle", makeContent({ finaleTitle: "   " })]);
+  cases.push(["blank finaleLine", makeContent({ finaleLine: " \n " })]);
+  cases.push(["blank finaleSignature", makeContent({ finaleSignature: "" })]);
+
+  for (const [label, payload] of cases) {
+    const admin = createAdminMock({
+      draftRow: { id: "draft-1", version: 4, payload, is_sample_content: false },
+    });
+    configure({ admin });
+    const response = await publishRoute.POST(
+      makeRequest(pathname, "POST", { expectedVersion: 4 }),
+      context(),
+    );
+    assert.equal(response.status, 400, label);
+    const body = await response.json();
+    assert.equal(body.ok, false, label);
+    assert.equal(admin.calls.rpc.length, 0, label);
+    assert.equal(admin.calls.info.length, 0, label);
+  }
+
+  const validAdmin = createAdminMock({
+    draftRow: { id: "draft-1", version: 4, payload: base, is_sample_content: false },
+  });
+  configure({ admin: validAdmin });
+  const valid = await publishRoute.POST(
+    makeRequest(pathname, "POST", { expectedVersion: 4 }),
+    context(),
+  );
+  assert.equal(valid.status, 200);
+  assert.equal(validAdmin.calls.info.length, 19);
+});
+
 test("OWNER PUBLISH: valid Chapter 13 draft with verified photos calls publish RPC", async () => {
   const validDraft = makeContent();
   const admin = createAdminMock({

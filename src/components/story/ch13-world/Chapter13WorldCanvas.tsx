@@ -70,6 +70,7 @@ export function Chapter13WorldCanvas({
   dedication,
   photosExpiresAt = null,
   previewDraft = false,
+  localDraftPreview = false,
   onCompleted,
   onReturn,
   onWebGLUnavailable,
@@ -155,6 +156,8 @@ export function Chapter13WorldCanvas({
   const candleControllerRef = useRef<StageFCandleController | null>(null);
   const wishControllerRef = useRef<StageGWishController | null>(null);
   const exhibitionControllerRef = useRef<StageHExhibitionController | null>(null);
+  const stageDRef = useRef<ReturnType<typeof buildStageDJourney> | null>(null);
+  const stageHRef = useRef<ReturnType<typeof buildStageHScene> | null>(null);
   const orbitTargetRef = useRef({
     yaw: DEFAULT_YAW,
     pitch: DEFAULT_PITCH,
@@ -345,45 +348,59 @@ export function Chapter13WorldCanvas({
       const initialMemories = mergeChapter13Photos(initialPhotosRef.current);
       stageB = buildStageBEnvironment(scene, tier, prefersReduced);
 
-      refreshCoordinator = new Ch13PhotoRefreshCoordinator(
-        async () => {
-          const query = ownerPreview && previewDraft ? "?scope=draft" : "";
-          const response = await fetch(`/api/story/ch13-photos${query}`, {
-            cache: "no-store",
-          });
-          if (!response.ok) return null;
-          const json = (await response.json().catch(() => null)) as {
-            ok?: boolean;
-            photos?: Chapter13WorldProps["photos"];
-            expiresAt?: string | null;
-          } | null;
-          if (!json?.ok || !Array.isArray(json.photos)) return null;
-          return { photos: json.photos, expiresAt: json.expiresAt ?? null };
-        },
-        (res) => {
-          stageD?.updatePhotoUrls(res.photos);
-          scheduleProactiveRefresh(res.expiresAt);
-        },
-      );
+      refreshCoordinator = localDraftPreview
+        ? null
+        : new Ch13PhotoRefreshCoordinator(
+            async () => {
+              const query = ownerPreview && previewDraft ? "?scope=draft" : "";
+              const response = await fetch(`/api/story/ch13-photos${query}`, {
+                cache: "no-store",
+              });
+              if (!response.ok) return null;
+              const json = (await response.json().catch(() => null)) as {
+                ok?: boolean;
+                photos?: Chapter13WorldProps["photos"];
+                expiresAt?: string | null;
+              } | null;
+              if (!json?.ok || !Array.isArray(json.photos)) return null;
+              return { photos: json.photos, expiresAt: json.expiresAt ?? null };
+            },
+            (res) => {
+              const changedOrders = stageD?.updatePhotoUrls(res.photos) ?? [];
+              if (changedOrders.length > 0) {
+                stageH?.invalidatePhotoBindings(changedOrders);
+              }
+              scheduleProactiveRefresh(res.expiresAt);
+            },
+          );
 
       stageD = buildStageDJourney(scene, initialMemories, tier, {
         onPhotoLoadFailed: (order) =>
           refreshCoordinator
             ? refreshCoordinator.refreshForFailedOrder(order)
             : Promise.resolve(null),
+        onPhotoTextureUpdated: (order) => {
+          stageH?.invalidatePhotoBindings([order]);
+        },
       });
+      stageDRef.current = stageD;
       stageE = buildStageEDestination(scene, tier);
       stageH = buildStageHScene(scene, initialMemories);
+      stageHRef.current = stageH;
       character = buildStageCCharacter(tier.shadowsEnabled);
       scene.add(character.group);
 
-      if (initialPhotosRef.current?.some((p) => p.enabled !== false && p.signedUrl)) {
-        scheduleProactiveRefresh(photosExpiresAt);
+      if (!localDraftPreview) {
+        if (initialPhotosRef.current?.some((p) => p.enabled !== false && p.signedUrl)) {
+          scheduleProactiveRefresh(photosExpiresAt);
+        }
+        // Fetch fresh signed URLs on mount so uploaded keepsakes are visible
+        // even when the persisted draft/published content has no signed URL.
+        void refreshCoordinator?.refreshAll();
       }
-      // Fetch fresh signed URLs on mount so uploaded keepsakes are visible
-      // even when the persisted draft/published content has no signed URL.
-      void refreshCoordinator?.refreshAll();
     } catch {
+      stageDRef.current = null;
+      stageHRef.current = null;
       if (proactiveRefreshTimer !== null) {
         window.clearTimeout(proactiveRefreshTimer);
       }
@@ -724,6 +741,8 @@ export function Chapter13WorldCanvas({
       candleControllerRef.current = null;
       wishControllerRef.current = null;
       exhibitionControllerRef.current = null;
+      stageDRef.current = null;
+      stageHRef.current = null;
       character.dispose();
       stageH.dispose();
       stageE.dispose();
@@ -999,7 +1018,24 @@ export function Chapter13WorldCanvas({
     rafId = window.requestAnimationFrame(tick);
 
     return cleanup;
-  }, [ownerPreview, photosExpiresAt, prefersReduced, previewDraft, triggerFallbackOnce]);
+  }, [
+    localDraftPreview,
+    ownerPreview,
+    photosExpiresAt,
+    prefersReduced,
+    previewDraft,
+    triggerFallbackOnce,
+  ]);
+
+  // Apply live photo edits from the owner editor preview without remounting the 3D world.
+  useEffect(() => {
+    const stageD = stageDRef.current;
+    if (!stageD) return;
+    const changedOrders = stageD.updateMemories(mergeChapter13Photos(photos));
+    if (changedOrders.length > 0) {
+      stageHRef.current?.invalidatePhotoBindings(changedOrders);
+    }
+  }, [photos]);
 
   return (
     <div
