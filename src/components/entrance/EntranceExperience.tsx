@@ -54,7 +54,6 @@ export function EntranceExperience() {
     if (navigatedRef.current) return;
     navigatedRef.current = true;
     router.push(redirectTarget);
-    router.refresh();
   }, [redirectTarget, router]);
 
   const submitPasscode = useCallback(

@@ -128,7 +128,7 @@ export function GardenExperience({
   const unlockedSlugsRef = useRef<Set<string>>(new Set());
 
   const handleOpenChapter = useCallback(
-    (chapter: ChapterNodeData) => {
+    (chapter: ChapterNodeData, options?: { immediate?: boolean }) => {
       if (role === "guest" && !unlockedSlugsRef.current.has(chapter.slug)) {
         return;
       }
@@ -140,7 +140,7 @@ export function GardenExperience({
         Boolean(prefersReduced) ||
         (typeof window !== "undefined" &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      if (reduced) {
+      if (reduced || options?.immediate) {
         setEntryCurtain("idle");
         setActiveChapter(chapter);
         return;
@@ -170,6 +170,9 @@ export function GardenExperience({
   );
   const [capabilityActivated, setCapabilityActivated] = useState(
     !chapter13CapabilityAvailable,
+  );
+  const [isPathBRedirecting, setIsPathBRedirecting] = useState(
+    role === "guest" && chapter13CapabilityAvailable,
   );
   const [capabilityError, setCapabilityError] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -231,6 +234,7 @@ export function GardenExperience({
 
         if (!persisted) {
           if (isMountedRef.current) {
+            setIsPathBRedirecting(false);
             setCapabilityError(
               "Could not save your birthday surprise. Please try again.",
             );
@@ -271,6 +275,7 @@ export function GardenExperience({
             }
             setCapabilityActivated(false);
             setCapabilityAvailable(false);
+            setIsPathBRedirecting(false);
             setCapabilityError(
               "Your birthday surprise access is missing or expired. Please return to the entrance and choose the birthday surprise again.",
             );
@@ -282,6 +287,7 @@ export function GardenExperience({
           }
         } else {
           if (isMountedRef.current) {
+            setIsPathBRedirecting(false);
             setCapabilityError(
               "Could not finish opening your birthday surprise. Please try again.",
             );
@@ -289,6 +295,7 @@ export function GardenExperience({
         }
       } catch {
         if (isMountedRef.current) {
+          setIsPathBRedirecting(false);
           setCapabilityError(
             "Could not finish opening your birthday surprise. Please try again.",
           );
@@ -304,6 +311,7 @@ export function GardenExperience({
   const handleRetryCapability = useCallback(() => {
     if (role !== "guest" || !capabilityAvailable) return;
     setCapabilityError(null);
+    setIsPathBRedirecting(true);
     setCapabilityRetry((value) => value + 1);
   }, [role, capabilityAvailable]);
 
@@ -359,12 +367,16 @@ export function GardenExperience({
         chapter.slug === CHAPTER_13_SLUG && chapter.contentStatus === "ready",
     );
     if (!chapter13) {
-      autoOpenChapter13HandledRef.current = true;
-      return;
+      const timer = window.setTimeout(() => {
+        autoOpenChapter13HandledRef.current = true;
+        setIsPathBRedirecting(false);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => {
       autoOpenChapter13HandledRef.current = true;
-      handleOpenChapter(chapter13);
+      handleOpenChapter(chapter13, { immediate: true });
+      setIsPathBRedirecting(false);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [
@@ -562,6 +574,23 @@ export function GardenExperience({
             }
             onReasonViewed={handleReasonViewed}
           />
+        ) : isPathBRedirecting ? (
+          <motion.div
+            key="path-b-opening"
+            data-path-b-loading=""
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReduced ? 0.15 : 0.35 }}
+            className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-12 text-center"
+          >
+            <p className="font-display text-3xl font-medium text-rose-500 sm:text-4xl">
+              Opening your birthday surprise...
+            </p>
+            <p className="mt-3 text-sm text-ink-700/80">
+              Stepping straight into your celebration.
+            </p>
+          </motion.div>
         ) : (
           <motion.div
             key="garden-meadow"

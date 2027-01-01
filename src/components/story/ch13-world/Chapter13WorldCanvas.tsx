@@ -787,7 +787,8 @@ export function Chapter13WorldCanvas({
     const blendedLookTarget = new THREE.Vector3();
 
     const clampWorldBounds = (pos: THREE.Vector3) => {
-      if (stageE.clampDestinationPosition(pos)) {
+      const unlocked = arrival.getState(prefersReduced).arrivalTriggered;
+      if (stageE.clampDestinationPosition(pos, unlocked)) {
         return;
       }
       stageD.clampPosition(pos);

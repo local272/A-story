@@ -9,7 +9,7 @@ import type { QualityTierConfig } from "@/lib/ch13-world/types";
 export interface StageEDestinationHandle {
   cakeCenter: THREE.Vector3;
   isInsideDestination: (pos: THREE.Vector3) => boolean;
-  clampDestinationPosition: (pos: THREE.Vector3) => boolean;
+  clampDestinationPosition: (pos: THREE.Vector3, unlocked: boolean) => boolean;
   pickCandleFromRaycaster: (raycaster: THREE.Raycaster) => number | null;
   update: (
     elapsedSec: number,
@@ -527,8 +527,17 @@ export function buildStageEDestination(
     return pos.z <= -54.5 && dist <= DEST_ISLAND_RADIUS;
   };
 
-  const clampDestinationPosition = (pos: THREE.Vector3): boolean => {
+  const clampDestinationPosition = (
+    pos: THREE.Vector3,
+    unlocked: boolean,
+  ): boolean => {
     if (pos.z > -54.5) return false;
+    if (!unlocked) {
+      pos.z = -54.5;
+      pos.x = THREE.MathUtils.clamp(pos.x, -2.6, 2.6);
+      pos.y = 0.74;
+      return true;
+    }
 
     // On bridge between -54.5 and -57.2
     if (pos.z > -57.2) {
