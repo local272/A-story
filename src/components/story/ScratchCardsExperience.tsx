@@ -12,6 +12,80 @@ interface ScratchCardsExperienceProps {
 
 const CHAPTER_SLUG = "scratch-cards";
 
+interface ScratchFoilProps {
+  index: number;
+  title?: string;
+  onReveal: (index: number) => void;
+}
+
+function ScratchFoilOverlay({ index, title, onReveal }: ScratchFoilProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scratchingRef = useRef(false);
+  const movedRef = useRef(false);
+  const strokeCountRef = useRef(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = (canvas.width = canvas.offsetWidth || 280);
+    const h = (canvas.height = canvas.offsetHeight || 160);
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#fad0df");
+    grad.addColorStop(0.5, "#fbe0cc");
+    grad.addColorStop(1, "#f3adc5");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }, []);
+
+  const scratchAt = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    strokeCountRef.current += 1;
+    if (strokeCountRef.current >= 14) {
+      onReveal(index);
+    }
+  };
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      onPointerDown={(e) => {
+        scratchingRef.current = true;
+        movedRef.current = false;
+        scratchAt(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (!scratchingRef.current) return;
+        movedRef.current = true;
+        scratchAt(e.clientX, e.clientY);
+      }}
+      onPointerUp={() => {
+        scratchingRef.current = false;
+        if (!movedRef.current) {
+          onReveal(index);
+        }
+      }}
+      onPointerCancel={() => {
+        scratchingRef.current = false;
+      }}
+      className="absolute inset-0 h-full w-full touch-none rounded-[24px] opacity-90"
+      title={title ? `Scratch ${title}` : `Scratch card ${index + 1}`}
+    />
+  );
+}
+
 export function ScratchCardsExperience({
   content,
   onCompleted,
@@ -175,6 +249,11 @@ export function ScratchCardsExperience({
                     >
                       {!isRevealed ? (
                         <>
+                          <ScratchFoilOverlay
+                            index={index}
+                            title={card.title}
+                            onReveal={revealCard}
+                          />
                           {!prefersReduced ? (
                             <motion.span
                               aria-hidden="true"
@@ -190,15 +269,15 @@ export function ScratchCardsExperience({
                               className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"
                             />
                           ) : null}
-                          <div className="relative flex h-full flex-col items-center justify-center gap-2 text-center">
+                          <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-2 text-center">
                             <span className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-white/40 text-rose-600">
                               <Sparkles className="h-4 w-4" />
                             </span>
                             <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-600">
-                              Card {index + 1}
+                              {card.title?.trim() || `Card ${index + 1}`}
                             </span>
                             <span className="text-xs text-rose-600/80">
-                              Tap to reveal
+                              Scratch or tap to reveal
                             </span>
                           </div>
                         </>
@@ -217,7 +296,8 @@ export function ScratchCardsExperience({
                           >
                             <div>
                               <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-500/80">
-                                Promise No. {String(index + 1).padStart(2, "0")}
+                                {card.title?.trim() ||
+                                  `Promise No. ${String(index + 1).padStart(2, "0")}`}
                               </p>
                               <p className="font-sans text-sm leading-relaxed text-ink-700">
                                 {card.message}

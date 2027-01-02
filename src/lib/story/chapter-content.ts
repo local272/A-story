@@ -15,6 +15,7 @@ import {
   type CmsManagedChapterSlug,
 } from "@/lib/owner/chapter-schemas";
 import type { PhotoPuzzleContent } from "@/lib/adventures/types";
+import type { VirtualGiftsContent } from "@/lib/adventures/planned-chapters-data";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const STORY_MEDIA_BUCKET = "story-media";
@@ -220,6 +221,27 @@ async function resolvePhotoPuzzleSignedSrc(
   };
 }
 
+async function resolveVirtualGiftsSignedImages(
+  content: VirtualGiftsContent,
+): Promise<VirtualGiftsContent> {
+  const paths = content.gifts
+    .map((g) => g.imagePath)
+    .filter((p): p is string => isValidStoryMediaPath(p));
+  if (paths.length === 0) return content;
+
+  const signedMap = await defaultCreateCh13SignedUrls(paths, 3600);
+  if (signedMap.size === 0) return content;
+
+  return {
+    ...content,
+    gifts: content.gifts.map((g) =>
+      g.imagePath && signedMap.has(g.imagePath)
+        ? { ...g, signedUrl: signedMap.get(g.imagePath) }
+        : g,
+    ),
+  };
+}
+
 export interface PublishedRowEvaluation {
   ok: boolean;
   data?: AnyChapterPayload;
@@ -422,6 +444,8 @@ export async function getPublishedStaticChapters(): Promise<{
     let resolved = evaluated.data;
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
+    } else if (slug === "virtual-gifts") {
+      resolved = await resolveVirtualGiftsSignedImages(resolved as VirtualGiftsContent);
     } else if (slug === "birthday-cake") {
       const signed = await resolveBirthdayCakeSignedPhotos(
         resolved as BirthdayCakeContent,
@@ -520,6 +544,8 @@ export async function getOwnerStaticChapters(): Promise<{
     let resolved = validation.data;
     if (slug === "photo-puzzle") {
       resolved = await resolvePhotoPuzzleSignedSrc(resolved as PhotoPuzzleContent);
+    } else if (slug === "virtual-gifts") {
+      resolved = await resolveVirtualGiftsSignedImages(resolved as VirtualGiftsContent);
     } else if (slug === "birthday-cake") {
       resolved =
         (await resolveBirthdayCakeSignedPhotos(resolved as BirthdayCakeContent))

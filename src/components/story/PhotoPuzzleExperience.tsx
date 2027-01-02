@@ -18,18 +18,17 @@ interface PhotoPuzzleExperienceProps {
 }
 
 const CHAPTER_SLUG = "photo-puzzle";
-const SIZE = 3;
-const TOTAL = SIZE * SIZE;
 const COMPLETION_DELAY_MS = 620;
 const HINT_VISIBLE_MS = 2600;
 
-/** Fixed tray order so the server and browser agree. */
-const TRAY_ORDER = [4, 1, 7, 0, 5, 2, 8, 3, 6];
+/** Fixed tray orders so the server and browser agree. */
+const TRAY_ORDER_3 = [4, 1, 7, 0, 5, 2, 8, 3, 6];
+const TRAY_ORDER_4 = [5, 10, 2, 13, 0, 15, 7, 8, 3, 12, 1, 14, 6, 11, 4, 9];
 
-function slotBackgroundPosition(index: number): string {
-  const col = index % SIZE;
-  const row = Math.floor(index / SIZE);
-  return `${(col / (SIZE - 1)) * 100}% ${(row / (SIZE - 1)) * 100}%`;
+function slotBackgroundPosition(index: number, size: number): string {
+  const col = index % size;
+  const row = Math.floor(index / size);
+  return `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
 }
 
 export function PhotoPuzzleExperience({
@@ -37,10 +36,14 @@ export function PhotoPuzzleExperience({
   onCompleted,
 }: PhotoPuzzleExperienceProps) {
   const prefersReduced = useReducedMotion() ?? false;
+  const size = content.gridSize === 4 ? 4 : 3;
+  const total = size * size;
+  const trayOrder = size === 4 ? TRAY_ORDER_4 : TRAY_ORDER_3;
+  const bgSize = `${size * 100}% ${size * 100}%`;
 
   const [stage, setStage] = useState<"intro" | "puzzle">("intro");
   const [selected, setSelected] = useState<number | null>(null);
-  const [placed, setPlaced] = useState<boolean[]>(() => Array(TOTAL).fill(false));
+  const [placed, setPlaced] = useState<boolean[]>(() => Array(total).fill(false));
   const [placedCount, setPlacedCount] = useState(0);
   const [completed, setCompleted] = useState(false);
   const [hintSlot, setHintSlot] = useState<number | null>(null);
@@ -51,7 +54,7 @@ export function PhotoPuzzleExperience({
   );
   const [imageKey, setImageKey] = useState(0);
 
-  const placedRef = useRef<boolean[]>(Array(TOTAL).fill(false));
+  const placedRef = useRef<boolean[]>(Array(total).fill(false));
   const hintTimerRef = useRef<number | null>(null);
   const wrongTimerRef = useRef<number | null>(null);
   const completionTimerRef = useRef<number | null>(null);
@@ -76,14 +79,14 @@ export function PhotoPuzzleExperience({
 
   const resetPuzzle = useCallback(() => {
     clearTimers();
-    placedRef.current = Array(TOTAL).fill(false);
-    setPlaced(Array(TOTAL).fill(false));
+    placedRef.current = Array(total).fill(false);
+    setPlaced(Array(total).fill(false));
     setPlacedCount(0);
     setSelected(null);
     setCompleted(false);
     setHintSlot(null);
     setWrongSlot(null);
-  }, [clearTimers]);
+  }, [clearTimers, total]);
 
   const start = useCallback(() => {
     resetPuzzle();
@@ -144,7 +147,7 @@ export function PhotoPuzzleExperience({
       setSelected(null);
       setHintSlot(null);
 
-      if (nextCount === TOTAL && !completionTimerRef.current) {
+      if (nextCount === total && !completionTimerRef.current) {
         completionTimerRef.current = window.setTimeout(() => {
           setCompleted(true);
           completionTimerRef.current = null;
@@ -155,7 +158,7 @@ export function PhotoPuzzleExperience({
         }, prefersReduced ? 120 : COMPLETION_DELAY_MS);
       }
     },
-    [onCompleted, prefersReduced, showWrong],
+    [onCompleted, prefersReduced, showWrong, total],
   );
 
   const place = useCallback(
@@ -174,17 +177,17 @@ export function PhotoPuzzleExperience({
   );
 
   const remaining = useMemo(
-    () => TRAY_ORDER.filter((pieceId) => !placed[pieceId]),
-    [placed],
+    () => trayOrder.filter((pieceId) => !placed[pieceId]),
+    [placed, trayOrder],
   );
 
-  const progress = Math.round((placedCount / TOTAL) * 100);
+  const progress = Math.round((placedCount / total) * 100);
   const ease = [0.22, 1, 0.36, 1] as const;
   const fadeDuration = prefersReduced ? 0.18 : 0.42;
 
   const announcement = completed
     ? `${content.completedTitle} ${content.completedLine}`
-    : `${placedCount} of ${TOTAL} ${content.placedLabel}.`;
+    : `${placedCount} of ${total} ${content.placedLabel}.`;
 
   if (imageStatus === "loading") {
     return (
@@ -269,7 +272,7 @@ export function PhotoPuzzleExperience({
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] text-rose-500/90">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3 py-1">
                   <Sparkles className="h-3 w-3 text-rose-400" />
-                  9 pieces
+                  {total} pieces ({size}×{size})
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3 py-1">
                   <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
@@ -311,15 +314,15 @@ export function PhotoPuzzleExperience({
                       {content.placedLabel}
                     </p>
                     <p className="text-[11px] font-semibold text-rose-600">
-                      {placedCount}/{TOTAL}
+                      {placedCount}/{total}
                     </p>
                   </div>
                   <div
                     role="progressbar"
                     aria-valuemin={0}
-                    aria-valuemax={TOTAL}
+                    aria-valuemax={total}
                     aria-valuenow={placedCount}
-                    aria-label={`${content.placedLabel}: ${placedCount} of ${TOTAL}`}
+                    aria-label={`${content.placedLabel}: ${placedCount} of ${total}`}
                     className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-white/70"
                   >
                     <motion.div
@@ -339,11 +342,13 @@ export function PhotoPuzzleExperience({
                     ) : null}
                     <div
                       key={`board-${runId}`}
-                      className={`relative grid aspect-square w-full grid-cols-3 grid-rows-3 transition-all duration-700 ${
+                      className={`relative grid aspect-square w-full ${
+                        size === 4 ? "grid-cols-4 grid-rows-4" : "grid-cols-3 grid-rows-3"
+                      } transition-all duration-700 ${
                         completed ? "overflow-hidden rounded-2xl shadow-[0_12px_32px_-12px_rgba(196,84,120,0.45)]" : ""
                       }`}
                     >
-                      {Array.from({ length: TOTAL }).map((_, slotId) => {
+                      {Array.from({ length: total }).map((_, slotId) => {
                         const filled = placed[slotId];
                         const isTarget = selected !== null;
                         const wrong = wrongSlot === slotId;
@@ -359,10 +364,10 @@ export function PhotoPuzzleExperience({
                             disabled={filled}
                             aria-label={
                               filled
-                                ? `Placed piece, row ${Math.floor(slotId / SIZE) + 1}, column ${(slotId % SIZE) + 1}`
+                                ? `Placed piece, row ${Math.floor(slotId / size) + 1}, column ${(slotId % size) + 1}`
                                 : isTarget
-                                  ? `Empty space, row ${Math.floor(slotId / SIZE) + 1}, column ${(slotId % SIZE) + 1}. Place the chosen piece here.`
-                                  : `Empty space, row ${Math.floor(slotId / SIZE) + 1}, column ${(slotId % SIZE) + 1}`
+                                  ? `Empty space, row ${Math.floor(slotId / size) + 1}, column ${(slotId % size) + 1}. Place the chosen piece here.`
+                                  : `Empty space, row ${Math.floor(slotId / size) + 1}, column ${(slotId % size) + 1}`
                             }
                             className={`relative aspect-square cursor-pointer overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 disabled:cursor-default ${
                               wrong
@@ -384,8 +389,8 @@ export function PhotoPuzzleExperience({
                                 className="absolute inset-0"
                                 style={{
                                   backgroundImage: `url(${content.photoSrc})`,
-                                  backgroundSize: "300% 300%",
-                                  backgroundPosition: slotBackgroundPosition(slotId),
+                                  backgroundSize: bgSize,
+                                  backgroundPosition: slotBackgroundPosition(slotId, size),
                                   backgroundRepeat: "no-repeat",
                                 }}
                               />
@@ -477,8 +482,12 @@ export function PhotoPuzzleExperience({
                       </span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-3 gap-2">
-                      {TRAY_ORDER.map((pieceId) => {
+                    <div
+                      className={`mt-3 grid gap-2 ${
+                        size === 4 ? "grid-cols-4" : "grid-cols-3"
+                      }`}
+                    >
+                      {trayOrder.map((pieceId) => {
                         const isPlaced = placed[pieceId];
                         const isSelected = selected === pieceId;
                         const highlighted = hintSlot === pieceId;
@@ -512,7 +521,7 @@ export function PhotoPuzzleExperience({
                               )
                             }
                             aria-pressed={isSelected}
-                            aria-label={`Puzzle piece, row ${Math.floor(pieceId / SIZE) + 1}, column ${(pieceId % SIZE) + 1}. ${isSelected ? "Selected." : "Select it, then choose a space."}`}
+                            aria-label={`Puzzle piece, row ${Math.floor(pieceId / size) + 1}, column ${(pieceId % size) + 1}. ${isSelected ? "Selected." : "Select it, then choose a space."}`}
                             className={`relative aspect-square cursor-grab overflow-hidden rounded-xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 ${
                               isSelected
                                 ? "shadow-[0_14px_28px_-14px_rgba(159,59,92,0.65)] ring-2 ring-rose-500"
@@ -525,8 +534,8 @@ export function PhotoPuzzleExperience({
                               className="absolute inset-0"
                               style={{
                                 backgroundImage: `url(${content.photoSrc})`,
-                                backgroundSize: "300% 300%",
-                                backgroundPosition: slotBackgroundPosition(pieceId),
+                                backgroundSize: bgSize,
+                                backgroundPosition: slotBackgroundPosition(pieceId, size),
                                 backgroundRepeat: "no-repeat",
                               }}
                             />
@@ -570,6 +579,11 @@ export function PhotoPuzzleExperience({
                             className="h-full w-full object-cover"
                           />
                         </div>
+                        {content.photoCaption ? (
+                          <p className="mt-2 font-display text-xs italic text-ink-600">
+                            {content.photoCaption}
+                          </p>
+                        ) : null}
                         <p className="mt-3 font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500 sm:text-xs">
                           {content.completedEyebrow}
                         </p>

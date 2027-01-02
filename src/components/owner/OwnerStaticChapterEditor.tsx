@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   CheckCircle2,
   Eye,
   GitCompare,
@@ -15,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { GlassCard } from "@/components/design-system/GlassCard";
+import { OwnerMediaPickerField } from "@/components/owner/OwnerMediaPickerField";
 import { OwnerChapter13MemoryEditor } from "@/components/owner/OwnerChapter13MemoryEditor";
 import { OwnerRevisionDiffModal } from "@/components/owner/OwnerRevisionDiffModal";
 import { Chapter13WorldHost } from "@/components/story/ch13-world/Chapter13WorldHost";
@@ -402,6 +405,27 @@ export function OwnerStaticChapterEditor({
               />
             </Field>
 
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Begin Button Label">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.beginLabel}
+                  onChange={(e) =>
+                    updatePayload({ ...c, beginLabel: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Instruction">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.instruction}
+                  onChange={(e) =>
+                    updatePayload({ ...c, instruction: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+
             <div className="space-y-3">
               <h3 className="font-display text-lg font-medium text-ink-900">
                 Clues ({c.clues.length})
@@ -411,6 +435,41 @@ export function OwnerStaticChapterEditor({
                   key={clue.id}
                   className="space-y-3 rounded-2xl border border-rose-400/20 bg-white/80 p-4"
                 >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-rose-500">
+                      Step {idx + 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        aria-label={`Move clue ${idx + 1} up`}
+                        onClick={() => {
+                          const clues = [...c.clues];
+                          const [item] = clues.splice(idx, 1);
+                          clues.splice(idx - 1, 0, item);
+                          updatePayload({ ...c, clues });
+                        }}
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === c.clues.length - 1}
+                        aria-label={`Move clue ${idx + 1} down`}
+                        onClick={() => {
+                          const clues = [...c.clues];
+                          const [item] = clues.splice(idx, 1);
+                          clues.splice(idx + 1, 0, item);
+                          updatePayload({ ...c, clues });
+                        }}
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label={`Clue ${idx + 1} Label`}>
                       <input
@@ -418,7 +477,7 @@ export function OwnerStaticChapterEditor({
                         value={clue.label}
                         onChange={(e) => {
                           const clues = [...c.clues];
-                          clues[idx] = { ...clue, label: e.target.value };
+                          clues[idx] = { ...clue, label: e.target.value, isSample: false };
                           updatePayload({ ...c, clues });
                         }}
                       />
@@ -432,6 +491,7 @@ export function OwnerStaticChapterEditor({
                           clues[idx] = {
                             ...clue,
                             illustration: e.target.value as TreasureHuntIllustration,
+                            isSample: false,
                           };
                           updatePayload({ ...c, clues });
                         }}
@@ -453,7 +513,7 @@ export function OwnerStaticChapterEditor({
                       value={clue.riddle}
                       onChange={(e) => {
                         const clues = [...c.clues];
-                        clues[idx] = { ...clue, riddle: e.target.value };
+                        clues[idx] = { ...clue, riddle: e.target.value, isSample: false };
                         updatePayload({ ...c, clues });
                       }}
                     />
@@ -464,7 +524,7 @@ export function OwnerStaticChapterEditor({
                       value={clue.hint}
                       onChange={(e) => {
                         const clues = [...c.clues];
-                        clues[idx] = { ...clue, hint: e.target.value };
+                        clues[idx] = { ...clue, hint: e.target.value, isSample: false };
                         updatePayload({ ...c, clues });
                       }}
                     />
@@ -480,6 +540,7 @@ export function OwnerStaticChapterEditor({
                         const clues = [...c.clues];
                         clues[idx] = {
                           ...clue,
+                          isSample: false,
                           answers: e.target.value
                             .split(",")
                             .map((s) => s.trim())
@@ -520,6 +581,15 @@ export function OwnerStaticChapterEditor({
                 value={c.treasureLine}
                 onChange={(e) =>
                   updatePayload({ ...c, treasureLine: e.target.value })
+                }
+              />
+            </Field>
+            <Field label="Replay Label">
+              <input
+                className={INPUT_CLASS}
+                value={c.replayLabel}
+                onChange={(e) =>
+                  updatePayload({ ...c, replayLabel: e.target.value })
                 }
               />
             </Field>
@@ -565,6 +635,32 @@ export function OwnerStaticChapterEditor({
                 onChange={(e) => updatePayload({ ...c, intro: e.target.value })}
               />
             </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Start Button Label">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.startLabel}
+                  onChange={(e) =>
+                    updatePayload({ ...c, startLabel: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Puzzle Difficulty">
+                <select
+                  className={INPUT_CLASS}
+                  value={c.gridSize === 4 ? "4" : "3"}
+                  onChange={(e) =>
+                    updatePayload({
+                      ...c,
+                      gridSize: e.target.value === "4" ? 4 : 3,
+                    })
+                  }
+                >
+                  <option value="3">3×3 (9 pieces — Classic)</option>
+                  <option value="4">4×4 (16 pieces — Challenge)</option>
+                </select>
+              </Field>
+            </div>
             <Field label="Instruction">
               <input
                 className={INPUT_CLASS}
@@ -574,31 +670,61 @@ export function OwnerStaticChapterEditor({
                 }
               />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Photo Source" hint="Local path, memories/ key, or HTTPS URL.">
-                <input
-                  className={INPUT_CLASS}
-                  value={c.photoSrc}
-                  onChange={(e) => updatePayload({ ...c, photoSrc: e.target.value })}
-                />
-              </Field>
-              <Field label="Photo Alt Text">
-                <input
-                  className={INPUT_CLASS}
-                  value={c.photoAlt}
-                  onChange={(e) => updatePayload({ ...c, photoAlt: e.target.value })}
-                />
-              </Field>
-            </div>
-            <Field label="Completed Title">
+            <Field label="Hint / Wrong-Piece Feedback">
               <input
                 className={INPUT_CLASS}
-                value={c.completedTitle}
+                value={c.hintLabel}
                 onChange={(e) =>
-                  updatePayload({ ...c, completedTitle: e.target.value })
+                  updatePayload({ ...c, hintLabel: e.target.value })
                 }
               />
             </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OwnerMediaPickerField
+                label="Puzzle Photo"
+                value={c.photoSrc}
+                hint="Upload a private photo, pick from Media Library, or enter memories/... / /images/..."
+                onChange={(nextPath) => updatePayload({ ...c, photoSrc: nextPath })}
+              />
+              <div className="space-y-4">
+                <Field label="Photo Alt Text">
+                  <input
+                    className={INPUT_CLASS}
+                    value={c.photoAlt}
+                    onChange={(e) => updatePayload({ ...c, photoAlt: e.target.value })}
+                  />
+                </Field>
+                <Field label="Photo Caption (optional)">
+                  <input
+                    className={INPUT_CLASS}
+                    value={c.photoCaption ?? ""}
+                    onChange={(e) =>
+                      updatePayload({ ...c, photoCaption: e.target.value })
+                    }
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Completed Eyebrow">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.completedEyebrow}
+                  onChange={(e) =>
+                    updatePayload({ ...c, completedEyebrow: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Completed Title">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.completedTitle}
+                  onChange={(e) =>
+                    updatePayload({ ...c, completedTitle: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
             <Field label="Completed Message">
               <textarea
                 rows={2}
@@ -606,6 +732,15 @@ export function OwnerStaticChapterEditor({
                 value={c.completedLine}
                 onChange={(e) =>
                   updatePayload({ ...c, completedLine: e.target.value })
+                }
+              />
+            </Field>
+            <Field label="Replay Label">
+              <input
+                className={INPUT_CLASS}
+                value={c.replayLabel}
+                onChange={(e) =>
+                  updatePayload({ ...c, replayLabel: e.target.value })
                 }
               />
             </Field>
@@ -633,11 +768,31 @@ export function OwnerStaticChapterEditor({
                 />
               </Field>
             </div>
-            <Field label="Intro">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Intro">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.intro}
+                  onChange={(e) => updatePayload({ ...c, intro: e.target.value })}
+                />
+              </Field>
+              <Field label="Start Button Label">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.startLabel}
+                  onChange={(e) =>
+                    updatePayload({ ...c, startLabel: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            <Field label="Instruction">
               <input
                 className={INPUT_CLASS}
-                value={c.intro}
-                onChange={(e) => updatePayload({ ...c, intro: e.target.value })}
+                value={c.instruction}
+                onChange={(e) =>
+                  updatePayload({ ...c, instruction: e.target.value })
+                }
               />
             </Field>
             <div className="space-y-2.5">
@@ -672,34 +827,99 @@ export function OwnerStaticChapterEditor({
                 ) : null}
               </div>
               {c.cards.map((card, idx) => (
-                <div key={card.id} className="flex items-start gap-2">
-                  <input
-                    className={INPUT_CLASS}
-                    placeholder={`Card ${idx + 1} promise…`}
-                    value={card.message}
-                    onChange={(e) => {
-                      const cards = [...c.cards];
-                      cards[idx] = { ...card, message: e.target.value, isSample: false };
-                      updatePayload({ ...c, cards });
-                    }}
-                  />
-                  {c.cards.length > 3 ? (
+                <div
+                  key={card.id}
+                  className="flex flex-col gap-2 rounded-2xl border border-rose-300/25 bg-white/70 p-3 sm:flex-row sm:items-start"
+                >
+                  <div className="flex flex-1 flex-col gap-2 sm:grid sm:grid-cols-[180px_1fr]">
+                    <input
+                      className={INPUT_CLASS}
+                      placeholder={`Card ${idx + 1} title (optional)`}
+                      value={card.title ?? ""}
+                      onChange={(e) => {
+                        const cards = [...c.cards];
+                        cards[idx] = { ...card, title: e.target.value, isSample: false };
+                        updatePayload({ ...c, cards });
+                      }}
+                    />
+                    <input
+                      className={INPUT_CLASS}
+                      placeholder={`Card ${idx + 1} promise…`}
+                      value={card.message}
+                      onChange={(e) => {
+                        const cards = [...c.cards];
+                        cards[idx] = { ...card, message: e.target.value, isSample: false };
+                        updatePayload({ ...c, cards });
+                      }}
+                    />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      aria-label={`Remove card ${idx + 1}`}
-                      onClick={() =>
-                        updatePayload({
-                          ...c,
-                          cards: c.cards.filter((_, i) => i !== idx),
-                        })
-                      }
-                      className="inline-flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-rose-500"
+                      disabled={idx === 0}
+                      aria-label={`Move card ${idx + 1} up`}
+                      onClick={() => {
+                        const cards = [...c.cards];
+                        const [item] = cards.splice(idx, 1);
+                        cards.splice(idx - 1, 0, item);
+                        updatePayload({ ...c, cards });
+                      }}
+                      className="inline-flex h-[42px] w-[36px] cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <ArrowUp className="h-3.5 w-3.5" />
                     </button>
-                  ) : null}
+                    <button
+                      type="button"
+                      disabled={idx === c.cards.length - 1}
+                      aria-label={`Move card ${idx + 1} down`}
+                      onClick={() => {
+                        const cards = [...c.cards];
+                        const [item] = cards.splice(idx, 1);
+                        cards.splice(idx + 1, 0, item);
+                        updatePayload({ ...c, cards });
+                      }}
+                      className="inline-flex h-[42px] w-[36px] cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    {c.cards.length > 3 ? (
+                      <button
+                        type="button"
+                        aria-label={`Remove card ${idx + 1}`}
+                        onClick={() =>
+                          updatePayload({
+                            ...c,
+                            cards: c.cards.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="inline-flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-rose-500"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Completed Eyebrow">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.completedEyebrow}
+                  onChange={(e) =>
+                    updatePayload({ ...c, completedEyebrow: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Replay Label">
+                <input
+                  className={INPUT_CLASS}
+                  value={c.replayLabel}
+                  onChange={(e) =>
+                    updatePayload({ ...c, replayLabel: e.target.value })
+                  }
+                />
+              </Field>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Completed Title">
@@ -1329,7 +1549,27 @@ export function OwnerStaticChapterEditor({
                 onChange={(e) => updatePayload({ ...d, intro: e.target.value })}
               />
             </Field>
+            <Field label="Instruction">
+              <input
+                type="text"
+                className={INPUT_CLASS}
+                value={d.instruction}
+                onChange={(e) =>
+                  updatePayload({ ...d, instruction: e.target.value })
+                }
+              />
+            </Field>
             <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Completed Eyebrow">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.completedEyebrow}
+                  onChange={(e) =>
+                    updatePayload({ ...d, completedEyebrow: e.target.value })
+                  }
+                />
+              </Field>
               <Field label="Completed Title">
                 <input
                   type="text"
@@ -1347,6 +1587,16 @@ export function OwnerStaticChapterEditor({
                   value={d.completedLine}
                   onChange={(e) =>
                     updatePayload({ ...d, completedLine: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Replay Label">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.replayLabel}
+                  onChange={(e) =>
+                    updatePayload({ ...d, replayLabel: e.target.value })
                   }
                 />
               </Field>
@@ -1387,24 +1637,54 @@ export function OwnerStaticChapterEditor({
                   key={gift.id}
                   className="space-y-2 rounded-2xl border border-rose-400/20 bg-cream-50/80 p-3.5"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-rose-600">
                       Gift {idx + 1}
                     </span>
-                    {d.gifts.length > 1 ? (
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() =>
-                          updatePayload({
-                            ...d,
-                            gifts: d.gifts.filter((_, i) => i !== idx),
-                          })
-                        }
-                        className="cursor-pointer text-xs text-rose-600 hover:underline"
+                        disabled={idx === 0}
+                        aria-label={`Move gift ${idx + 1} up`}
+                        onClick={() => {
+                          const next = [...d.gifts];
+                          const [item] = next.splice(idx, 1);
+                          next.splice(idx - 1, 0, item);
+                          updatePayload({ ...d, gifts: next });
+                        }}
+                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
                       >
-                        Remove
+                        <ArrowUp className="h-3 w-3" />
                       </button>
-                    ) : null}
+                      <button
+                        type="button"
+                        disabled={idx === d.gifts.length - 1}
+                        aria-label={`Move gift ${idx + 1} down`}
+                        onClick={() => {
+                          const next = [...d.gifts];
+                          const [item] = next.splice(idx, 1);
+                          next.splice(idx + 1, 0, item);
+                          updatePayload({ ...d, gifts: next });
+                        }}
+                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-rose-400/25 bg-white text-ink-700 disabled:opacity-40"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      {d.gifts.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updatePayload({
+                              ...d,
+                              gifts: d.gifts.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="cursor-pointer text-xs text-rose-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">
                     <input
@@ -1458,6 +1738,16 @@ export function OwnerStaticChapterEditor({
                     placeholder="Gift message"
                     className={TEXTAREA_CLASS}
                   />
+                  <OwnerMediaPickerField
+                    label="Gift Photo (optional)"
+                    value={gift.imagePath ?? ""}
+                    placeholder="memories/... or /images/..."
+                    onChange={(nextPath) => {
+                      const next = [...d.gifts];
+                      next[idx] = { ...gift, imagePath: nextPath, isSample: false };
+                      updatePayload({ ...d, gifts: next });
+                    }}
+                  />
                 </div>
               ))}
             </div>
@@ -1503,6 +1793,45 @@ export function OwnerStaticChapterEditor({
                   onChange={(e) => updatePayload({ ...d, launchLabel: e.target.value })}
                 />
               </Field>
+              <Field label="Sky Hint">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.skyHint}
+                  onChange={(e) => updatePayload({ ...d, skyHint: e.target.value })}
+                />
+              </Field>
+              <Field label="Celebration Effect Style">
+                <select
+                  className={INPUT_CLASS}
+                  value={d.effectStyle ?? "mixed"}
+                  onChange={(e) =>
+                    updatePayload({
+                      ...d,
+                      effectStyle: e.target.value as "mixed" | "petals" | "sparkles",
+                    })
+                  }
+                >
+                  <option value="mixed">Mixed Petals & Sparkles</option>
+                  <option value="petals">Rose Petals</option>
+                  <option value="sparkles">Warm Sparkles</option>
+                </select>
+              </Field>
+              <Field label="Bursts to Unlock Finale (3–12)">
+                <input
+                  type="number"
+                  min={3}
+                  max={12}
+                  className={INPUT_CLASS}
+                  value={d.burstTarget ?? 5}
+                  onChange={(e) =>
+                    updatePayload({
+                      ...d,
+                      burstTarget: Math.min(12, Math.max(3, Number(e.target.value) || 5)),
+                    })
+                  }
+                />
+              </Field>
               <Field label="Celebration Title">
                 <input
                   type="text"
@@ -1510,6 +1839,16 @@ export function OwnerStaticChapterEditor({
                   value={d.celebrationTitle}
                   onChange={(e) =>
                     updatePayload({ ...d, celebrationTitle: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Replay Label">
+                <input
+                  type="text"
+                  className={INPUT_CLASS}
+                  value={d.replayLabel ?? "Celebrate again"}
+                  onChange={(e) =>
+                    updatePayload({ ...d, replayLabel: e.target.value })
                   }
                 />
               </Field>

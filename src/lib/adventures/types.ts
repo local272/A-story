@@ -102,12 +102,18 @@ export interface PhotoPuzzleContent {
   /** Temporary placeholder photo until the owner supplies the final one. */
   photoSrc: string;
   photoAlt: string;
+  /** Optional caption shown beneath the completed photograph. */
+  photoCaption?: string;
+  /** Puzzle difficulty: 3x3 (9 pieces) or 4x4 (16 pieces). */
+  gridSize?: 3 | 4;
   /** True when the puzzle still uses temporary development content. */
   isSampleContent: boolean;
 }
 
 export interface ScratchCard {
   id: string;
+  /** Optional short heading on the card. */
+  title?: string;
   /** Temporary promise or note revealed by the card. */
   message: string;
   /** True while the card uses clearly temporary development content. */

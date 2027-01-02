@@ -291,7 +291,7 @@ test("Chapter 16 placeholder and Chapter 17 proposal remain planned and gate com
   const ch17 = readProjectFile("src/components/story/ProposalExperience.tsx");
   assert.match(gardenData, /slug:\s*"future-chapter"[\s\S]*?contentStatus:\s*"planned"/);
   assert.match(gardenData, /slug:\s*"will-you-marry-me"[\s\S]*?contentStatus:\s*"planned"/);
-  assert.doesNotMatch(ch16, /onCompleted/);
+  assert.match(ch16, /onCompleted\(CHAPTER_SLUG\)/);
   assert.match(ch17, /handleAcceptYes[\s\S]*?onCompleted\?\.\(CHAPTER_SLUG\)/);
 });
 

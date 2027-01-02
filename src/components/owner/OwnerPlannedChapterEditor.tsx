@@ -18,6 +18,7 @@ import { FinalBirthdayMessageExperience } from "@/components/story/FinalBirthday
 import { ProposalExperience } from "@/components/story/ProposalExperience";
 import { getChapterDefinition } from "@/lib/owner/chapter-registry";
 import {
+  DEFAULT_FUTURE_CHAPTER_CONTENT,
   getDefaultPlannedChapterContent,
   type AnyPlannedChapterPayload,
   type FutureChapterContent,
@@ -400,6 +401,7 @@ export function OwnerPlannedChapterEditor({
 
     if (slug === "future-chapter") {
       const d = payload as FutureChapterContent;
+      const sections = d.sections ?? DEFAULT_FUTURE_CHAPTER_CONTENT.sections ?? [];
       return (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -440,6 +442,134 @@ export function OwnerPlannedChapterEditor({
               className={inputCls}
               value={d.badgeLabel}
               onChange={(e) => setPayload({ ...d, badgeLabel: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className={labelCls}>
+                Future Horizon Cards ({sections.length}/6)
+              </span>
+              {sections.length < 6 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPayload({
+                      ...d,
+                      sections: [
+                        ...sections,
+                        {
+                          id: `future-${Date.now()}`,
+                          horizon: "Someday",
+                          heading: "New Chapter Ahead",
+                          note: "Write your future note here.",
+                        },
+                      ],
+                    })
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-400/30 bg-white px-3 py-1 text-xs font-semibold text-rose-600"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Section
+                </button>
+              ) : null}
+            </div>
+            {sections.map((sec, idx) => (
+              <div
+                key={sec.id}
+                className="space-y-2 rounded-2xl border border-rose-400/20 bg-cream-50/80 p-3.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-rose-600">
+                    Section {idx + 1}
+                  </span>
+                  {sections.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPayload({
+                          ...d,
+                          sections: sections.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="cursor-pointer text-xs text-rose-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={sec.horizon}
+                    onChange={(e) => {
+                      const next = [...sections];
+                      next[idx] = { ...sec, horizon: e.target.value };
+                      setPayload({ ...d, sections: next });
+                    }}
+                    placeholder="Horizon (e.g. Next Season)"
+                    className={inputCls}
+                  />
+                  <input
+                    type="text"
+                    value={sec.heading}
+                    onChange={(e) => {
+                      const next = [...sections];
+                      next[idx] = { ...sec, heading: e.target.value };
+                      setPayload({ ...d, sections: next });
+                    }}
+                    placeholder="Heading"
+                    className={inputCls}
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={sec.note}
+                  onChange={(e) => {
+                    const next = [...sections];
+                    next[idx] = { ...sec, note: e.target.value };
+                    setPayload({ ...d, sections: next });
+                  }}
+                  placeholder="Future note"
+                  className={inputCls}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls}>Closing Eyebrow</label>
+              <input
+                type="text"
+                className={inputCls}
+                value={d.completedEyebrow ?? ""}
+                onChange={(e) =>
+                  setPayload({ ...d, completedEyebrow: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Closing Title</label>
+              <input
+                type="text"
+                className={inputCls}
+                value={d.completedTitle ?? ""}
+                onChange={(e) =>
+                  setPayload({ ...d, completedTitle: e.target.value })
+                }
+              />
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Closing Message</label>
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={d.completedLine ?? ""}
+              onChange={(e) =>
+                setPayload({ ...d, completedLine: e.target.value })
+              }
             />
           </div>
         </div>

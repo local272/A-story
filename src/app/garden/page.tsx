@@ -70,9 +70,30 @@ async function ProtectedGardenContent() {
   const chapter13CapabilityAvailable =
     session.role === "guest" ? await getChapter13CapabilityAvailable() : false;
 
+  const effectiveManifest = {
+    ...manifest,
+    chapters: manifest.chapters.map((chapter) => {
+      if (chapter.slug === "birthday-cake" || chapter.contentStatus === "ready") {
+        return chapter;
+      }
+      const isPublishedNow =
+        chapter.slug === "story-quiz"
+          ? Boolean(storyContent.quiz)
+          : chapter.slug === "future-chapter" ||
+              chapter.slug === "will-you-marry-me"
+            ? Boolean(storyContent.plannedChapters?.[chapter.slug])
+            : storyContent.staticChapterMeta?.[
+                chapter.slug as keyof typeof storyContent.staticChapterMeta
+              ]?.state === "published";
+      return isPublishedNow
+        ? { ...chapter, contentStatus: "ready" as const }
+        : chapter;
+    }),
+  };
+
   return (
     <GardenExperience
-      manifest={manifest}
+      manifest={effectiveManifest}
       storyContent={storyContent}
       role={session.role}
       chapter13CapabilityAvailable={chapter13CapabilityAvailable}

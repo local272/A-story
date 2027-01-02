@@ -41,6 +41,7 @@ import { TREASURE_HUNT_CONTENT } from "@/lib/adventures/treasure-hunt-data";
 import { OPEN_WHEN_LETTERS_CONTENT } from "@/lib/adventures/open-when-letters-data";
 import type { GardenChapterNode } from "@/lib/garden/types";
 import type { StoryContentBundle } from "@/lib/story/types";
+import { areAllTenReasonsPublished } from "@/lib/story/ten-reasons-gate";
 
 type HeaderVariant =
   | "editorial"
@@ -286,6 +287,30 @@ export function GardenChapterShell({
   const scratchCardsReadyForGuest =
     storyContent.staticChapterMeta?.["scratch-cards"]?.state === "published" &&
     !scratchCardsContent.isSampleContent;
+  const treasureHuntContent =
+    storyContent.staticChapters?.["treasure-hunt"] ?? TREASURE_HUNT_CONTENT;
+  const treasureHuntReadyForGuest =
+    storyContent.staticChapterMeta?.["treasure-hunt"]?.state === "published" &&
+    !treasureHuntContent.isSampleContent;
+  const virtualGiftsContent = storyContent.staticChapters?.["virtual-gifts"];
+  const virtualGiftsReadyForGuest =
+    storyContent.staticChapterMeta?.["virtual-gifts"]?.state === "published" &&
+    !virtualGiftsContent?.isSampleContent;
+  const confettiFireworksContent =
+    storyContent.staticChapters?.["confetti-fireworks"];
+  const confettiFireworksReadyForGuest =
+    storyContent.staticChapterMeta?.["confetti-fireworks"]?.state === "published" &&
+    !confettiFireworksContent?.isSampleContent;
+  const futureChapterContent =
+    storyContent.plannedChapters?.["future-chapter"];
+  const futureChapterReadyForGuest =
+    storyContent.plannedChapterMeta?.["future-chapter"]?.state === "published" &&
+    !futureChapterContent?.isSampleContent;
+  const willYouMarryMeContent =
+    storyContent.plannedChapters?.["will-you-marry-me"];
+  const willYouMarryMeReadyForGuest =
+    storyContent.plannedChapterMeta?.["will-you-marry-me"]?.state === "published" &&
+    !willYouMarryMeContent?.isSampleContent;
 
   const transitionSpec = getChapterTransition(chapter.slug, prefersReduced);
 
@@ -413,13 +438,14 @@ export function GardenChapterShell({
         </div>
       ) : isTreasureHunt ? (
         <div className="flex w-full flex-1 flex-col justify-center py-2 sm:py-4">
-          <TreasureHuntExperience
-            content={
-              storyContent.staticChapters?.["treasure-hunt"] ??
-              TREASURE_HUNT_CONTENT
-            }
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-          />
+          {ownerPreview || treasureHuntReadyForGuest ? (
+            <TreasureHuntExperience
+              content={treasureHuntContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="photo-puzzle" />
+          )}
         </div>
       ) : isPhotoPuzzle ? (
         <div className="flex w-full flex-1 flex-col">
@@ -614,13 +640,17 @@ export function GardenChapterShell({
             onCompleted={ownerPreview ? undefined : onChapterCompleted}
           />
         ) : chapter.slug === "ten-reasons" ? (
-          <TenReasonsExperience
-            items={storyContent.reasons}
-            viewedReasonNumbers={viewedReasonNumbers}
-            onReasonViewed={ownerPreview ? undefined : onReasonViewed}
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-            isChapterCompleted={isChapterCompleted}
-          />
+          ownerPreview || areAllTenReasonsPublished(storyContent.reasons) ? (
+            <TenReasonsExperience
+              items={storyContent.reasons}
+              viewedReasonNumbers={viewedReasonNumbers}
+              onReasonViewed={ownerPreview ? undefined : onReasonViewed}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+              isChapterCompleted={isChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
         ) : chapter.slug === "birthday-cake" ? (
           ch13CanOpen ? (
             <BirthdayCakeExperience
@@ -652,50 +682,92 @@ export function GardenChapterShell({
           )
 
         ) : chapter.slug === "story-quiz" ? (
+          ownerPreview || storyContent.quiz ? (
+            <>
+              {storyContent.quizError ? (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-2xl border border-rose-400/30 bg-white/90 px-4 py-3 text-sm text-rose-600 shadow-sm"
+                >
+                  Quiz content could not be loaded. Showing draft practice questions.
+                </div>
+              ) : null}
+              <LoveQuizExperience
+                content={storyContent.quiz ?? LOVE_QUIZ_CONTENT}
+                onCompleted={ownerPreview ? undefined : onChapterCompleted}
+              />
+            </>
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
+        ) : chapter.slug === "wheel-of-wishes" ? (
           <>
-            {storyContent.quizError ? (
+            {storyContent.staticChapters?.["wheel-of-wishes"] == null && !ownerPreview ? (
               <div
-                role="alert"
-                className="mb-4 rounded-2xl border border-rose-400/30 bg-white/90 px-4 py-3 text-sm text-rose-600 shadow-sm"
+                role="status"
+                aria-live="polite"
+                className="mx-auto my-auto w-full max-w-lg px-2 py-6"
               >
-                Quiz content could not be loaded. Showing sample questions.
+                <div className="relative overflow-hidden rounded-[2rem] border border-rose-400/25 bg-gradient-to-b from-cream-50/95 via-blush-100/75 to-blush-200/55 p-7 text-center shadow-[0_26px_60px_-24px_rgba(159,59,92,0.22)] backdrop-blur-md sm:p-10">
+                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-500">
+                    Saved for you
+                  </p>
+                  <h2 className="mt-2 font-display text-2xl font-medium text-ink-900">
+                    {chapter.title}
+                  </h2>
+                  <p className="mt-3 font-sans text-sm leading-relaxed text-ink-700">
+                    This little surprise is still being prepared for you.
+                  </p>
+                </div>
               </div>
-            ) : null}
-            <LoveQuizExperience
-              content={storyContent.quiz ?? LOVE_QUIZ_CONTENT}
+            ) : (
+              <SurpriseWheelExperience
+                content={storyContent.staticChapters?.["wheel-of-wishes"] ?? SURPRISE_WHEEL_CONTENT}
+                onCompleted={ownerPreview ? undefined : onChapterCompleted}
+                isChapterCompleted={isChapterCompleted}
+              />
+            )}
+          </>
+        ) : chapter.slug === "virtual-gifts" ? (
+          ownerPreview || virtualGiftsReadyForGuest ? (
+            <VirtualGiftsExperience
+              content={virtualGiftsContent}
               onCompleted={ownerPreview ? undefined : onChapterCompleted}
             />
-          </>
-        ) : chapter.slug === "wheel-of-wishes" ? (
-          <SurpriseWheelExperience
-            content={
-              storyContent.staticChapters?.["wheel-of-wishes"] ??
-              SURPRISE_WHEEL_CONTENT
-            }
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-            isChapterCompleted={isChapterCompleted}
-          />
-        ) : chapter.slug === "virtual-gifts" ? (
-          <VirtualGiftsExperience
-            content={storyContent.staticChapters?.["virtual-gifts"]}
-          />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
         ) : chapter.slug === "confetti-fireworks" ? (
-          <ConfettiFireworksExperience
-            content={storyContent.staticChapters?.["confetti-fireworks"]}
-          />
+          ownerPreview || confettiFireworksReadyForGuest ? (
+            <ConfettiFireworksExperience
+              content={confettiFireworksContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
         ) : chapter.slug === "final-birthday-message" ? (
           <FinalBirthdayMessageExperience
             content={storyContent.plannedChapters?.["final-birthday-message"]}
           />
         ) : chapter.slug === "future-chapter" ? (
-          <Chapter16Placeholder
-            content={storyContent.plannedChapters?.["future-chapter"]}
-          />
+          ownerPreview || futureChapterReadyForGuest ? (
+            <Chapter16Placeholder
+              content={futureChapterContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
         ) : chapter.slug === "will-you-marry-me" ? (
-          <ProposalExperience
-            content={storyContent.plannedChapters?.["will-you-marry-me"]}
-            onCompleted={ownerPreview ? undefined : onChapterCompleted}
-          />
+          ownerPreview || willYouMarryMeReadyForGuest ? (
+            <ProposalExperience
+              content={willYouMarryMeContent}
+              onCompleted={ownerPreview ? undefined : onChapterCompleted}
+            />
+          ) : (
+            <ChapterPreparingState variant="scratch-cards" />
+          )
         ) : !isPhase4Chapter ? (
           <div className="glass-panel-rose w-full max-w-xl rounded-3xl p-7 text-center">
             <p className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-500">

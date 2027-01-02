@@ -6,11 +6,22 @@ export const PLANNED_EDITABLE_SLUGS = [
 
 export type PlannedEditableSlug = (typeof PLANNED_EDITABLE_SLUGS)[number];
 
+export interface FutureChapterSection {
+  id: string;
+  horizon: string;
+  heading: string;
+  note: string;
+}
+
 export interface FutureChapterContent {
   eyebrow: string;
   title: string;
   description: string;
   badgeLabel: string;
+  sections?: FutureChapterSection[];
+  completedEyebrow?: string;
+  completedTitle?: string;
+  completedLine?: string;
   isSampleContent: boolean;
 }
 
@@ -40,6 +51,8 @@ export interface PlannedProposalContent {
   isSampleContent: boolean;
 }
 
+export type ProposalContent = PlannedProposalContent;
+
 export interface PlannedChapterContentMap {
   "final-birthday-message": PlannedFinalBirthdayMessageContent;
   "future-chapter": FutureChapterContent;
@@ -50,11 +63,35 @@ export type AnyPlannedChapterPayload =
   PlannedChapterContentMap[PlannedEditableSlug];
 
 export const DEFAULT_FUTURE_CHAPTER_CONTENT: FutureChapterContent = {
-  eyebrow: "saved for later",
+  eyebrow: "chapters yet to unfold",
   title: "Something Special Waiting",
   description:
-    "A quiet page in our story, set aside for a moment yet to be written.",
-  badgeLabel: "Coming soon",
+    "A quiet look ahead at the seasons, mornings, and adventures still waiting for us.",
+  badgeLabel: "Written for tomorrow",
+  sections: [
+    {
+      id: "future-1",
+      horizon: "Next Season",
+      heading: "Unrushed Weekends",
+      note: "Sample future note — replace with your first shared dream in Owner Studio.",
+    },
+    {
+      id: "future-2",
+      horizon: "Years Ahead",
+      heading: "A Place of Our Own",
+      note: "Sample future note — replace with a memory you hope to build together.",
+    },
+    {
+      id: "future-3",
+      horizon: "Always",
+      heading: "Every Ordinary Day",
+      note: "Sample future note — replace with a closing promise for the years ahead.",
+    },
+  ],
+  completedEyebrow: "looking ahead",
+  completedTitle: "Every tomorrow begins with us.",
+  completedLine:
+    "Whatever waits beyond this page, I want to walk into every season with you.",
   isSampleContent: true,
 };
 
@@ -200,6 +237,52 @@ export function validatePlannedChapterPayload<S extends PlannedEditableSlug>(
     const badgeLabel = reqStr(obj.badgeLabel, "Badge label", 60);
     if (!badgeLabel.ok) return badgeLabel;
 
+    let sections: FutureChapterSection[] | undefined;
+    if (Array.isArray(obj.sections)) {
+      if (obj.sections.length < 1 || obj.sections.length > 6) {
+        return {
+          ok: false,
+          error: "Future Chapter requires 1 to 6 future sections.",
+        };
+      }
+      sections = [];
+      for (let i = 0; i < obj.sections.length; i += 1) {
+        const rawSec = obj.sections[i];
+        if (!rawSec || typeof rawSec !== "object") {
+          return { ok: false, error: `Section ${i + 1} is invalid.` };
+        }
+        const sec = rawSec as Record<string, unknown>;
+        const horizon = reqStr(sec.horizon, `Section ${i + 1} horizon`, 60);
+        if (!horizon.ok) return horizon;
+        const heading = reqStr(sec.heading, `Section ${i + 1} heading`, 100);
+        if (!heading.ok) return heading;
+        const note = reqStr(sec.note, `Section ${i + 1} note`, 500);
+        if (!note.ok) return note;
+        sections.push({
+          id:
+            typeof sec.id === "string" && sec.id.trim()
+              ? sec.id.trim()
+              : `future-${i + 1}`,
+          horizon: horizon.value,
+          heading: heading.value,
+          note: note.value,
+        });
+      }
+    }
+
+    const completedEyebrow =
+      typeof obj.completedEyebrow === "string" && obj.completedEyebrow.trim()
+        ? obj.completedEyebrow.trim().slice(0, 80)
+        : DEFAULT_FUTURE_CHAPTER_CONTENT.completedEyebrow;
+    const completedTitle =
+      typeof obj.completedTitle === "string" && obj.completedTitle.trim()
+        ? obj.completedTitle.trim().slice(0, 120)
+        : DEFAULT_FUTURE_CHAPTER_CONTENT.completedTitle;
+    const completedLine =
+      typeof obj.completedLine === "string" && obj.completedLine.trim()
+        ? obj.completedLine.trim().slice(0, 400)
+        : DEFAULT_FUTURE_CHAPTER_CONTENT.completedLine;
+
     return {
       ok: true,
       data: {
@@ -207,6 +290,10 @@ export function validatePlannedChapterPayload<S extends PlannedEditableSlug>(
         title: title.value,
         description: description.value,
         badgeLabel: badgeLabel.value,
+        ...(sections ? { sections } : {}),
+        completedEyebrow,
+        completedTitle,
+        completedLine,
         isSampleContent,
       } as PlannedChapterContentMap[S],
     };

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 import {
   CONFETTI_FIREWORKS_CONTENT,
   type ConfettiFireworksContent,
@@ -16,20 +16,40 @@ interface BurstPoint {
 
 interface ConfettiFireworksExperienceProps {
   content?: ConfettiFireworksContent;
+  onCompleted?: (chapterSlug: string) => void;
 }
 
+const CHAPTER_SLUG = "confetti-fireworks";
 const PETAL_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 const PETAL_COLORS = ["#e07a9a", "#f3adc5", "#f0b996", "#c45478", "#fad0df"];
 
 export function ConfettiFireworksExperience({
   content = CONFETTI_FIREWORKS_CONTENT,
+  onCompleted,
 }: ConfettiFireworksExperienceProps) {
   const prefersReduced = useReducedMotion();
   const nextId = useRef(1);
+  const completedRef = useRef(false);
   const [bursts, setBursts] = useState<BurstPoint[]>([
     { id: 0, xPct: 50, yPct: 44 },
   ]);
   const [wishCount, setWishCount] = useState(1);
+  const burstTarget = content.burstTarget ?? 5;
+  const effectStyle = content.effectStyle ?? "mixed";
+  const finaleReached = wishCount >= burstTarget;
+
+  useEffect(() => {
+    if (finaleReached && !completedRef.current && onCompleted) {
+      completedRef.current = true;
+      onCompleted(CHAPTER_SLUG);
+    }
+  }, [finaleReached, onCompleted]);
+
+  const handleReplay = () => {
+    nextId.current = 1;
+    setBursts([{ id: 0, xPct: 50, yPct: 44 }]);
+    setWishCount(1);
+  };
 
   const spawnBurst = (xPct: number, yPct: number) => {
     const id = nextId.current++;
@@ -138,7 +158,12 @@ export function ConfettiFireworksExperience({
                       ease: [0.22, 1, 0.36, 1],
                     }}
                     style={{ backgroundColor: color }}
-                    className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${
+                      effectStyle === "sparkles" ||
+                      (effectStyle === "mixed" && i % 2 === 1)
+                        ? "h-2 w-2 rotate-45 rounded-[2px]"
+                        : "h-2.5 w-2.5 rounded-full"
+                    }`}
                   />
                 );
               })}
@@ -170,6 +195,20 @@ export function ConfettiFireworksExperience({
           <p className="mt-1.5 text-sm leading-relaxed text-ink-700">
             {content.celebrationLine}
           </p>
+          {finaleReached ? (
+            <button
+              type="button"
+              onClick={handleReplay}
+              className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white px-5 py-2 text-xs font-medium text-rose-600 transition hover:border-rose-400/60"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {content.replayLabel ?? "Celebrate again"}
+            </button>
+          ) : (
+            <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-rose-500/80">
+              {wishCount} / {burstTarget} wishes sent
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Gift, Heart, RotateCcw, Sparkles } from "lucide-react";
 import {
@@ -10,7 +10,10 @@ import {
 
 interface VirtualGiftsExperienceProps {
   content?: VirtualGiftsContent;
+  onCompleted?: (chapterSlug: string) => void;
 }
+
+const CHAPTER_SLUG = "virtual-gifts";
 
 const TONE_STYLES = {
   blush: {
@@ -32,12 +35,21 @@ const TONE_STYLES = {
 
 export function VirtualGiftsExperience({
   content = VIRTUAL_GIFTS_CONTENT,
+  onCompleted,
 }: VirtualGiftsExperienceProps) {
   const prefersReduced = useReducedMotion();
   const [openedIds, setOpenedIds] = useState<string[]>([]);
+  const completedRef = useRef(false);
 
   const totalGifts = content.gifts.length;
   const allOpened = totalGifts > 0 && openedIds.length === totalGifts;
+
+  useEffect(() => {
+    if (allOpened && !completedRef.current && onCompleted) {
+      completedRef.current = true;
+      onCompleted(CHAPTER_SLUG);
+    }
+  }, [allOpened, onCompleted]);
 
   const toggleGift = (id: string) => {
     setOpenedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -141,6 +153,16 @@ export function VirtualGiftsExperience({
                   </div>
 
                   <div className="mt-4 rounded-2xl border border-dashed border-rose-300/40 bg-white/75 p-3.5">
+                    {gift.signedUrl || (gift.imagePath && gift.imagePath.startsWith("/")) ? (
+                      <div className="mb-3 overflow-hidden rounded-xl border border-rose-300/30">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={gift.signedUrl || gift.imagePath}
+                          alt={gift.title}
+                          className="h-32 w-full object-cover"
+                        />
+                      </div>
+                    ) : null}
                     <h2 className="font-display text-xl font-medium text-ink-900">
                       {gift.title}
                     </h2>

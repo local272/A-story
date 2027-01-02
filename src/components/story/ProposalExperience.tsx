@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, RotateCcw, Sparkles } from "lucide-react";
 import {
-  PROPOSAL_CONTENT,
+  DEFAULT_PROPOSAL_CONTENT,
   type ProposalContent,
-} from "@/lib/adventures/planned-chapters-data";
+} from "@/lib/owner/planned-chapter-schemas";
 
 interface ProposalExperienceProps {
   content?: ProposalContent;
@@ -28,7 +28,7 @@ const ESCAPE_SLOTS: ReadonlyArray<{ leftPct: number; topPct: number }> = [
 const CELEBRATION_PETALS = [0, 24, 48, 72, 96, 120, 144, 168, 192, 216, 240, 264, 288, 312, 336];
 
 export function ProposalExperience({
-  content = PROPOSAL_CONTENT,
+  content = DEFAULT_PROPOSAL_CONTENT,
   onCompleted,
 }: ProposalExperienceProps) {
   const prefersReduced = useReducedMotion();

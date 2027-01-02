@@ -266,15 +266,23 @@ export function validateChapterPayload(
           "Photo source must be a local image asset path (e.g. /images/photo.jpg) or a validated story-media object path (timeline/... or memories/...). External URLs and protocol-relative URLs are not allowed.",
         );
       }
+      const gridSize: 3 | 4 = record.gridSize === 4 ? 4 : 3;
+      const photoCaption = optionalText(record, "photoCaption", "Photo caption", 240, errors, "");
       const data: PhotoPuzzleContent = {
         ...defaults,
         eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
         title: requireText(record, "title", "Title", 120, errors, defaults.title),
         intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        startLabel: optionalText(record, "startLabel", "Start label", 60, errors, defaults.startLabel),
         instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
+        trayLabel: optionalText(record, "trayLabel", "Tray label", 80, errors, defaults.trayLabel),
+        placedLabel: optionalText(record, "placedLabel", "Placed label", 80, errors, defaults.placedLabel),
+        hintLabel: optionalText(record, "hintLabel", "Hint message", 200, errors, defaults.hintLabel),
         completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
         photoSrc,
         photoAlt: requireText(record, "photoAlt", "Photo alt text", 200, errors, defaults.photoAlt),
+        ...(photoCaption ? { photoCaption } : {}),
+        gridSize,
         completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
         completedLine: requireText(record, "completedLine", "Completed message", 500, errors, defaults.completedLine),
         replayLabel: optionalText(record, "replayLabel", "Replay label", 80, errors, defaults.replayLabel),
@@ -292,8 +300,10 @@ export function validateChapterPayload(
       const seenIds = new Set<string>();
       const cards = rawCards.map((entry, idx) => {
         const c = asRecord(entry) ?? {};
+        const title = optionalText(c, "title", `Card ${idx + 1} title`, 80, errors, "");
         return {
           id: requireUniqueId(c, `Card ${idx + 1}`, seenIds, errors),
+          ...(title ? { title } : {}),
           message: requireText(c, "message", `Card ${idx + 1} message`, 300, errors),
           isSample: Boolean(c.isSample),
         };
@@ -303,6 +313,7 @@ export function validateChapterPayload(
         eyebrow: optionalText(record, "eyebrow", "Eyebrow", 120, errors, defaults.eyebrow),
         title: requireText(record, "title", "Title", 120, errors, defaults.title),
         intro: requireText(record, "intro", "Intro", 400, errors, defaults.intro),
+        startLabel: optionalText(record, "startLabel", "Start label", 60, errors, defaults.startLabel),
         instruction: optionalText(record, "instruction", "Instruction", 300, errors, defaults.instruction),
         completedEyebrow: optionalText(record, "completedEyebrow", "Completed eyebrow", 120, errors, defaults.completedEyebrow),
         completedTitle: requireText(record, "completedTitle", "Completed title", 160, errors, defaults.completedTitle),
@@ -579,6 +590,13 @@ export function validateChapterPayload(
           g.tone === "blush" || g.tone === "peach" || g.tone === "rose"
             ? g.tone
             : "blush";
+        const rawImagePath =
+          typeof g.imagePath === "string" ? g.imagePath.trim() : "";
+        if (rawImagePath && !isValidPhotoPuzzleSrc(rawImagePath)) {
+          errors.push(
+            `Gift ${idx + 1} image must be a valid story-media path (memories/... or timeline/...) or local /images/... path.`,
+          );
+        }
         return {
           id:
             typeof g.id === "string" && g.id.trim()
@@ -600,6 +618,7 @@ export function validateChapterPayload(
             errors,
           ),
           tone,
+          ...(rawImagePath ? { imagePath: rawImagePath } : {}),
           isSample: Boolean(g.isSample),
         };
       });
@@ -619,6 +638,23 @@ export function validateChapterPayload(
     }
     case "confetti-fireworks": {
       const defaults = getDefaultChapterContent("confetti-fireworks");
+      const effectStyle: "mixed" | "petals" | "sparkles" =
+        record.effectStyle === "petals" || record.effectStyle === "sparkles"
+          ? record.effectStyle
+          : "mixed";
+      const rawBurstTarget = Number(record.burstTarget);
+      const burstTarget =
+        Number.isInteger(rawBurstTarget) && rawBurstTarget >= 3 && rawBurstTarget <= 12
+          ? rawBurstTarget
+          : 5;
+      const replayLabel = optionalText(
+        record,
+        "replayLabel",
+        "Replay label",
+        60,
+        errors,
+        "Celebrate again",
+      );
       const data: ConfettiFireworksContent = {
         eyebrow: optionalText(record, "eyebrow", "Eyebrow", 100, errors, defaults.eyebrow),
         title: requireText(record, "title", "Title", 120, errors, defaults.title),
@@ -627,6 +663,9 @@ export function validateChapterPayload(
         skyHint: optionalText(record, "skyHint", "Sky hint", 160, errors, defaults.skyHint),
         celebrationTitle: requireText(record, "celebrationTitle", "Celebration title", 160, errors, defaults.celebrationTitle),
         celebrationLine: requireText(record, "celebrationLine", "Celebration line", 400, errors, defaults.celebrationLine),
+        effectStyle,
+        burstTarget,
+        replayLabel,
         isSampleContent: Boolean(record.isSampleContent),
       };
       return { ok: errors.length === 0, errors, data };

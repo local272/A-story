@@ -4,6 +4,8 @@ export interface VirtualGiftItem {
   title: string;
   message: string;
   tone: "blush" | "peach" | "rose";
+  imagePath?: string;
+  signedUrl?: string;
   isSample?: boolean;
 }
 
@@ -28,6 +30,9 @@ export interface ConfettiFireworksContent {
   skyHint: string;
   celebrationTitle: string;
   celebrationLine: string;
+  effectStyle?: "mixed" | "petals" | "sparkles";
+  burstTarget?: number;
+  replayLabel?: string;
   isSampleContent: boolean;
 }
 
