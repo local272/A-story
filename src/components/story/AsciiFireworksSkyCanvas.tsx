@@ -207,7 +207,24 @@ export function AsciiFireworksSkyCanvas({
         if (age > 4.8) continue;
         nextShells.push(shell);
 
-        // Flash & chrysanthemum burst: spread = age * (1 - 0.27 * exp(-age))
+        // Atmospheric sky illumination bloom & chrysanthemum flash
+        if (age < 1.2) {
+          const skyGlowAlpha = (1 - age / 1.2) * 0.22;
+          const skyGlow = ctx.createRadialGradient(
+            shell.targetX,
+            shell.targetY,
+            8,
+            shell.targetX,
+            shell.targetY,
+            190,
+          );
+          skyGlow.addColorStop(0, `rgba(244, 143, 177, ${skyGlowAlpha.toFixed(2)})`);
+          skyGlow.addColorStop(1, "rgba(244, 143, 177, 0)");
+          ctx.fillStyle = skyGlow;
+          ctx.beginPath();
+          ctx.arc(shell.targetX, shell.targetY, 190, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (age < 0.35) {
           const flashAlpha = (1 - age / 0.35) * 0.55;
           const flashGrad = ctx.createRadialGradient(

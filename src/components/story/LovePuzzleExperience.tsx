@@ -817,8 +817,8 @@ export function LovePuzzleExperience({
                             aria-label={`Puzzle piece ${piece.number}, not placed. Select it, then choose a space.`}
                             className={`relative aspect-square cursor-grab rounded-xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 ${
                               isSelected
-                                ? "bg-white shadow-[0_14px_28px_-14px_rgba(159,59,92,0.65)] ring-2 ring-rose-500"
-                                : "bg-white/80 shadow-[0_8px_18px_-14px_rgba(159,59,92,0.5)] ring-1 ring-white hover:shadow-[0_12px_24px_-14px_rgba(159,59,92,0.55)]"
+                                ? "-translate-y-1 scale-[1.06] bg-white shadow-[0_18px_32px_-12px_rgba(159,59,92,0.7)] ring-2 ring-rose-500"
+                                : "bg-white/85 shadow-[0_8px_18px_-12px_rgba(159,59,92,0.48),inset_0_1px_0_rgba(255,255,255,0.75)] ring-1 ring-white hover:-translate-y-0.5 hover:shadow-[0_14px_24px_-12px_rgba(159,59,92,0.58)]"
                             }`}
                           >
                             <span className="pointer-events-none absolute inset-0">

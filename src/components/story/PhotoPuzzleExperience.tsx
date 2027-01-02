@@ -382,11 +382,11 @@ export function PhotoPuzzleExperience({
                                 initial={
                                   prefersReduced
                                     ? false
-                                    : { opacity: 0.72, scale: 0.92 }
+                                    : { opacity: 0.72, scale: 0.88 }
                                 }
                                 animate={{ opacity: 1, scale: 1 }}
-                                transition={{ duration: 0.28, ease }}
-                                className="absolute inset-0"
+                                transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                                className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
                                 style={{
                                   backgroundImage: `url(${content.photoSrc})`,
                                   backgroundSize: bgSize,
@@ -524,10 +524,10 @@ export function PhotoPuzzleExperience({
                             aria-label={`Puzzle piece, row ${Math.floor(pieceId / size) + 1}, column ${(pieceId % size) + 1}. ${isSelected ? "Selected." : "Select it, then choose a space."}`}
                             className={`relative aspect-square cursor-grab overflow-hidden rounded-xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 ${
                               isSelected
-                                ? "shadow-[0_14px_28px_-14px_rgba(159,59,92,0.65)] ring-2 ring-rose-500"
+                                ? "-translate-y-1 scale-[1.06] shadow-[0_18px_32px_-12px_rgba(159,59,92,0.72)] ring-2 ring-rose-500"
                                 : highlighted
                                   ? "ring-2 ring-rose-400"
-                                  : "shadow-[0_8px_18px_-14px_rgba(159,59,92,0.5)] ring-1 ring-white hover:shadow-[0_12px_24px_-14px_rgba(159,59,92,0.55)]"
+                                  : "shadow-[0_8px_18px_-12px_rgba(159,59,92,0.48),inset_0_1px_0_rgba(255,255,255,0.75)] ring-1 ring-white hover:-translate-y-0.5 hover:shadow-[0_14px_24px_-12px_rgba(159,59,92,0.58)]"
                             }`}
                           >
                             <span
@@ -538,6 +538,10 @@ export function PhotoPuzzleExperience({
                                 backgroundPosition: slotBackgroundPosition(pieceId, size),
                                 backgroundRepeat: "no-repeat",
                               }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_1px_2px_rgba(255,255,255,0.65),inset_0_-2px_4px_rgba(120,45,70,0.18)]"
                             />
                           </button>
                         );

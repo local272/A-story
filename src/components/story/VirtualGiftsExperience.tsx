@@ -159,7 +159,7 @@ export function VirtualGiftsExperience({
                   </div>
 
                   <div className="relative z-10 my-auto flex flex-col items-center py-4 text-center">
-                    <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/35 bg-cream-50/95 text-rose-500 shadow-[0_10px_22px_-12px_rgba(196,84,120,0.35)]">
+                    <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/35 bg-cream-50/95 text-rose-500 shadow-[0_14px_26px_-12px_rgba(196,84,120,0.42),inset_0_1px_0_rgba(255,255,255,0.8)] transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105">
                       <span
                         aria-hidden="true"
                         className="absolute -top-2 left-1/2 h-3 w-5 -translate-x-1/2 rounded-full border border-rose-400/40 bg-blush-100/90"

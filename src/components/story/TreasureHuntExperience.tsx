@@ -307,6 +307,7 @@ export function TreasureHuntExperience({
   const total = content.clues.length;
 
   const [stage, setStage] = useState<HuntStage>("intro");
+  const [chestOpened, setChestOpened] = useState(false);
   const [clueIndex, setClueIndex] = useState(0);
   const [solvedIds, setSolvedIds] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
@@ -335,6 +336,7 @@ export function TreasureHuntExperience({
   }, []);
 
   const begin = useCallback(() => {
+    setChestOpened(false);
     setStage("hunt");
     setClueIndex(0);
     setSolvedIds([]);
@@ -344,6 +346,7 @@ export function TreasureHuntExperience({
   }, []);
 
   const reset = useCallback(() => {
+    setChestOpened(false);
     setStage("intro");
     setClueIndex(0);
     setSolvedIds([]);
@@ -517,8 +520,8 @@ export function TreasureHuntExperience({
                       </span>
                       {index < total - 1 ? (
                         <span
-                          className={`h-px flex-1 ${
-                            done ? "bg-rose-400/70" : "bg-rose-400/20"
+                          className={`h-0.5 flex-1 border-b-2 border-dotted transition-colors duration-500 ${
+                            done ? "border-rose-400/80" : "border-rose-300/35"
                           }`}
                         />
                       ) : null}
@@ -725,29 +728,51 @@ export function TreasureHuntExperience({
 
               <TreasureChest reduced={prefersReduced} />
 
-              <h3 className="mx-auto max-w-md font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
-                {content.treasureTitle}
-              </h3>
-              <GoldDivider className="my-4" />
-              <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-700">
-                {content.treasureLine}
-              </p>
-
-              <div className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1.5 text-[11px] uppercase tracking-[0.18em] text-ink-500">
-                <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
-                {found} / {total} {content.clueCountLabel}
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  onClick={reset}
-                  className="mt-6 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_32px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              {!chestOpened ? (
+                <div className="mt-4">
+                  <p className="mx-auto max-w-sm text-sm leading-relaxed text-ink-700">
+                    The chest is unlocked — tap to lift the lid and see what was kept for you.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setChestOpened(true)}
+                    className="mt-5 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-8 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_32px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Open the Treasure Chest
+                  </button>
+                </div>
+              ) : (
+                <motion.div
+                  initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: prefersReduced ? 0.15 : 0.45, ease }}
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  {content.replayLabel}
-                </button>
-              </div>
+                  <h3 className="mx-auto max-w-md font-display text-2xl font-medium leading-snug text-ink-900 sm:text-3xl">
+                    {content.treasureTitle}
+                  </h3>
+                  <GoldDivider className="my-4" />
+                  <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-700">
+                    {content.treasureLine}
+                  </p>
+
+                  <div className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1.5 text-[11px] uppercase tracking-[0.18em] text-ink-500">
+                    <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
+                    {found} / {total} {content.clueCountLabel}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="mt-6 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_32px_-12px_rgba(196,84,120,0.5)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      {content.replayLabel}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
             </div>
           </motion.div>
         ) : null}

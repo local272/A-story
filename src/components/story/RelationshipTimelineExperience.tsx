@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { CalendarHeart, Image as ImageIcon, Sparkles } from "lucide-react";
+import { CalendarHeart, Image as ImageIcon, RotateCcw, Sparkles } from "lucide-react";
 import type { TimelineEventItem } from "@/lib/story/types";
 
 const CHAPTER_SLUG = "relationship-timeline";
@@ -54,8 +54,10 @@ export function RelationshipTimelineExperience({
 }: RelationshipTimelineExperienceProps) {
   const prefersReduced = useReducedMotion();
   const displayItems = items.length > 0 ? items : PLACEHOLDER_TIMELINE;
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const completedRef = useRef(false);
+  const milestoneRefs = useRef<(HTMLElement | null)[]>([]);
 
   const lastPublishedIndex = useMemo(() => {
     let index = -1;
@@ -89,14 +91,58 @@ export function RelationshipTimelineExperience({
     return () => observer.disconnect();
   }, [lastPublishedIndex, onCompleted]);
 
+  const scrollToMilestone = (idx: number) => {
+    setActiveIndex(idx);
+    const el = milestoneRefs.current[idx];
+    if (el) {
+      el.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "center",
+      });
+    }
+  };
+
   return (
     <div className="relative mx-auto w-full max-w-3xl py-4">
-      {/* Editorial Chronicle Bookplate */}
-      <div className="relative z-10 mb-8 flex justify-center">
+      {/* Evolving atmospheric backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-x-6 inset-y-0 -z-10 rounded-[2.5rem] transition-colors duration-700"
+        style={{
+          background:
+            activeIndex >= Math.floor(displayItems.length / 2)
+              ? "radial-gradient(ellipse at 50% 25%, rgba(250,208,223,0.34), transparent 65%), radial-gradient(ellipse at 50% 85%, rgba(251,224,204,0.38), transparent 65%)"
+              : "radial-gradient(ellipse at 50% 20%, rgba(255,245,238,0.65), transparent 68%), radial-gradient(ellipse at 50% 80%, rgba(250,208,223,0.22), transparent 68%)",
+        }}
+      />
+
+      {/* Editorial Chronicle Bookplate & Interactive Milestone Scrubber */}
+      <div className="relative z-10 mb-8 flex flex-col items-center gap-3">
         <div className="vellum-sheet inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-600">
           <CalendarHeart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
           <span>Chronicle · {displayItems.length} Milestones</span>
         </div>
+        {displayItems.length > 1 ? (
+          <nav
+            aria-label="Milestone jump navigation"
+            className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-rose-300/35 bg-white/80 px-3 py-1.5 shadow-sm backdrop-blur-sm"
+          >
+            {displayItems.map((m, idx) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => scrollToMilestone(idx)}
+                className={`min-h-[30px] cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition ${
+                  activeIndex === idx
+                    ? "bg-rose-500 text-cream-50 shadow-sm"
+                    : "text-ink-600 hover:bg-blush-100/80 hover:text-rose-600"
+                }`}
+              >
+                {String(idx + 1).padStart(2, "0")}
+              </button>
+            ))}
+          </nav>
+        ) : null}
       </div>
 
       {/* Organic central connecting stem */}
@@ -120,9 +166,15 @@ export function RelationshipTimelineExperience({
           return (
             <motion.article
               key={item.id}
-              ref={idx === lastPublishedIndex ? lastPublishedRef : undefined}
-              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              ref={(el) => {
+                milestoneRefs.current[idx] = el;
+                if (idx === lastPublishedIndex) {
+                  lastPublishedRef.current = el;
+                }
+              }}
+              onViewportEnter={() => setActiveIndex(idx)}
+              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.985 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{
                 duration: prefersReduced ? 0.2 : 0.55,
@@ -195,32 +247,12 @@ export function RelationshipTimelineExperience({
         })}
       </div>
 
-      {/* End-of-stem romantic closing bloom */}
-      <div className="relative mt-10 flex justify-center">
+      {/* End-of-stem romantic closing reflection */}
+      <div className="relative mt-10 flex flex-col items-center gap-3">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -top-4 h-16 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.45)_0%,transparent_72%)]"
         />
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="20"
-          viewBox="0 0 20 25"
-          fill="none"
-          className={`pointer-events-none mr-2 self-center opacity-75 ${
-            prefersReduced ? "" : "ambient-drift"
-          }`}
-          style={{
-            ["--drift-duration" as string]: "9s",
-            ["--drift-x" as string]: "-6px",
-            ["--drift-rot" as string]: "-18deg",
-          }}
-        >
-          <path
-            d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
-            fill="rgba(243, 173, 197, 0.72)"
-          />
-        </svg>
         <div className="relative inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-cream-50/95 px-5 py-2 text-xs font-medium text-rose-600 shadow-[0_10px_24px_-12px_rgba(159,59,92,0.25)]">
           <Sparkles className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
           <span>
@@ -229,27 +261,16 @@ export function RelationshipTimelineExperience({
               : "More milestones will bloom here soon"}
           </span>
         </div>
-        <svg
-          aria-hidden="true"
-          width="14"
-          height="18"
-          viewBox="0 0 20 25"
-          fill="none"
-          className={`pointer-events-none ml-2 self-center opacity-70 ${
-            prefersReduced ? "" : "ambient-drift"
-          }`}
-          style={{
-            ["--drift-duration" as string]: "10.5s",
-            ["--drift-delay" as string]: "1.2s",
-            ["--drift-x" as string]: "6px",
-            ["--drift-rot" as string]: "16deg",
-          }}
-        >
-          <path
-            d="M10 1C15 5 18.5 11.5 16.5 18C14.8 23 10 24 10 24C10 24 5.2 23 3.5 18C1.5 11.5 5 5 10 1Z"
-            fill="rgba(240, 185, 150, 0.72)"
-          />
-        </svg>
+        {displayItems.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => scrollToMilestone(0)}
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-300/35 bg-white/80 px-4 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Walk from Milestone 01
+          </button>
+        ) : null}
       </div>
     </div>
   );

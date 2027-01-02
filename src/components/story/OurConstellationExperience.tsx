@@ -177,12 +177,13 @@ export function OurConstellationExperience({
 
   return (
     <div className="relative flex min-h-[calc(100dvh-11rem)] w-full flex-col justify-center overflow-hidden py-6">
-      {/* Romantic rose-plum twilight sky with lightweight CSS aurora & starfield */}
+      {/* Romantic warm-rose & mahogany night sky (no dark purple) with layered nebula glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-8%,#4a2436_0%,#2d1521_44%,#170a11_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-8%,#86465d_0%,#5c2b3d_48%,#3b1927_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(28rem_20rem_at_22%_30%,rgba(243,173,197,0.12),transparent_70%),radial-gradient(26rem_22rem_at_78%_65%,rgba(251,224,204,0.1),transparent_70%)]" />
         <div
           className="absolute inset-0 opacity-55"
           style={{

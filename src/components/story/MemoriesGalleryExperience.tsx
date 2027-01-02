@@ -111,7 +111,7 @@ function KeepsakeFrame({
       type="button"
       onClick={onOpen}
       aria-label={`Open photograph: ${caption}`}
-      className={`${widthClass} editorial-frame min-w-[220px] cursor-pointer rounded-xl p-4 pb-6 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-rose-400/50 hover:shadow-[0_32px_60px_-24px_rgba(120,45,70,0.36)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
+      className={`${widthClass} editorial-frame group relative min-w-[220px] cursor-pointer overflow-hidden rounded-xl p-4 pb-6 text-left shadow-[0_18px_40px_-20px_rgba(120,45,70,0.28)] transition-all duration-500 hover:-translate-y-2 hover:border-rose-400/50 hover:shadow-[0_34px_64px_-24px_rgba(120,45,70,0.4)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70`}
     >
       {frameBody}
     </button>
@@ -331,11 +331,15 @@ export function MemoriesGalleryExperience({
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{
-            duration: prefersReduced ? 0.15 : 0.42,
+            duration: prefersReduced ? 0.15 : 0.45,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="mx-auto flex w-full max-w-5xl flex-col items-center"
+          className="relative mx-auto flex w-full max-w-5xl flex-col items-center"
         >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-6 -top-4 bottom-0 -z-10 rounded-[2.5rem] bg-[radial-gradient(ellipse_at_50%_18%,rgba(255,244,236,0.7),transparent_65%),radial-gradient(ellipse_at_50%_85%,rgba(250,208,223,0.28),transparent_68%)]"
+        />
         {/* Subtle 4-scene progression dots + portrait replay */}
         <div className="mb-2 flex flex-wrap items-center justify-center gap-2.5">
           <div

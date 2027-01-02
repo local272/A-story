@@ -143,8 +143,12 @@ export function Chapter16Placeholder({
           duration: prefersReduced ? 0.2 : 0.55,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className="silk-panel relative overflow-hidden rounded-[2rem] p-7 text-center sm:p-10"
+        className="vellum-sheet relative overflow-hidden rounded-[2rem] border border-rose-300/40 p-7 text-center sm:p-10"
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-10 top-0 h-1 rounded-b-full bg-gradient-to-r from-transparent via-rose-300/70 to-transparent"
+        />
         <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-rose-500">
           {content.eyebrow}
         </p>
@@ -272,6 +276,14 @@ export function Chapter16Placeholder({
                 placeholder="Write anything on your heart…"
                 className="mt-2 w-full rounded-2xl border border-rose-300/40 bg-white/90 px-4 py-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-rose-400 focus:outline-none"
               />
+              <div className="mt-1 flex items-center justify-between text-[11px] text-ink-500">
+                <span>Private to the two of us</span>
+                <span>
+                  {personalMessage.trim()
+                    ? `${personalMessage.trim().split(/\s+/).length} words`
+                    : "Write freely"}
+                </span>
+              </div>
             </div>
 
             {errorMessage ? (

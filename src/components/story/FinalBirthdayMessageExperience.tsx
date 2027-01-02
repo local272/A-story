@@ -72,9 +72,17 @@ export function FinalBirthdayMessageExperience({
               {content.eyebrow}
             </p>
             <div className="rose-hairline mx-auto mt-3 w-16" />
-            <div className="mx-auto my-6 flex h-20 w-20 items-center justify-center rounded-full border border-rose-400/35 bg-cream-50 text-rose-500 shadow-[0_12px_28px_-14px_rgba(196,84,120,0.45)]">
+            <motion.div
+              animate={
+                prefersReduced
+                  ? undefined
+                  : { scale: [1, 1.05, 1], boxShadow: ["0 12px 28px -14px rgba(196,84,120,0.45)", "0 18px 36px -12px rgba(196,84,120,0.65)", "0 12px 28px -14px rgba(196,84,120,0.45)"] }
+              }
+              transition={prefersReduced ? undefined : { duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
+              className="mx-auto my-6 flex h-20 w-20 items-center justify-center rounded-full border border-rose-400/35 bg-cream-50 text-rose-500 shadow-[0_12px_28px_-14px_rgba(196,84,120,0.45)]"
+            >
               <Heart className="h-8 w-8 fill-blush-200" />
-            </div>
+            </motion.div>
             <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-700">
               {content.sealedPrompt}
             </p>

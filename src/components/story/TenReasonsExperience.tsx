@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Heart, Sparkles } from "lucide-react";
+import { Heart, RotateCcw, Sparkles } from "lucide-react";
 import {
   HeartBurst,
   type BurstInstance,
@@ -142,13 +142,20 @@ export function TenReasonsExperience({
     [onReasonViewed, openedNumbers, realReasonNumbers, viewedNumbers],
   );
 
+  const warmthRatio = viewedNumbers.length / 10;
+
   return (
-    <div className="relative mx-auto w-full max-w-4xl space-y-6">
-      <div className="relative flex justify-center">
+    <div
+      className="relative mx-auto w-full max-w-4xl space-y-6 rounded-[2.25rem] p-3 transition-colors duration-700 sm:p-5"
+      style={{
+        background: `radial-gradient(ellipse at 50% 0%, rgba(250,208,223,${(0.14 + warmthRatio * 0.28).toFixed(2)}), transparent 68%), radial-gradient(ellipse at 50% 100%, rgba(255,245,238,${(0.35 + warmthRatio * 0.35).toFixed(2)}), transparent 72%)`,
+      }}
+    >
+      <div className="relative flex flex-wrap items-center justify-center gap-2.5">
         {allReasonsViewed ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-x-6 -inset-y-2 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.65)_0%,rgba(251,224,204,0.35)_52%,transparent_75%)] ${
+            className={`pointer-events-none absolute -inset-x-6 -inset-y-2 rounded-full bg-[radial-gradient(circle,rgba(250,208,223,0.65)_0%,rgba(255,245,238,0.45)_52%,transparent_75%)] ${
               prefersReduced ? "opacity-80" : "node-bloom"
             }`}
           />
@@ -166,7 +173,36 @@ export function TenReasonsExperience({
             ? "All 10 love notes unfolded — Chapter complete"
             : `${openedNumbers.length} / 10 love notes unfolded`}
         </span>
+        {openedNumbers.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setOpenedNumbers([])}
+            className="relative inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-300/35 bg-white/80 px-3 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Re-seal &amp; Replay
+          </button>
+        ) : null}
       </div>
+
+      {allReasonsViewed ? (
+        <motion.div
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReduced ? 0.15 : 0.45 }}
+          className="vellum-sheet mx-auto max-w-2xl rounded-[1.75rem] border border-rose-300/50 bg-gradient-to-br from-cream-50 via-white to-blush-100/70 p-5 text-center shadow-[0_22px_50px_-20px_rgba(196,84,120,0.34)] sm:p-6"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-rose-500">
+            Tenth Reason Finale · Pearl &amp; Rose
+          </p>
+          <p className="mt-1.5 font-display text-xl font-medium text-ink-900 sm:text-2xl">
+            Ten reasons, kept in pearl and blush.
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-600 sm:text-sm">
+            Every note has been unfolded — tap any keepsake below to linger, or return to the garden whenever you are ready.
+          </p>
+        </motion.div>
+      ) : null}
 
       <div className="relative grid gap-4 sm:grid-cols-2">
         <HeartBurst bursts={bursts} />

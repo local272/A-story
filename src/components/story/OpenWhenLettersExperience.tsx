@@ -541,8 +541,8 @@ export function OpenWhenLettersExperience({
         {scene === "letter" && currentLetter ? (
           <motion.div
             key={`letter-${currentId}`}
-            initial={{ opacity: 0, scale: prefersReduced ? 1 : 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: prefersReduced ? 1 : 1.03 }}
             transition={{ duration: prefersReduced ? 0.18 : 0.4, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
             className="mx-auto my-auto max-w-xl"
@@ -629,8 +629,8 @@ export function OpenWhenLettersExperience({
         {scene === "complete" ? (
           <motion.div
             key="ow-complete"
-            initial={{ opacity: 0, scale: prefersReduced ? 1 : 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReduced ? 0.2 : 0.5, ease: "easeOut" }}
             className="mx-auto my-auto max-w-md text-center"

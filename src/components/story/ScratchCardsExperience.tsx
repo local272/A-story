@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { RotateCcw, Sparkles } from "lucide-react";
+import {
+  SCRATCH_REVEAL_THRESHOLD,
+  computeScratchedRatio,
+} from "@/lib/adventures/scratch-area";
 import type { ScratchCardsContent } from "@/lib/adventures/types";
 
 interface ScratchCardsExperienceProps {
@@ -15,74 +19,263 @@ const CHAPTER_SLUG = "scratch-cards";
 interface ScratchFoilProps {
   index: number;
   title?: string;
+  prefersReduced: boolean;
   onReveal: (index: number) => void;
 }
 
-function ScratchFoilOverlay({ index, title, onReveal }: ScratchFoilProps) {
+interface FoilParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
+}
+
+function ScratchFoilOverlay({
+  index,
+  title,
+  prefersReduced,
+  onReveal,
+}: ScratchFoilProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchingRef = useRef(false);
-  const movedRef = useRef(false);
-  const strokeCountRef = useRef(0);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const lastCheckMsRef = useRef(0);
+  const revealedRef = useRef(false);
+  const particlesRef = useRef<FoilParticle[]>([]);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const pCanvas = particleCanvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
+
     const w = (canvas.width = canvas.offsetWidth || 280);
-    const h = (canvas.height = canvas.offsetHeight || 160);
+    const h = (canvas.height = canvas.offsetHeight || 168);
+    if (pCanvas) {
+      pCanvas.width = w;
+      pCanvas.height = h;
+    }
+
+    // Realistic pearl-silver & dusty-rose metallic coating
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, "#fad0df");
-    grad.addColorStop(0.5, "#fbe0cc");
-    grad.addColorStop(1, "#f3adc5");
+    grad.addColorStop(0, "#e9dfe4");
+    grad.addColorStop(0.32, "#f7edf1");
+    grad.addColorStop(0.65, "#d8ccd3");
+    grad.addColorStop(1, "#ead8df");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle metallic diagonal reflection band
+    const sheen = ctx.createLinearGradient(0, h * 0.15, w, h * 0.85);
+    sheen.addColorStop(0, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.45, "rgba(255,255,255,0.34)");
+    sheen.addColorStop(0.55, "rgba(255,255,255,0.08)");
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, w, h);
+
+    // Fine procedural foil grain
+    for (let i = 0; i < 420; i++) {
+      const gx = ((i * 73) % w);
+      const gy = ((i * 137) % h);
+      ctx.fillStyle =
+        i % 2 === 0 ? "rgba(255,255,255,0.22)" : "rgba(155,120,136,0.12)";
+      ctx.fillRect(gx, gy, 1.5, 1.5);
+    }
+
+    // Embossed card title & prompt on the coating itself
+    ctx.strokeStyle = "rgba(180, 128, 148, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+
+    ctx.fillStyle = "rgba(140, 62, 92, 0.85)";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      (title?.trim() || `CARD ${index + 1}`).toUpperCase(),
+      w / 2,
+      h / 2 - 10,
+    );
+    ctx.fillStyle = "rgba(140, 62, 92, 0.65)";
+    ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText("Scratch gently to reveal", w / 2, h / 2 + 12);
+
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [index, title]);
+
+  const startParticleLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+    const step = () => {
+      const pCanvas = particleCanvasRef.current;
+      if (!pCanvas) {
+        rafRef.current = null;
+        return;
+      }
+      const pCtx = pCanvas.getContext("2d");
+      if (!pCtx) {
+        rafRef.current = null;
+        return;
+      }
+
+      pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      const next: FoilParticle[] = [];
+      for (const pt of particlesRef.current) {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.14;
+        pt.life -= 0.06;
+        if (pt.life > 0) {
+          pCtx.fillStyle = `rgba(222, 198, 210, ${pt.life.toFixed(2)})`;
+          pCtx.fillRect(pt.x, pt.y, pt.size, pt.size);
+          next.push(pt);
+        }
+      }
+      particlesRef.current = next;
+      if (next.length > 0) {
+        rafRef.current = window.requestAnimationFrame(step);
+      } else {
+        rafRef.current = null;
+      }
+    };
+    rafRef.current = window.requestAnimationFrame(step);
   }, []);
 
-  const scratchAt = (clientX: number, clientY: number) => {
+  const checkCoverage = useCallback(
+    (force = false) => {
+      if (revealedRef.current) return;
+      const now = performance.now();
+      if (!force && now - lastCheckMsRef.current < 110) return;
+      lastCheckMsRef.current = now;
+
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const ratio = computeScratchedRatio(img.data, 4);
+      if (ratio >= SCRATCH_REVEAL_THRESHOLD) {
+        revealedRef.current = true;
+        onReveal(index);
+      }
+    },
+    [index, onReveal],
+  );
+
+  const scratchTo = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    if (!canvas || revealedRef.current) return;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
+
     const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    const scaleX = canvas.width / Math.max(1, rect.width);
+    const scaleY = canvas.height / Math.max(1, rect.height);
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+
+    ctx.save();
     ctx.globalCompositeOperation = "destination-out";
+    ctx.strokeStyle = "#000000";
+    ctx.fillStyle = "#000000";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 40;
+
+    const prev = lastPointRef.current;
     ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.fill();
-    strokeCountRef.current += 1;
-    if (strokeCountRef.current >= 14) {
-      onReveal(index);
+    if (prev) {
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else {
+      ctx.arc(x, y, 20, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    // Subtle natural jagged edge bristles
+    for (let b = 0; b < 3; b++) {
+      const ox = (Math.sin(x * 0.3 + b * 2.1) * 9);
+      const oy = (Math.cos(y * 0.3 + b * 1.7) * 9);
+      ctx.beginPath();
+      ctx.arc(x + ox, y + oy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    lastPointRef.current = { x, y };
+
+    if (!prefersReduced && particlesRef.current.length < 24) {
+      for (let i = 0; i < 2; i++) {
+        particlesRef.current.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 2.6,
+          vy: -Math.random() * 1.6,
+          size: 2 + Math.random() * 2,
+          life: 0.9,
+        });
+      }
+      startParticleLoop();
+    }
+
+    checkCoverage(false);
   };
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      onPointerDown={(e) => {
-        scratchingRef.current = true;
-        movedRef.current = false;
-        scratchAt(e.clientX, e.clientY);
-      }}
-      onPointerMove={(e) => {
-        if (!scratchingRef.current) return;
-        movedRef.current = true;
-        scratchAt(e.clientX, e.clientY);
-      }}
-      onPointerUp={() => {
-        scratchingRef.current = false;
-        if (!movedRef.current) {
-          onReveal(index);
-        }
-      }}
-      onPointerCancel={() => {
-        scratchingRef.current = false;
-      }}
-      className="absolute inset-0 h-full w-full touch-none rounded-[24px] opacity-90"
-      title={title ? `Scratch ${title}` : `Scratch card ${index + 1}`}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        data-scratch-canvas={index}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Synthetic pointer events without active pointerId
+          }
+          scratchingRef.current = true;
+          lastPointRef.current = null;
+          scratchTo(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (!scratchingRef.current) return;
+          e.preventDefault();
+          scratchTo(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          scratchingRef.current = false;
+          lastPointRef.current = null;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          checkCoverage(true);
+        }}
+        onPointerCancel={() => {
+          scratchingRef.current = false;
+          lastPointRef.current = null;
+          checkCoverage(true);
+        }}
+        className="absolute inset-0 z-10 h-full w-full cursor-crosshair touch-none rounded-[24px]"
+        title={title ? `Scratch ${title}` : `Scratch card ${index + 1}`}
+      />
+      <canvas
+        ref={particleCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 h-full w-full rounded-[24px]"
+      />
+    </>
   );
 }
 
@@ -223,17 +416,8 @@ export function ScratchCardsExperience({
                 {content.cards.map((card, index) => {
                   const isRevealed = revealed[index];
                   return (
-                    <motion.button
-                      key={card.id}
-                      type="button"
-                      onClick={() => revealCard(index)}
-                      disabled={isRevealed}
-                      aria-pressed={isRevealed}
-                      aria-label={
-                        isRevealed
-                          ? `Card ${index + 1} revealed: ${card.message}`
-                          : `Sealed card ${index + 1}. Tap to reveal.`
-                      }
+                    <motion.div
+                      key={`${runId}-${card.id}`}
                       initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{
@@ -241,77 +425,49 @@ export function ScratchCardsExperience({
                         delay: prefersReduced ? 0 : index * 0.06,
                         ease,
                       }}
-                      className={`relative min-h-[160px] cursor-pointer overflow-hidden rounded-[24px] border p-5 text-left transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 disabled:cursor-default ${
+                      className={`relative min-h-[172px] overflow-hidden rounded-[24px] border p-5 text-left transition-all duration-300 ${
                         isRevealed
-                          ? "border-dashed border-rose-400/40 bg-[#fffdfb]/95 shadow-[0_16px_38px_-20px_rgba(159,59,92,0.34)]"
-                          : "border-rose-400/30 bg-gradient-to-br from-blush-200 via-warm-100 to-rose-200 shadow-[0_14px_34px_-22px_rgba(159,59,92,0.42)] hover:brightness-105"
+                          ? "border-dashed border-rose-400/45 bg-[#fffdfb]/95 shadow-[0_16px_38px_-20px_rgba(159,59,92,0.34)]"
+                          : "border-rose-300/40 bg-[#fffdfb]/95 shadow-[0_14px_34px_-22px_rgba(159,59,92,0.42)]"
                       }`}
                     >
+                      {/* Underlying content gradually uncovered as foil is scratched */}
+                      <div className="flex h-full flex-col justify-between">
+                        <div>
+                          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-500/80">
+                            {card.title?.trim() ||
+                              `Promise No. ${String(index + 1).padStart(2, "0")}`}
+                          </p>
+                          <p className="font-sans text-sm leading-relaxed text-ink-700">
+                            {card.message}
+                          </p>
+                        </div>
+                        {card.isSample ? (
+                          <p className="mt-3 text-[10px] uppercase tracking-[0.16em] text-rose-500/70">
+                            Temporary sample
+                          </p>
+                        ) : null}
+                      </div>
+
                       {!isRevealed ? (
                         <>
                           <ScratchFoilOverlay
                             index={index}
                             title={card.title}
+                            prefersReduced={Boolean(prefersReduced)}
                             onReveal={revealCard}
                           />
-                          {!prefersReduced ? (
-                            <motion.span
-                              aria-hidden="true"
-                              initial={{ x: "-120%" }}
-                              animate={{ x: "220%" }}
-                              transition={{
-                                duration: 2.8,
-                                delay: index * 0.45,
-                                repeat: Infinity,
-                                repeatDelay: 3.4,
-                                ease: "easeInOut",
-                              }}
-                              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent"
-                            />
-                          ) : null}
-                          <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-2 text-center">
-                            <span className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-white/40 text-rose-600">
-                              <Sparkles className="h-4 w-4" />
-                            </span>
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-600">
-                              {card.title?.trim() || `Card ${index + 1}`}
-                            </span>
-                            <span className="text-xs text-rose-600/80">
-                              Scratch or tap to reveal
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <AnimatePresence initial={false}>
-                          <motion.div
-                            key={`revealed-${runId}-${index}`}
-                            initial={
-                              prefersReduced
-                                ? { opacity: 0 }
-                                : { opacity: 0, scale: 0.96, y: 6 }
-                            }
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            transition={{ duration: prefersReduced ? 0.15 : 0.38, ease }}
-                            className="flex h-full flex-col justify-between"
+                          <button
+                            type="button"
+                            onClick={() => revealCard(index)}
+                            aria-label={`Reveal card ${index + 1}: ${card.title?.trim() || `Card ${index + 1}`}`}
+                            className="sr-only focus:not-sr-only focus:absolute focus:bottom-2 focus:right-2 focus:z-30 focus:rounded-full focus:bg-white focus:px-3 focus:py-1 focus:text-xs focus:font-semibold focus:text-rose-600 focus:shadow"
                           >
-                            <div>
-                              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-rose-500/80">
-                                {card.title?.trim() ||
-                                  `Promise No. ${String(index + 1).padStart(2, "0")}`}
-                              </p>
-                              <p className="font-sans text-sm leading-relaxed text-ink-700">
-                                {card.message}
-                              </p>
-                            </div>
-                            {card.isSample ? (
-                              <p className="mt-3 text-[10px] uppercase tracking-[0.16em] text-rose-500/70">
-                                Temporary sample
-                              </p>
-                            ) : null}
-                          </motion.div>
-                        </AnimatePresence>
-                      )}
-                    </motion.button>
+                            Reveal
+                          </button>
+                        </>
+                      ) : null}
+                    </motion.div>
                   );
                 })}
               </div>

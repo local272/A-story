@@ -118,6 +118,14 @@ export function ProposalExperience({
               }
               className="relative mx-auto mb-5 flex h-18 w-18 items-center justify-center rounded-full border border-rose-400/30 bg-cream-50/95 text-rose-500 shadow-[0_12px_28px_-12px_rgba(196,84,120,0.4)]"
             >
+              {!prefersReduced ? (
+                <motion.span
+                  aria-hidden="true"
+                  animate={{ scale: [1, 1.38, 1], opacity: [0.45, 0, 0.45] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute inset-0 rounded-full border border-rose-300/65"
+                />
+              ) : null}
               <Heart className="h-8 w-8 fill-blush-200" />
             </motion.div>
 

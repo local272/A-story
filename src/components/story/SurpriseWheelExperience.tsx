@@ -465,7 +465,9 @@ export function SurpriseWheelExperience({
               className="relative h-full w-full"
             >
               <motion.div
-                className="absolute inset-0 will-change-transform"
+                className={`absolute inset-0 will-change-transform transition-[filter] duration-300 ${
+                  isSpinning && !prefersReduced ? "blur-[0.7px]" : ""
+                }`}
                 initial={{ rotate: 0 }}
                 animate={wheelControls}
               >
@@ -490,7 +492,23 @@ export function SurpriseWheelExperience({
                     cy={CENTER}
                     r={WHEEL_RADIUS}
                     fill="#fbe9ef"
+                    stroke="#e5b3c4"
+                    strokeWidth="6"
                   />
+                  {Array.from({ length: 12 }).map((_, pegIdx) => {
+                    const pegPt = polarPoint(pegIdx * 30, WHEEL_RADIUS - 7);
+                    return (
+                      <circle
+                        key={`peg-${pegIdx}`}
+                        cx={pegPt.x}
+                        cy={pegPt.y}
+                        r="3.2"
+                        fill="#fff7f9"
+                        stroke="#c45478"
+                        strokeWidth="1.2"
+                      />
+                    );
+                  })}
                   {content.segments.map((segment, index) => {
                     const startAngle = index * step;
                     const endAngle = startAngle + step;

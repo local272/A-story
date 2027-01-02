@@ -2,15 +2,36 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Check, Heart, RotateCcw, Sparkles, X } from "lucide-react";
+import { Check, Heart, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import {
   HeartBurst,
   type BurstInstance,
 } from "@/components/design-system/HeartBurst";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
-import type { QuizContent } from "@/lib/adventures/types";
+import {
+  getQuizAttemptHint,
+  isNearMatchAnswer,
+} from "@/lib/adventures/quiz-matching";
+import type { QuizContent, QuizQuestion } from "@/lib/adventures/types";
 
 type QuizStage = "intro" | "quiz" | "result";
+type QuestionOutcome = "correct" | "skipped";
+
+interface QuestionProgress {
+  attempts: number;
+  wrongOptionIds: string[];
+  outcome: QuestionOutcome | null;
+  nearMatchUsed: boolean;
+  feedbackMessage: string | null;
+}
+
+const MAX_ATTEMPTS = 5;
+
+type ExtendedQuizQuestion = QuizQuestion & {
+  answerMode?: "choice" | "text";
+  acceptedAnswers?: string[];
+  hint?: string;
+};
 
 interface LoveQuizExperienceProps {
   content: QuizContent;
@@ -39,29 +60,69 @@ export function LoveQuizExperience({
 
   const [stage, setStage] = useState<QuizStage>("intro");
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [progressById, setProgressById] = useState<Record<string, QuestionProgress>>({});
+  const [textInput, setTextInput] = useState("");
   const [bursts, setBursts] = useState<BurstInstance[]>([]);
   const burstCounter = useRef(0);
+  const advancingRef = useRef(false);
+  const advanceTimerRef = useRef<number | null>(null);
   const completedRef = useRef(false);
 
-  const question = content.questions[index] ?? null;
-  const selectedId = question ? (answers[question.id] ?? null) : null;
-  const revealed = selectedId !== null;
-  const isCorrect = Boolean(
-    question && selectedId && selectedId === question.correctOptionId,
-  );
+  const question = (content.questions[index] ?? null) as ExtendedQuizQuestion | null;
+  const currentProgress: QuestionProgress = question
+    ? (progressById[question.id] ?? {
+        attempts: 0,
+        wrongOptionIds: [],
+        outcome: null,
+        nearMatchUsed: false,
+        feedbackMessage: null,
+      })
+    : {
+        attempts: 0,
+        wrongOptionIds: [],
+        outcome: null,
+        nearMatchUsed: false,
+        feedbackMessage: null,
+      };
 
-  const score = useMemo(
-    () =>
-      content.questions.reduce(
-        (count, item) =>
-          answers[item.id] === item.correctOptionId ? count + 1 : count,
-        0,
-      ),
-    [answers, content.questions],
+  const correctOption = question?.options.find(
+    (opt) => opt.id === question.correctOptionId,
   );
+  const targetAnswerLabel =
+    correctOption?.label ?? question?.acceptedAnswers?.[0] ?? "";
+  const isTextMode =
+    question?.answerMode === "text" ||
+    (Boolean(question?.acceptedAnswers?.length) && (question?.options?.length ?? 0) === 0);
+
+  const resolved = currentProgress.outcome !== null;
+  const isCorrect = currentProgress.outcome === "correct";
+
+  const { score, skippedCount, incorrectAttempts } = useMemo(() => {
+    let correct = 0;
+    let skipped = 0;
+    let incorrect = 0;
+    for (const item of content.questions) {
+      const p = progressById[item.id];
+      if (!p) continue;
+      if (p.outcome === "correct") correct += 1;
+      if (p.outcome === "skipped") skipped += 1;
+      incorrect +=
+        p.outcome === "correct" ? Math.max(0, p.attempts - 1) : p.attempts;
+    }
+    return { score: correct, skippedCount: skipped, incorrectAttempts: incorrect };
+  }, [content.questions, progressById]);
 
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
+
+  const clearAdvanceTimer = useCallback(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    advancingRef.current = false;
+  }, []);
+
+  useEffect(() => clearAdvanceTimer, [clearAdvanceTimer]);
 
   const fireBurst = useCallback(() => {
     const id = ++burstCounter.current;
@@ -71,35 +132,144 @@ export function LoveQuizExperience({
     }, 900);
   }, []);
 
-  const choose = useCallback(
-    (optionId: string) => {
-      if (!question || answers[question.id]) return;
-      setAnswers((prev) => ({ ...prev, [question.id]: optionId }));
-      if (optionId === question.correctOptionId) fireBurst();
-    },
-    [answers, fireBurst, question],
-  );
-
   const advance = useCallback(() => {
+    clearAdvanceTimer();
+    setTextInput("");
     if (index + 1 < total) {
       setIndex((prev) => prev + 1);
     } else {
       setStage("result");
     }
-  }, [index, total]);
+  }, [clearAdvanceTimer, index, total]);
+
+  const scheduleAutoAdvance = useCallback(
+    (delayMs: number) => {
+      if (advancingRef.current) return;
+      advancingRef.current = true;
+      advanceTimerRef.current = window.setTimeout(() => {
+        advance();
+      }, delayMs);
+    },
+    [advance],
+  );
+
+  const recordAttempt = useCallback(
+    (isHit: boolean, wrongOptionId?: string, nearMatch = false) => {
+      if (!question || advancingRef.current) return;
+      const prev = progressById[question.id] ?? {
+        attempts: 0,
+        wrongOptionIds: [],
+        outcome: null,
+        nearMatchUsed: false,
+        feedbackMessage: null,
+      };
+      if (prev.outcome !== null) return;
+
+      const nextAttempts = prev.attempts + 1;
+      if (isHit) {
+        setProgressById((map) => ({
+          ...map,
+          [question.id]: {
+            ...prev,
+            attempts: nextAttempts,
+            outcome: "correct",
+            nearMatchUsed: nearMatch,
+            feedbackMessage: nearMatch
+              ? "Close enough — we knew what your heart meant."
+              : "Yes — that one is right.",
+          },
+        }));
+        fireBurst();
+        if (nearMatch) {
+          scheduleAutoAdvance(prefersReduced ? 350 : 1100);
+        }
+        return;
+      }
+
+      const nextWrong =
+        wrongOptionId && !prev.wrongOptionIds.includes(wrongOptionId)
+          ? [...prev.wrongOptionIds, wrongOptionId]
+          : prev.wrongOptionIds;
+
+      if (nextAttempts >= MAX_ATTEMPTS) {
+        setProgressById((map) => ({
+          ...map,
+          [question.id]: {
+            ...prev,
+            attempts: nextAttempts,
+            wrongOptionIds: nextWrong,
+            outcome: "skipped",
+            nearMatchUsed: false,
+            feedbackMessage:
+              "All 5 tries used — skipping this one and moving gently to the next.",
+          },
+        }));
+        scheduleAutoAdvance(prefersReduced ? 350 : 1200);
+        return;
+      }
+
+      const hintText = getQuizAttemptHint(
+        nextAttempts,
+        targetAnswerLabel,
+        question.hint,
+      );
+      setProgressById((map) => ({
+        ...map,
+        [question.id]: {
+          ...prev,
+          attempts: nextAttempts,
+          wrongOptionIds: nextWrong,
+          outcome: null,
+          nearMatchUsed: false,
+          feedbackMessage: hintText,
+        },
+      }));
+    },
+    [fireBurst, prefersReduced, progressById, question, scheduleAutoAdvance, targetAnswerLabel],
+  );
+
+  const choose = useCallback(
+    (optionId: string) => {
+      if (!question || currentProgress.outcome !== null || advancingRef.current) return;
+      if (currentProgress.wrongOptionIds.includes(optionId)) return;
+      recordAttempt(optionId === question.correctOptionId, optionId, false);
+    },
+    [currentProgress.outcome, currentProgress.wrongOptionIds, question, recordAttempt],
+  );
+
+  const submitTextAnswer = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!question || currentProgress.outcome !== null || advancingRef.current) return;
+      const trimmed = textInput.trim();
+      if (!trimmed) return;
+      const matched = isNearMatchAnswer(
+        trimmed,
+        targetAnswerLabel,
+        question.acceptedAnswers,
+      );
+      recordAttempt(matched, undefined, matched);
+      if (!matched) setTextInput("");
+    },
+    [currentProgress.outcome, question, recordAttempt, targetAnswerLabel, textInput],
+  );
 
   const restart = useCallback(() => {
-    setAnswers({});
+    clearAdvanceTimer();
+    setProgressById({});
+    setTextInput("");
     setIndex(0);
     setBursts([]);
     setStage("intro");
-  }, []);
+  }, [clearAdvanceTimer]);
 
   const start = useCallback(() => {
-    setAnswers({});
+    clearAdvanceTimer();
+    setProgressById({});
+    setTextInput("");
     setIndex(0);
     setStage("quiz");
-  }, []);
+  }, [clearAdvanceTimer]);
 
   useEffect(() => {
     if (stage === "result" && !completedRef.current && onCompleted) {
@@ -188,18 +358,23 @@ export function LoveQuizExperience({
                 aria-hidden="true"
                 className="flex items-center gap-1.5"
               >
-                {content.questions.map((item, dotIndex) => (
-                  <span
-                    key={item.id}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      dotIndex === index
-                        ? "w-6 bg-rose-400"
-                        : answers[item.id]
-                          ? "w-1.5 bg-rose-300"
-                          : "w-1.5 bg-rose-400/25"
-                    }`}
-                  />
-                ))}
+                {content.questions.map((item, dotIndex) => {
+                  const outcome = progressById[item.id]?.outcome ?? null;
+                  return (
+                    <span
+                      key={item.id}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        dotIndex === index
+                          ? "w-6 bg-rose-400"
+                          : outcome === "correct"
+                            ? "w-2 bg-rose-400/80"
+                            : outcome === "skipped"
+                              ? "w-1.5 bg-ink-300"
+                              : "w-1.5 bg-rose-400/25"
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
 
@@ -207,9 +382,14 @@ export function LoveQuizExperience({
               <HeartBurst bursts={bursts} />
 
               <div className="lg:pr-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500/85">
-                  Parlor Question {String(index + 1).padStart(2, "0")}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500/85">
+                    Parlor Question {String(index + 1).padStart(2, "0")}
+                  </p>
+                  <span className="rounded-full border border-rose-300/35 bg-white/80 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-rose-500">
+                    Attempt {Math.min(currentProgress.attempts + (resolved ? 0 : 1), MAX_ATTEMPTS)} / {MAX_ATTEMPTS}
+                  </span>
+                </div>
                 <h3 className="mt-2 font-display text-2xl font-medium leading-snug text-ink-900 sm:text-[28px]">
                   {question.prompt}
                 </h3>
@@ -217,28 +397,51 @@ export function LoveQuizExperience({
               </div>
 
               <div className="mt-5 lg:mt-0">
+                {isTextMode ? (
+                  <form onSubmit={submitTextAnswer} className="space-y-3">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={textInput}
+                        onChange={(e) => setTextInput(e.target.value)}
+                        disabled={resolved}
+                        placeholder="Type your answer…"
+                        aria-label="Your answer"
+                        className="min-h-[48px] flex-1 rounded-2xl border border-rose-300/45 bg-white/90 px-4 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 focus:border-rose-400 focus:outline-none disabled:opacity-60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={resolved || !textInput.trim()}
+                        className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-2xl bg-rose-500 px-5 text-sm font-semibold text-cream-50 transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                        Check
+                      </button>
+                    </div>
+                  </form>
+                ) : (
                 <div className="grid gap-2.5">
                 {question.options.map((option, optionIndex) => {
-                  const isPicked = selectedId === option.id;
-                  const isRight = option.id === question.correctOptionId;
-                  const showRight = revealed && isRight;
-                  const showWrong = revealed && isPicked && !isRight;
+                  const isTriedWrong = currentProgress.wrongOptionIds.includes(option.id);
+                  const isRightOption = option.id === question.correctOptionId;
+                  const showRight = isCorrect && isRightOption;
+                  const showWrong = isTriedWrong;
 
                   return (
                     <motion.button
                       key={option.id}
                       type="button"
                       onClick={() => choose(option.id)}
-                      disabled={revealed}
-                      aria-pressed={isPicked}
+                      disabled={resolved || isTriedWrong}
+                      aria-pressed={showRight || showWrong}
                       initial={
                         prefersReduced ? { opacity: 0 } : { opacity: 0, x: -10 }
                       }
                       animate={{ opacity: 1, x: 0 }}
                       whileHover={
-                        prefersReduced || revealed ? undefined : { scale: 1.01 }
+                        prefersReduced || resolved || isTriedWrong ? undefined : { scale: 1.01 }
                       }
-                      whileTap={revealed ? undefined : { scale: 0.985 }}
+                      whileTap={resolved || isTriedWrong ? undefined : { scale: 0.985 }}
                       transition={{
                         duration: prefersReduced ? 0.15 : 0.28,
                         delay: prefersReduced ? 0 : optionIndex * 0.045,
@@ -248,8 +451,8 @@ export function LoveQuizExperience({
                         showRight
                           ? "border-rose-400/65 bg-white text-ink-900 shadow-[0_12px_30px_-14px_rgba(196,84,120,0.58)] ring-1 ring-rose-300/60"
                           : showWrong
-                            ? "border-rose-400/25 bg-cream-100/80 text-ink-500"
-                            : revealed
+                            ? "border-rose-400/25 bg-cream-100/80 text-ink-400 line-through"
+                            : resolved
                               ? "border-rose-400/15 bg-white/55 text-ink-500"
                               : "border-rose-400/20 bg-white/85 text-ink-700 hover:border-rose-400/50 hover:bg-white"
                       }`}
@@ -276,24 +479,19 @@ export function LoveQuizExperience({
                   );
                 })}
               </div>
+                )}
 
               <div
                 role="status"
                 aria-live="polite"
                 className="mt-4 min-h-[24px]"
               >
-                {revealed ? (
-                  <p className="text-xs leading-relaxed text-ink-500">
-                    {isCorrect ? (
-                      <span className="font-medium text-rose-600">
-                        Yes — that one is right.{" "}
-                      </span>
-                    ) : (
-                      <span className="font-medium text-rose-600">
-                        Not this time.{" "}
-                      </span>
-                    )}
-                    {question.isSample
+                {currentProgress.feedbackMessage ? (
+                  <p className="text-xs leading-relaxed text-ink-600">
+                    <span className="font-medium text-rose-600">
+                      {currentProgress.feedbackMessage}{" "}
+                    </span>
+                    {resolved && question.isSample
                       ? "This is temporary sample content."
                       : null}
                   </p>
@@ -303,10 +501,10 @@ export function LoveQuizExperience({
               <div className="mt-4 flex flex-col gap-3 border-t border-rose-400/15 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="inline-flex w-fit items-center gap-1.5 rounded-full border border-rose-300/35 bg-blush-50/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-600">
                   <Heart className="h-3 w-3 fill-rose-400 text-rose-400" aria-hidden="true" />
-                  {score} correct so far
+                  {score} correct{skippedCount > 0 ? ` · ${skippedCount} skipped` : ""}
                 </p>
                 <AnimatePresence initial={false}>
-                  {revealed ? (
+                  {resolved ? (
                     <motion.button
                       key="quiz-next"
                       type="button"
@@ -397,6 +595,9 @@ export function LoveQuizExperience({
             <h3 className="mt-5 font-display text-2xl font-medium text-ink-900 sm:text-3xl">
               {closingTone(score, total)}
             </h3>
+            <p className="mt-1.5 text-xs font-medium uppercase tracking-[0.18em] text-rose-500">
+              {score} correct · {skippedCount} skipped · {incorrectAttempts} missed tries
+            </p>
             <p className="mx-auto mt-2 max-w-md font-sans text-sm leading-relaxed text-ink-700 sm:text-base">
               {content.closingLine}
             </p>
