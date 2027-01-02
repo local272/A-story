@@ -30,7 +30,7 @@ export interface ConfettiFireworksContent {
   skyHint: string;
   celebrationTitle: string;
   celebrationLine: string;
-  effectStyle?: "mixed" | "petals" | "sparkles";
+  effectStyle?: "mixed" | "petals" | "sparkles" | "skyline";
   burstTarget?: number;
   replayLabel?: string;
   isSampleContent: boolean;

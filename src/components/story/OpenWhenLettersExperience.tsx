@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Check, Mail, Mountain, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Mail, Maximize2, Minimize2, Mountain, Sparkles } from "lucide-react";
 import { GoldDivider } from "@/components/design-system/GoldDivider";
 import {
   HeartBurst,
   type BurstInstance,
 } from "@/components/design-system/HeartBurst";
+import { GlassRoseBookCanvas } from "@/components/story/GlassRoseBookCanvas";
 import type { OpenWhenLettersContent } from "@/lib/adventures/types";
 
 type Scene = "intro" | "collection" | "letter" | "complete";
@@ -308,11 +309,46 @@ export function OpenWhenLettersExperience({
     setScene("collection");
   }, []);
 
+  const [bookFullscreen, setBookFullscreen] = useState(false);
+  const [showBookPopup, setShowBookPopup] = useState(false);
+
   const reset = useCallback(() => {
+    setBookFullscreen(false);
+    setShowBookPopup(false);
     setOpenedIds(new Set());
     setCurrentId(null);
     setScene("intro");
   }, []);
+
+  useEffect(() => {
+    if (scene !== "complete") return;
+    const openT = window.setTimeout(
+      () => setBookFullscreen(true),
+      prefersReduced ? 150 : 450,
+    );
+    const popT = window.setTimeout(
+      () => setShowBookPopup(true),
+      prefersReduced ? 250 : 5600,
+    );
+    return () => {
+      window.clearTimeout(openT);
+      window.clearTimeout(popT);
+    };
+  }, [prefersReduced, scene]);
+
+  useEffect(() => {
+    if (!bookFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBookFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [bookFullscreen]);
 
   const openedCount = openedIds.size;
 
@@ -626,14 +662,95 @@ export function OpenWhenLettersExperience({
               {openedCount} / {total} {content.openedLabel}
             </div>
 
-            <button
-              type="button"
-              onClick={reset}
-              className="mt-6 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {content.replayLabel}
-            </button>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setBookFullscreen(true);
+                  setShowBookPopup(true);
+                }}
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-6 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.45)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              >
+                <Maximize2 className="h-4 w-4" />
+                View Glass Rose Book
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-rose-400/30 bg-white px-6 py-3 text-sm font-semibold text-rose-600 transition hover:border-rose-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {content.replayLabel}
+              </button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {bookFullscreen ? (
+          <motion.div
+            key="ow-book-fullscreen"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="nocturne-rose-panel fixed inset-0 z-30 flex min-h-dvh w-screen flex-col items-center justify-end overflow-hidden p-5 pb-7 text-center text-cream-50 sm:p-8"
+          >
+            <GlassRoseBookCanvas prefersReduced={Boolean(prefersReduced)} />
+            <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between sm:inset-x-6">
+              <span className="rounded-full border border-blush-200/20 bg-black/45 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-blush-100">
+                Glass-Cloche Rose
+              </span>
+              <button
+                type="button"
+                onClick={() => setBookFullscreen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-blush-200/30 bg-black/45 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-50 transition hover:bg-black/65"
+              >
+                <Minimize2 className="h-3 w-3" />
+                Exit Full Screen
+              </button>
+            </div>
+
+            <AnimatePresence>
+              {showBookPopup ? (
+                <motion.div
+                  key="ow-book-bottom-popup"
+                  initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 16 }}
+                  transition={{ duration: prefersReduced ? 0.2 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="relative z-10 w-full max-w-lg rounded-3xl border border-blush-200/25 bg-black/65 px-6 py-5 text-center shadow-2xl backdrop-blur-md"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-blush-200">
+                    all five letters found their moment
+                  </p>
+                  <h3 className="mt-1.5 font-display text-2xl font-medium text-cream-50 sm:text-3xl">
+                    {content.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-blush-100/90">
+                    You have opened every envelope in this collection. Keep these letters where you can find them again, and let them meet you in the moments they were written for.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-blush-200/35 bg-white/15 px-4 py-1.5 text-xs font-medium text-cream-50 transition hover:bg-white/25"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      {content.replayLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBookFullscreen(false)}
+                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-blush-200/25 bg-black/40 px-4 py-1.5 text-xs font-medium text-blush-100 transition hover:bg-black/60"
+                    >
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      Back to Letters
+                    </button>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </motion.div>
         ) : null}
       </AnimatePresence>

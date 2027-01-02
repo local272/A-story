@@ -638,8 +638,10 @@ export function validateChapterPayload(
     }
     case "confetti-fireworks": {
       const defaults = getDefaultChapterContent("confetti-fireworks");
-      const effectStyle: "mixed" | "petals" | "sparkles" =
-        record.effectStyle === "petals" || record.effectStyle === "sparkles"
+      const effectStyle: "mixed" | "petals" | "sparkles" | "skyline" =
+        record.effectStyle === "petals" ||
+        record.effectStyle === "sparkles" ||
+        record.effectStyle === "skyline"
           ? record.effectStyle
           : "mixed";
       const rawBurstTarget = Number(record.burstTarget);

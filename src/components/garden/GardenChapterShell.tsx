@@ -755,6 +755,7 @@ export function GardenChapterShell({
             <Chapter16Placeholder
               content={futureChapterContent}
               onCompleted={ownerPreview ? undefined : onChapterCompleted}
+              ownerPreview={ownerPreview}
             />
           ) : (
             <ChapterPreparingState variant="scratch-cards" />

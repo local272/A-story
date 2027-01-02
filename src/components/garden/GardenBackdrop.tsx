@@ -24,13 +24,13 @@ export function GardenBackdrop() {
 
       {/* Warm horizon sun-halo with subtle scroll parallax */}
       <motion.div
-        style={prefersReduced ? undefined : { y: haloY }}
+        style={prefersReduced ? { y: 0 } : { y: haloY }}
         className="horizon-breathe bloom-aura absolute left-1/2 top-[3%] h-[420px] w-[620px] -translate-x-1/2 rounded-full opacity-75 blur-2xl"
       />
 
       {/* Distant misty meadow hills (three depth planes with subtle parallax) */}
       <motion.svg
-        style={prefersReduced ? undefined : { y: hillsY }}
+        style={prefersReduced ? { y: 0 } : { y: hillsY }}
         viewBox="0 0 1440 360"
         preserveAspectRatio="none"
         className="absolute bottom-0 left-0 h-52 w-full opacity-65 sm:h-64"

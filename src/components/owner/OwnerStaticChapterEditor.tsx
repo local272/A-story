@@ -1808,13 +1808,18 @@ export function OwnerStaticChapterEditor({
                   onChange={(e) =>
                     updatePayload({
                       ...d,
-                      effectStyle: e.target.value as "mixed" | "petals" | "sparkles",
+                      effectStyle: e.target.value as
+                        | "mixed"
+                        | "petals"
+                        | "sparkles"
+                        | "skyline",
                     })
                   }
                 >
-                  <option value="mixed">Mixed Petals & Sparkles</option>
+                  <option value="mixed">Mixed Petals &amp; Sparkles</option>
                   <option value="petals">Rose Petals</option>
                   <option value="sparkles">Warm Sparkles</option>
+                  <option value="skyline">ASCII Fireworks Over City Skyline</option>
                 </select>
               </Field>
               <Field label="Bursts to Unlock Finale (3–12)">

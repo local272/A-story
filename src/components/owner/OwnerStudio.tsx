@@ -31,6 +31,7 @@ import {
   OwnerSystemHealth,
 } from "@/components/owner/OwnerOperationsPanels";
 import { OwnerPreviewStudio } from "@/components/owner/OwnerPreviewStudio";
+import { OwnerFeedbackInbox } from "@/components/owner/OwnerFeedbackInbox";
 import { OwnerPlannedChapterEditor } from "@/components/owner/OwnerPlannedChapterEditor";
 import { OwnerGlobalSearch } from "@/components/owner/OwnerGlobalSearch";
 import { OwnerJourneySimulator } from "@/components/owner/OwnerJourneySimulator";
@@ -86,6 +87,7 @@ type StudioTab =
   | "preview"
   | "visual-qa-lab"
   | "journey-simulator"
+  | "feedback-inbox"
   | "media-library"
   | "system-health"
   | "activity-history"
@@ -1038,7 +1040,8 @@ export function OwnerStudio({
             : activeTab === "preview" ||
                 activeTab === "visual-qa-lab" ||
                 activeTab === "birthday-readiness" ||
-                activeTab === "journey-simulator"
+                activeTab === "journey-simulator" ||
+                activeTab === "feedback-inbox"
               ? "guest-birthday"
               : "system-audit";
 
@@ -1356,6 +1359,7 @@ export function OwnerStudio({
                   { id: "preview", label: "Responsive & Guest Preview" },
                   { id: "visual-qa-lab", label: "Visual QA Lab" },
                   { id: "journey-simulator", label: "Journey Simulator" },
+                  { id: "feedback-inbox", label: "Feedback Inbox" },
                   { id: "birthday-readiness", label: "Birthday Readiness" },
                 ] as const
               ).map((sub) => (
@@ -2239,6 +2243,8 @@ export function OwnerStudio({
           onOpenEditor={openEditorWorkspace}
         />
       ) : null}
+
+      {activeTab === "feedback-inbox" ? <OwnerFeedbackInbox /> : null}
 
       {activeTab === "release-checklist" ? (
         <OwnerReleaseChecklist
