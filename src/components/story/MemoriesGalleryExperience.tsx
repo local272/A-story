@@ -8,9 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
+  RotateCcw,
+  Sparkles,
   X,
 } from "lucide-react";
 import type { MemoryItem } from "@/lib/story/types";
+import { MultilingualPortraitCanvas } from "@/components/story/MultilingualPortraitCanvas";
 
 type Scene = 1 | 2 | 3 | 4;
 
@@ -174,6 +177,7 @@ export function MemoriesGalleryExperience({
   const prefersReduced = useReducedMotion();
   const displayItems = items.filter((item) => !item.isPlaceholder);
   const hasPhotos = displayItems.length > 0;
+  const [showPortraitIntro, setShowPortraitIntro] = useState(hasPhotos);
   const [scene, setScene] = useState<Scene>(1);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -225,6 +229,23 @@ export function MemoriesGalleryExperience({
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [scene]);
 
+  useEffect(() => {
+    if (!showPortraitIntro) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setShowPortraitIntro(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [showPortraitIntro]);
+
   // Completion is recorded only from the Scene 4 confirmation, and only once.
   const handleConfirm = () => {
     if (completedRef.current) return;
@@ -266,6 +287,43 @@ export function MemoriesGalleryExperience({
 
   return (
     <>
+      <AnimatePresence>
+        {showPortraitIntro ? (
+          <motion.div
+            key="ch2-portrait-intro"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReduced ? 0.15 : 0.4 }}
+            className="fixed inset-0 z-40 flex min-h-dvh w-screen flex-col items-center justify-end overflow-hidden bg-[#090406] text-cream-50"
+          >
+            <MultilingualPortraitCanvas
+              photoUrl={anchorItem?.imageUrl ?? null}
+              prefersReduced={Boolean(prefersReduced)}
+            />
+            <div className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center justify-between sm:inset-x-6">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-black/55 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 backdrop-blur-md">
+                <Sparkles className="h-3 w-3 text-amber-300" />
+                60 Languages · Portrait
+              </span>
+            </div>
+            <div className="relative z-20 mb-7 flex flex-col items-center gap-2 px-4 text-center sm:mb-8">
+              <button
+                type="button"
+                onClick={() => setShowPortraitIntro(false)}
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-rose-400 to-warm-300 px-7 py-3 text-sm font-semibold text-cream-50 shadow-[0_14px_34px_-10px_rgba(196,84,120,0.55)] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+              >
+                Continue to Our Photos
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="text-[11px] text-amber-100/70">
+                Move cursor or touch to illuminate · Click to enter Chapter 2
+              </span>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={scene}
@@ -278,11 +336,12 @@ export function MemoriesGalleryExperience({
           }}
           className="mx-auto flex w-full max-w-5xl flex-col items-center"
         >
-        {/* Subtle 4-scene progression dots */}
-        <div
-          aria-label={`Scene ${scene} of 4`}
-          className="mb-2 flex items-center gap-2 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1.5"
-        >
+        {/* Subtle 4-scene progression dots + portrait replay */}
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-2.5">
+          <div
+            aria-label={`Scene ${scene} of 4`}
+            className="flex items-center gap-2 rounded-full border border-rose-400/20 bg-white/80 px-3.5 py-1.5"
+          >
           {([1, 2, 3, 4] as const).map((step) => (
             <span
               key={step}
@@ -295,6 +354,15 @@ export function MemoriesGalleryExperience({
               }`}
             />
           ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPortraitIntro(true)}
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/25 bg-white/85 px-3 py-1 text-[11px] font-medium text-rose-600 transition hover:border-rose-400/50 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Replay 60-Lang Portrait
+          </button>
         </div>
         {scene === 1 ? (
           <div className="flex w-full flex-col items-center gap-8 py-8">
